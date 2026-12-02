@@ -14,7 +14,8 @@ describe('n8n Workflow Structure & Integrity Validation', () => {
     '06-pln-finalize-pdf-cloudconvert.json',
     '07-pln-finalize-pdf-local-pdflib.json',
     '08-telemetry-excel-multitemplate-backup.json',
-    '09-attendance-and-schedule-report-automation.json'
+    '09-attendance-and-schedule-report-automation.json',
+    '10-master-metering-3ai-audit-autofix.json'
   ];
 
   workflowFiles.forEach(fileName => {
