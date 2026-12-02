@@ -92,12 +92,12 @@ flowchart TD
   * Includes complete production `Dockerfile`, `docker-compose.yml`, systemd daemon unit, and reverse-proxy Nginx configuration.
 
 ### 5. 🔍 High-Performance Data Processing & Anomaly Scanner (`apps-script/`)
-* **Multi-Sheet Statistical Master Metering Suite (`01-master-metering/master_metering_suite.js`)**:
-  * Unified enterprise suite v17.0 executing across all workbook sheets simultaneously (`MASTER METERING`, `BACKUP_BULAN_...`, `BACKUP_HARI_...`).
-  * **Pure Statistical Pattern Engine**: 100% free from theoretical physics formulas; employs median anchors, Min-Max bounds, 10x/100x/1000x typo detection, 0.1x decimal shift recovery, and moving neighbor deltas.
-  * **Naturally Negative Parameter Protection**: Protects negative transmission parameters (`PER`, `GRID VOLTAGE TX A & B`) from `Math.abs()` inversion, while correcting typo positive inputs (e.g. `107.79` -> `-107.79`).
-  * **Anti-Batavia 1899 Shift Time Restoration**: Strips historical +07:25 Batavia timezone offset distortion and locks Plain Text (`@`) shift intervals (`7:00`, `1:00`, `23:00`).
-  * **Cut-Off & In-Memory Purge Archival**: Copies records to dedicated backup sheets, activates the new tab, and purges archived rows from the master sheet to maintain lightweight operational workbooks.
+* **Tariff-Aware Master Metering Suite & 3-AI Bridge (`01-master-metering/master_metering_suite.js` & `n8n-workflows/10-master-metering-3ai-audit-autofix.json`)**:
+  * Unified enterprise suite **v19.0** combining deterministic PLN tariff-aware triplet reconciliation (`KWH = WBP + LWBP` within `<= 0.02`, strict 18:00–22:00 WBP vs 22:00–18:00 LWBP compliance) with a two-way **n8n 3-AI Agent** pipeline (*Data Checker* $\rightarrow$ *Supervisor QA Gatekeeper* $\rightarrow$ *Anchor-Preserving Data Fixer* $\rightarrow$ *Deterministic Code Guardrail*).
+  * **Zero-Token 180-Column Pre-Processor**: Scans all 180 telemetry columns mathematically via median, MAD, and historical `[p5, p95]` percentiles before invoking AI agents only when pre-flags are detected.
+  * **Master + Backup Historical Anchors**: Exposes a secret-protected Apps Script Web App (`doGet` / `doPost`) providing read-only Master & Backup baselines, cross-cutoff anchor continuity, automated green `AUTO_FIXED` patches, red `NEED_HUMAN` physical-check flags, and structured `AUDIT_LOG` tracking.
+  * **Naturally Negative & Static Meter Protection**: Protects negative RF parameters (`PER`, `GRID VOLTAGE TX A & B`) from sign inversion while whitelisting known static/decommissioned meters (`PLN SCTV KWH-1`) against false alarms.
+  * **Cut-Off & In-Memory Purge Archival**: Moves daily/monthly archived rows into dedicated backup tabs (`BACKUP_HARI_YYYYMMDD`, `BACKUP_BULAN_YYYYMM`) with plain-text `HH:mm` time preservation and purges archived rows from the master sheet.
 * **Master Response MET Suite (`01-master-metering/master_response_met_suite.js`)**:
   * Complete industrial audit, automated repair, and dynamic sheet backup suite v8.5 across 168 telemetry columns.
   * **Zero-Touch Metadata Protection**: Columns `Timestamp`, `Nama Teknisi`, and `Jam Metering` are strictly excluded from batch writes (`colFixed > 0` selective targeting), completely preventing Google Sheets epoch formatting glitches (`12/30/1899`).
@@ -209,12 +209,13 @@ telemetry-workflow-automation/
 │   ├── 06-pln-finalize-pdf-cloudconvert.json  # CloudConvert 3-PDF merger variant
 │   ├── 07-pln-finalize-pdf-local-pdflib.json  # Local pdf-lib 4-PDF merger with Auto Hitung (v16.0)
 │   ├── 08-telemetry-excel-multitemplate-backup.json # High-speed multi-template Excel backup engine
-│   └── 09-attendance-and-schedule-report-automation.json # Bi-monthly attendance & technician schedule generation workflow
+│   ├── 09-attendance-and-schedule-report-automation.json # Bi-monthly attendance & technician schedule generation workflow
+│   └── 10-master-metering-3ai-audit-autofix.json # 3-AI Agent (Checker, Supervisor, Fixer) metering audit & guardrail workflow (v19)
 │
 ├── apps-script/                               # Google Apps Script enterprise modules
 │   ├── 01-master-metering/
 │   │   ├── master_response_met_suite.js       # [RECOMMENDED] Master response MET audit, PLN compliance, & auto-sheet backup (v8.5)
-│   │   ├── master_metering_suite.js           # Multi-sheet statistical pattern engine & shift recovery (v17.0)
+│   │   ├── master_metering_suite.js           # [UPDATED v19.0] Tariff-aware triplet engine, MAD typo fixer, & n8n 3-AI Web App bridge
 │   │   ├── anomaly_detection.js               # [Legacy Standalone] Z-Score outlier & missing cell scanner
 │   │   ├── fast_backup_engine.js              # [Legacy Standalone] High-speed in-memory retention engine
 │   │   └── telemetry_excel_multitemplate_backup.js # Multi-template fast Excel backup & cron triggers
@@ -262,6 +263,7 @@ telemetry-workflow-automation/
 │
 └── tests/                                     # Automated test suites (node --test)
     ├── anomaly-detection.test.js              # Unit tests for statistical anomaly detection
+    ├── master-metering-suite.test.js          # Unit tests for Master Metering Suite v19.0
     ├── master-response-met.test.js            # Unit tests for master response MET suite v8.5
     ├── n8n-workflows.test.js                  # Structural integrity tests for all n8n workflows
     ├── ocr-heuristics.test.js                 # OCR character correction and bounds tests

@@ -269,7 +269,7 @@
   },
   "versionId": "96fe0371-e806-4de9-8a51-8366744a9fe3",
   "meta": {
-    "instanceId": "bb73d2675d58f89e4780b8a797d6cd262a5ce29481cc4b44e89e48a21c773ea0"
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
   },
   "nodeGroups": [],
   "id": "ch7E1me7i0p1NeVr",

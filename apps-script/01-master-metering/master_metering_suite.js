@@ -1,121 +1,75 @@
 /**
  * ==============================================================================
- * MASTER METERING SUITE (EDISI v17.0 - MULTI-SHEET & PURE STATISTICAL PATTERN)
+ * MASTER METERING SUITE (EDISI v19.0 - TARIFF-AWARE TRIPLET + n8n 3-AI BRIDGE)
  * ==============================================================================
- * 100% BEBAS RUMUS FISIKA TEORITIS - MURNI POLA MEDIAN, MIN-MAX, TYPO & AKUMULATOR
- * Menjalankan seluruh fungsi secara menyeluruh di SEMUA SHEET secara otomatis:
- * • MASTER METERING
- * • BACKUP_BULAN_...
- * • BACKUP_HARI_...
- * • Form Responses / Sheet Data lainnya
- *
- * FITUR UTAMA v17.0:
- * 1. Multi-Sheet Automation: Semua menu bekerja di semua tab yang memiliki data.
- * 2. Pemulihan Waktu Metering: Mengembalikan 7:00, 1:00, 23:00 (Bebas 12/30/1899 & Bebas :25).
- * 3. Parameter Minus Alami: PER, GRID VOLTAGE TX A & B dilindungi sebagai nilai negatif.
- * 4. Backup & Cut-Off: Memindahkan baris ke tab backup dan MENGHAPUSNYA dari sheet master.
- * 5. Anti-Cascade KWH & WBP/LWBP: Toleransi pembulatan manusia 1.0 kWh & proteksi idle line.
+ * Upgrade dari v18.0:
+ *  1. pindaiSemuaAnomali() KINI memindai KWH, WBP, LWBP (AP=AQ+AR <= 0.02,
+ *     counter mundur, serta kepatuhan jam tarif PLN: 18:00-22:00 WBP, 22:00-18:00 LWBP).
+ *  2. perbaikiKwhDanWbpLwbp() v19 kini TARIFF-AWARE (tidak lagi membagi 50:50 LWBP
+ *     ke jam 21:00 atau men-drift WBP di siang hari; toleransi 0.02; threshold ketat).
+ *  3. Whitelist otomatis untuk meter mati (PLN SCTV KWH-1) tanpa false alarm.
+ *  4. Deteksi typo Non-KWH & HOURS diperketat (menangkap 300 vs 380V, 13007.8 vs 13307.8,
+ *     38.76 vs 30.7, 23.23 vs 32.2, 1.7 vs 2.7, dll.).
+ *  5. Integrasi 2 arah dengan n8n 3-AI Agent (1 Primary + 2 Backup Free AI):
+ *     - Menu "Kirim ke n8n 3-AI Agent" -> memicu Webhook n8n dari Google Sheets.
+ *     - Web App doPost(e) -> menerima patch tervalidasi dari n8n + menulis AUDIT_LOG.
  * ==============================================================================
  */
 
 var CONFIG = {
+  SHEET_NAME: "MASTER METERING",
+  SHEET_ALT_NAME: "MASTER-RESPONSE-MET",
+  AUDIT_LOG_SHEET: "AUDIT_LOG",
+
+  BACKUP_SPREADSHEET_ID: "YOUR_BACKUP_SPREADSHEET_ID",
+  BACKUP_FOLDER_ID: "",
+
+  // Integrasi n8n (bisa juga diatur lewat Menu Sheets -> Atur URL Webhook n8n)
+  N8N_WEBHOOK_URL: "",
+  WEBHOOK_SECRET: "YOUR_WEBHOOK_SECRET",
+
+  // Kolom yang memang mati/konstan secara fisik (diabaikan agar tidak false alarm; spasi ganda dinormalisasi otomatis)
+  WHITELIST_STATIC_COLS: ["PLN SCTV KWH-1"],
+
   COLORS: {
-    ANOMALY: '#FCE8E6',    // Merah muda lembut untuk anomali / typo
-    PREDICTED: '#E6F4EA',  // Hijau muda lembut untuk sel yang berhasil diperbaiki
-    ANCHOR: '#FFF2CC'      // Kuning pastel penanda
+    ANOMALY:   "#FF4D4D", // Merah terang: anomali nyata / butuh cek fisik
+    PREDICTED: "#D9EAD3", // Hijau pastel: hasil perbaikan valid
+    ANCHOR:    "#FFFF00"  // Kuning terang: ground truth / anchor
   },
-  // Engine v17.0: Bebas rumus fisika kaku. Menggunakan pola statistik adaptif (Median, Min-Max, IQR).
+
   PATTERN_SETTINGS: {
-    TOLERANCE_KWH_ROUNDING: 1.0, // Selisih turun <= 1.0 kWh adalah toleransi pembulatan manusia
-    TOLERANCE_IDLE_LINE: 0.5,    // Toleransi variasi desimal pada meteran cadangan / idle (PLN Secondary / Standby)
+    TOLERANCE_KWH_SUM: 0.02,     // v19: Ketat 0.02 (sebelumnya 1.0 di v18)
+    TOLERANCE_KWH_ROUNDING: 1.0, // Penurunan <= 1.0 kWh karena pembulatan angka bulat
     SPIKE_RATIO_TYPO: 3.5,       // Rasio lonjakan typo 10x
     DROP_RATIO_TYPO: 0.25        // Rasio drop typo 0.1x
-  },
-  BACKUP: {
-    DEFAULT_SPREADSHEET_ID: 'YOUR_BACKUP_SPREADSHEET_ID',
-    PROP_SS_KEY: 'BACKUP_SPREADSHEET_ID',
-    PROP_FOLDER_KEY: 'BACKUP_DRIVE_FOLDER_ID'
   }
 };
 
 /**
  * ------------------------------------------------------------------------------
- * DETEKSI SEMUA SHEET DATA (MULTI-SHEET HELPER)
- * Mendeteksi seluruh sheet dalam spreadsheet yang memiliki data metering operasional.
- * ------------------------------------------------------------------------------
- */
-function getAllTargetSheets() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheets = ss.getSheets();
-  var validSheets = [];
-
-  for (var i = 0; i < sheets.length; i++) {
-    var s = sheets[i];
-    var r = s.getLastRow();
-    var c = s.getLastColumn();
-    // Sheet dianggap sebagai sheet data jika memiliki header + minimal 1 baris data (r >= 2) dan kolom operasional (c >= 5)
-    if (r >= 2 && c >= 5) {
-      validSheets.push(s);
-    }
-  }
-
-  // Fallback ke sheet aktif jika tidak ditemukan sheet yang memenuhi syarat
-  if (validSheets.length === 0) {
-    validSheets.push(ss.getActiveSheet());
-  }
-
-  return validSheets;
-}
-
-/**
- * Helper untuk sheet aktif (khusus operasi sheet tunggal seperti penentuan sumber backup)
- */
-function getActiveTargetSheet() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getActiveSheet();
-  var r = sheet.getLastRow();
-  var c = sheet.getLastColumn();
-  if (r >= 2 && c >= 5) {
-    return sheet;
-  }
-  return ss.getSheetByName('MASTER METERING') || ss.getSheetByName('MASTER-RESPONSE-MET') || sheet;
-}
-
-/**
- * Deteksi apakah sebuah parameter secara alami bertanda minus (PER, GRID VOLTAGE TX A & B)
- */
-function isNaturallyNegativeColumn(header, median) {
-  var h = String(header || '').toUpperCase();
-  // 1. Parameter transmisi / pemancar yang secara teknis memang bertanda minus:
-  if (/\bPER\b/i.test(h) || h.indexOf('GRID VOLTAGE') !== -1 || h.indexOf('GRID VOLT') !== -1) {
-    return true;
-  }
-  // 2. Statistik adaptif: jika mayoritas data (median) bernilai negatif:
-  if (median !== null && median < -0.5) {
-    return true;
-  }
-  return false;
-}
-
-/**
- * ------------------------------------------------------------------------------
- * MENU UTAMA SPREADSHEET
+ * TOOLBAR MENU GOOGLE SHEETS
  * ------------------------------------------------------------------------------
  */
 function onOpen() {
   var ui = getSafeUi();
   if (!ui) return;
 
-  ui.createMenu('⚡ Master Metering Suite')
-    .addItem('🔍 1. Pindai SEMUA Sheet (Pola Median, Min-Max, Typo & Spike - Bebas Fisika)', 'pindaiSemuaAnomali')
-    .addItem('📅 2. Urutkan Waktu Riil Shift (Semua Sheet)', 'sortRowsChronologicallyByDateTime')
+  ui.createMenu('⚡ Master Metering Suite v19')
+    .addItem('🔍 1. Pindai SEMUA Data (v19: KWH/WBP/LWBP + Tarif PLN + Non-KWH)', 'pindaiSemuaAnomali')
+    .addItem('📅 2. Urutkan Waktu Riil Shift (Aman, Format Terjaga 100%)', 'sortRowsChronologicallyByDateTime')
     .addSeparator()
-    .addItem('⚡ 3. Terapkan Perbaikan KWH & WBP/LWBP (Semua Sheet)', 'perbaikiKwhDanWbpLwbp')
-    .addItem('🛠️ 4. Terapkan Perbaikan Non-KWH (Semua Sheet)', 'perbaikiNonKwh')
-    .addItem('⏱️ 5. Terapkan Perbaikan Hour Meter (Semua Sheet)', 'perbaikiHourMeterBulat')
-    .addItem('⏰ 6. Pulihkan Format Waktu Metering (Semua Sheet: 7:00, 1:00, 23:00)', 'pulihkanFormatWaktuMetering')
+    .addItem('⚡ 3. Perbaikan KWH & WBP/LWBP v19 (Tariff-Aware + KWH=WBP+LWBP)', 'perbaikiKwhDanWbpLwbp')
+    .addItem('🛠️ 4. Perbaikan Non-KWH & HOURS v19 (MAD/IQR + Typo 1 Digit)', 'perbaikiNonKwh')
+    .addItem('⏱️ 5. Perbaikan Hour Meter TX A & TX B (Bulat Murni)', 'perbaikiHourMeterBulat')
+    .addItem('⏰ 6. Pulihkan Format Waktu Metering (HH:mm)', 'pulihkanFormatWaktuMetering')
     .addSeparator()
-    .addItem('🧹 7. Hapus Semua Tanda & Catatan (Semua Sheet)', 'hapusSemuaTandaPerbaikan')
+    .addSubMenu(ui.createMenu('🤖 Integrasi n8n 3-AI Agent (Free Tier)')
+      .addItem('🚀 Kirim ke n8n 3-AI Agent Sekarang', 'kirimKeN8nAiAgent')
+      .addItem('✅ Tandai Sel Merah Aktif Sudah Dicek Teknisi', 'tandaiSudahDicekManual')
+      .addItem('⚙️ Atur URL Webhook n8n', 'aturUrlWebhookN8n')
+      .addItem('🔐 Atur Secret Token Webhook', 'aturWebhookSecret'))
+    .addSeparator()
+    .addItem('🧹 7. Hapus Semua Tanda & Catatan Hasil Perbaikan', 'hapusSemuaTandaPerbaikan')
     .addSeparator()
     .addSubMenu(ui.createMenu('📦 Suite Backup & Arsip Data')
       .addItem('📅 Backup & Arsipkan Harian (Pindah & Hapus dari Master)', 'backupHarianManual')
@@ -129,1434 +83,1247 @@ function onOpen() {
 
 /**
  * ------------------------------------------------------------------------------
- * 1. PINDAI SEMUA SHEET SECARA MENYELURUH (100% BEBAS RUMUS FISIKA)
+ * INTEGRASI 2 ARAH DENGAN n8n 3-AI AGENT
  * ------------------------------------------------------------------------------
  */
-function pindaiSemuaAnomali() {
-  var targetSheets = getAllTargetSheets();
-  if (targetSheets.length === 0) {
-    showAlert("Tidak ada sheet yang memiliki data untuk dipindai.");
-    return;
-  }
-
-  var totalAnomalies = 0;
-  var totalProcessed = 0;
-  var sheetsReport = [];
-
-  for (var sIdx = 0; sIdx < targetSheets.length; sIdx++) {
-    var sheet = targetSheets[sIdx];
-    var lastRow = sheet.getLastRow();
-    var lastCol = sheet.getLastColumn();
-    if (lastRow < 2 || lastCol < 1) continue;
-
-    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-    var dataRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
-    var values = dataRange.getValues();
-    var backgrounds = dataRange.getBackgrounds();
-    var notes = dataRange.getNotes();
-
-    var colStats = computeColumnStats(headers, values);
-    var sheetAnomalies = 0;
-
-    var colHourA = findColIndex(headers, ['HOUR METER TX A']);
-    var colHourB = findColIndex(headers, ['HOUR METER TX B']);
-    var wbpPairs = findWbpLwbpPairs(headers);
-
-    for (var c = 0; c < lastCol; c++) {
-      var h = String(headers[c] || '').trim();
-      var prof = getColumnCategory(h);
-      if (prof === 'SKIP_TEXT') continue;
-
-      var stat = colStats[c];
-      var med = stat ? stat.median : null;
-
-      for (var r = 0; r < values.length; r++) {
-        totalProcessed++;
-        var raw = values[r][c];
-        var curNote = notes[r][c];
-        var isOldAuditMarker = (curNote && curNote.indexOf('[AUDIT') !== -1);
-
-        // A. Formula Error
-        if (typeof raw === 'string' && /#DIV\/0!|#VALUE!|#REF!|#N\/A/i.test(raw)) {
-          backgrounds[r][c] = CONFIG.COLORS.ANOMALY;
-          notes[r][c] = "[AUDIT - FORMULA ERROR]\n• Nilai: '" + raw + "'";
-          sheetAnomalies++;
-          continue;
-        }
-
-        var v = parseNum(raw);
-        if (v === null) {
-          if (isOldAuditMarker) {
-            backgrounds[r][c] = null;
-            notes[r][c] = '';
-          }
-          continue;
-        }
-
-        var anomalyReason = null;
-        var recommendedVal = null;
-
-        // B. Parameter Operasional Non-KWH (Murni Pola Statistik Median, Min-Max, Typo & Spike)
-        if (prof === 'PURE_PATTERN_NON_KWH') {
-          var prevV = (r > 0) ? parseNum(values[r - 1][c]) : null;
-          var nextV = (r + 1 < values.length) ? parseNum(values[r + 1][c]) : null;
-
-          if (med !== null) {
-            var isNegCol = isNaturallyNegativeColumn(h, med);
-
-            if (isNegCol) {
-              // Kolom yang Secara Alami Bernilai Minus (PER, GRID VOLTAGE TX A & B)
-              if (v > 0) {
-                if (Math.abs(v - Math.abs(med)) < Math.abs(med) * 0.35) {
-                  anomalyReason = "Typo lupa tanda minus (" + v + "). Nilai riil harus negatif (-" + v + ").";
-                  recommendedVal = -Math.abs(v);
-                } else {
-                  anomalyReason = "Nilai positif menyimpang (" + v + "). Kolom ini normalnya minus (~" + med + ").";
-                  recommendedVal = (prevV !== null && nextV !== null) ? Math.round(((prevV + nextV) / 2.0) * 10) / 10 : med;
-                }
-              } else if (Math.abs(v) > Math.abs(med) * CONFIG.PATTERN_SETTINGS.SPIKE_RATIO_TYPO) {
-                var absV = Math.abs(v);
-                var absMed = Math.abs(med);
-                if (Math.abs((absV / 10.0) - absMed) < absMed * 0.35) {
-                  recommendedVal = (absMed < 100) ? Math.round((v / 10.0) * 10) / 10 : Math.round(v / 10.0);
-                  anomalyReason = "Typo kelebihan digit '0' / koma 10x (" + v + "). Pola normal: ~" + med;
-                } else if (Math.abs((absV / 100.0) - absMed) < absMed * 0.35) {
-                  recommendedVal = (absMed < 100) ? Math.round((v / 100.0) * 10) / 10 : Math.round(v / 100.0);
-                  anomalyReason = "Typo kelebihan digit '00' / koma 100x (" + v + "). Pola normal: ~" + med;
-                } else if (Math.abs((absV / 1000.0) - absMed) < absMed * 0.35) {
-                  recommendedVal = (absMed < 100) ? Math.round((v / 1000.0) * 10) / 10 : Math.round(v / 1000.0);
-                  anomalyReason = "Titik desimal hilang / 1000x (" + v + "). Pola normal: ~" + med;
-                } else {
-                  anomalyReason = "Lonjakan nilai ekstrem menyimpang dari pola (" + v + " vs normal ~" + med + ").";
-                  recommendedVal = (prevV !== null && nextV !== null) ? Math.round(((prevV + nextV) / 2.0) * 10) / 10 : med;
-                }
-              } else if (Math.abs(v) < Math.abs(med) * CONFIG.PATTERN_SETTINGS.DROP_RATIO_TYPO && v !== 0) {
-                var absV2 = Math.abs(v);
-                var absMed2 = Math.abs(med);
-                if (Math.abs((absV2 * 10.0) - absMed2) < absMed2 * 0.35) {
-                  recommendedVal = (absMed2 < 100) ? Math.round((v * 10.0) * 10) / 10 : Math.round(v * 10.0);
-                  anomalyReason = "Typo kurang digit / koma tergeser 0.1x (" + v + "). Pola normal: ~" + med;
-                }
-              }
-
-              if (!anomalyReason && prevV !== null && nextV !== null) {
-                var thSpikeNeg = Math.max(15.0, Math.abs(med) * 0.3);
-                var diffPNeg = v - prevV;
-                var diffNNeg = v - nextV;
-                if (diffPNeg > thSpikeNeg && diffNNeg > thSpikeNeg && Math.abs(prevV - nextV) <= thSpikeNeg * 1.2) {
-                  anomalyReason = "Spike Up sesaat melonjak dari pola tetangga (" + v + " vs " + prevV + " & " + nextV + ").";
-                  recommendedVal = Math.round(((prevV + nextV) / 2.0) * 10) / 10;
-                } else if (diffPNeg < -thSpikeNeg && diffNNeg < -thSpikeNeg && Math.abs(prevV - nextV) <= thSpikeNeg * 1.2) {
-                  anomalyReason = "Spike Down sesaat anjlok dari pola tetangga (" + v + " vs " + prevV + " & " + nextV + ").";
-                  recommendedVal = Math.round(((prevV + nextV) / 2.0) * 10) / 10;
-                }
-              } else if (!anomalyReason && v === 0 && Math.abs(med) > 5.0) {
-                if (prevV !== null && Math.abs(prevV) > 5.0 && nextV !== null && Math.abs(nextV) > 5.0) {
-                  anomalyReason = "Drop anjlok ke nol (" + v + "). Pola normal: ~" + med;
-                  recommendedVal = Math.round(((prevV + nextV) / 2.0) * 10) / 10;
-                }
-              }
-            } else {
-              // Parameter Standar (Normalnya Positif)
-              if (v < 0) {
-                anomalyReason = "Typo tanda minus (" + v + "). Nilai operasional harus positif.";
-                recommendedVal = Math.abs(v);
-              } else if (med > 0 && v > med * CONFIG.PATTERN_SETTINGS.SPIKE_RATIO_TYPO) {
-                if (Math.abs((v / 10.0) - med) < med * 0.35) {
-                  recommendedVal = (med < 100) ? Math.round((v / 10.0) * 10) / 10 : Math.round(v / 10.0);
-                  anomalyReason = "Typo kelebihan digit '0' / koma bergeser 10x (" + v + "). Pola normal: ~" + med;
-                } else if (Math.abs((v / 100.0) - med) < med * 0.35) {
-                  recommendedVal = (med < 100) ? Math.round((v / 100.0) * 10) / 10 : Math.round(v / 100.0);
-                  anomalyReason = "Typo kelebihan digit '00' / koma bergeser 100x (" + v + "). Pola normal: ~" + med;
-                } else if (Math.abs((v / 1000.0) - med) < med * 0.35) {
-                  recommendedVal = (med < 100) ? Math.round((v / 1000.0) * 10) / 10 : Math.round(v / 1000.0);
-                  anomalyReason = "Titik desimal hilang / 1000x (" + v + "). Pola normal: ~" + med;
-                } else {
-                  anomalyReason = "Lonjakan nilai ekstrem menyimpang dari pola (" + v + " vs normal ~" + med + ").";
-                  recommendedVal = (prevV !== null && nextV !== null) ? Math.round(((prevV + nextV) / 2.0) * 10) / 10 : med;
-                }
-              } else if (med > 0 && v < med * CONFIG.PATTERN_SETTINGS.DROP_RATIO_TYPO && v > 0) {
-                if (Math.abs((v * 10.0) - med) < med * 0.35) {
-                  recommendedVal = (med < 100) ? Math.round((v * 10.0) * 10) / 10 : Math.round(v * 10.0);
-                  anomalyReason = "Typo kurang digit / koma tergeser 0.1x (" + v + "). Pola normal: ~" + med;
-                }
-              }
-
-              if (!anomalyReason && prevV !== null && nextV !== null && prevV > 0 && nextV > 0) {
-                var thSpike = (med >= 10.0) ? Math.max(25.0, med * 0.3) : Math.max(1.5, med * 0.3);
-                var diffP = v - prevV;
-                var diffN = v - nextV;
-                if (diffP > thSpike && diffN > thSpike && Math.abs(prevV - nextV) <= thSpike * 1.2) {
-                  anomalyReason = "Spike Up sesaat melonjak dari pola tetangga (" + v + " vs " + prevV + " & " + nextV + ").";
-                  recommendedVal = (med < 100) ? Math.round(((prevV + nextV) / 2.0) * 10) / 10 : Math.round((prevV + nextV) / 2.0);
-                } else if (diffP < -thSpike && diffN < -thSpike && Math.abs(prevV - nextV) <= thSpike * 1.2) {
-                  anomalyReason = "Spike Down sesaat anjlok dari pola tetangga (" + v + " vs " + prevV + " & " + nextV + ").";
-                  recommendedVal = (med < 100) ? Math.round(((prevV + nextV) / 2.0) * 10) / 10 : Math.round((prevV + nextV) / 2.0);
-                }
-              } else if (!anomalyReason && v === 0 && med > 5.0) {
-                if (prevV !== null && prevV > 5.0 && nextV !== null && nextV > 5.0) {
-                  anomalyReason = "Drop anjlok ke nol (" + v + "). Pola normal: ~" + med;
-                  recommendedVal = (med < 100) ? Math.round(((prevV + nextV) / 2.0) * 10) / 10 : Math.round((prevV + nextV) / 2.0);
-                }
-              }
-            }
-          }
-        }
-
-        // C. Hour Meter TX A / TX B (Bulat Murni & Akumulatif)
-        else if (prof === 'HOUR_METER_TX' || c === colHourA || c === colHourB) {
-          if (Math.abs(v - Math.round(v)) > 0.001) {
-            anomalyReason = "Nilai Hour Meter mengandung angka pecahan desimal.";
-            recommendedVal = Math.round(v);
-          } else if (r > 0) {
-            var prevH = parseNum(values[r - 1][c]);
-            if (prevH !== null && v < prevH) {
-              anomalyReason = "Hour Meter turun dari shift sebelumnya (" + v + " < " + prevH + ").";
-              recommendedVal = Math.round(prevH + 2);
-            }
-          }
-        }
-
-        // D. Kolom Hours Umum
-        else if (prof === 'HOURS_GENERAL') {
-          if (med !== null && med > 0 && (v > med * 4.0 || v < 0)) {
-            anomalyReason = "Typo lonjakan nilai ekstrem pada kolom Hours (" + v + " vs nominal ~" + med + ").";
-            recommendedVal = med;
-          }
-        }
-
-        // E. Meteran Akumulatif (KWH, WBP, LWBP)
-        else if (prof === 'KWH' || prof === 'WBP' || prof === 'LWBP') {
-          if (r > 0) {
-            var prevK = parseNum(values[r - 1][c]);
-            if (prevK !== null) {
-              var deltaK = v - prevK;
-              if (deltaK < -CONFIG.PATTERN_SETTINGS.TOLERANCE_KWH_ROUNDING) {
-                anomalyReason = "Nilai KWH anjlok turun (" + v + " < " + prevK + "). Terindikasi reset/typo digit.";
-                recommendedVal = prevK;
-              } else if (deltaK > 50000) {
-                anomalyReason = "Lonjakan KWH ekstrem tak wajar (+" + Math.round(deltaK) + "). Terindikasi typo digit.";
-                recommendedVal = prevK;
-              }
-            }
-          }
-        }
-
-        // Simpan Hasil Penandaan Audit
-        if (anomalyReason) {
-          backgrounds[r][c] = CONFIG.COLORS.ANOMALY;
-          var solText = (recommendedVal !== null) ? "\n• Rekomendasi Solusi: " + recommendedVal : "";
-          notes[r][c] = "[AUDIT POLA DATA v17.0]\n• Masalah: " + anomalyReason + solText;
-          sheetAnomalies++;
-        } else if (isOldAuditMarker) {
-          backgrounds[r][c] = null;
-          notes[r][c] = '';
-        }
-      }
-    }
-
-    dataRange.setBackgrounds(backgrounds);
-    dataRange.setNotes(notes);
-
-    totalAnomalies += sheetAnomalies;
-    sheetsReport.push("• " + sheet.getName() + ": " + sheetAnomalies + " anomali terdeteksi");
-  }
-
-  showAlert("🔍 Hasil Pemindaian Pola SEMUA Sheet (Edisi v17.0):\n" +
-            "Total " + totalAnomalies + " anomali ditemukan dari " + totalProcessed + " sel di " + targetSheets.length + " sheet:\n\n" +
-            sheetsReport.join("\n") + "\n\n" +
-            "📌 Catatan: Sel anomali ditandai warna merah muda lembut lengkap dengan catatan solusinya.");
-}
-
-/**
- * ------------------------------------------------------------------------------
- * 2. PENGURUTAN BARIS SECARA KRONOLOGIS (SEMUA SHEET)
- * Mengurutkan baris secara kronologis waktu riil shift pada semua sheet.
- * Format angka asli dan plain text pada kolom waktu terjaga 100%.
- * ------------------------------------------------------------------------------
- */
-function sortRowsChronologicallyByDateTime() {
-  var targetSheets = getAllTargetSheets();
-  var totalSorted = 0;
-  var sheetsReport = [];
-
-  for (var sIdx = 0; sIdx < targetSheets.length; sIdx++) {
-    var sheet = targetSheets[sIdx];
-    var lastRow = sheet.getLastRow();
-    var lastCol = sheet.getLastColumn();
-    if (lastRow < 3 || lastCol < 2) continue;
-
-    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-    var colTime = findColIndex(headers, ['TIMESTAMP', 'TANGGAL']);
-    var colJam = findColIndex(headers, ['WAKTU METERING', 'JAM', 'WAKTU']);
-
-    if (colTime === -1 && colJam === -1) continue;
-
-    var dataRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
-    var values = dataRange.getValues();
-    var backgrounds = dataRange.getBackgrounds();
-    var notes = dataRange.getNotes();
-    var numberFormats = dataRange.getNumberFormats();
-
-    var combined = [];
-    for (var r = 0; r < values.length; r++) {
-      var tsVal = (colTime !== -1) ? values[r][colTime] : null;
-      var jamVal = (colJam !== -1) ? values[r][colJam] : null;
-      var epoch = getExactShiftEpoch(tsVal, jamVal);
-
-      combined.push({
-        origIndex: r,
-        epoch: epoch,
-        rowValues: values[r],
-        rowBgs: backgrounds[r],
-        rowNotes: notes[r],
-        rowFormats: numberFormats[r]
-      });
-    }
-
-    combined.sort(function(a, b) {
-      if (a.epoch !== b.epoch) return a.epoch - b.epoch;
-      return a.origIndex - b.origIndex;
-    });
-
-    var sortedValues = [];
-    var sortedBgs = [];
-    var sortedNotes = [];
-    var sortedFormats = [];
-
-    for (var i = 0; i < combined.length; i++) {
-      sortedValues.push(combined[i].rowValues);
-      sortedBgs.push(combined[i].rowBgs);
-      sortedNotes.push(combined[i].rowNotes);
-      sortedFormats.push(combined[i].rowFormats);
-    }
-
-    dataRange.setNumberFormats(sortedFormats);
-    dataRange.setValues(sortedValues);
-    dataRange.setBackgrounds(sortedBgs);
-    dataRange.setNotes(sortedNotes);
-
-    totalSorted += combined.length;
-    sheetsReport.push("• " + sheet.getName() + ": " + combined.length + " baris diurutkan");
-  }
-
-  showAlert("📅 Pengurutan Kronologis SEMUA Sheet Selesai!\n" +
-            "Total " + totalSorted + " baris data di " + targetSheets.length + " sheet telah tersusun rapi berdasarkan urutan waktu riil shift:\n\n" +
-            sheetsReport.join("\n"));
-}
-
-function getExactShiftEpoch(tsVal, jamVal) {
-  var baseDate = null;
-  if (tsVal instanceof Date && !isNaN(tsVal.getTime())) {
-    baseDate = new Date(tsVal.getTime());
-  } else if (typeof tsVal === 'string' && tsVal.trim() !== '') {
-    var p = tsVal.trim().split(/[\s/T-]+/);
-    if (p.length >= 3) {
-      var part1 = parseInt(p[0], 10);
-      var part2 = parseInt(p[1], 10);
-      var part3 = parseInt(p[2], 10);
-      if (part1 > 1000) baseDate = new Date(part1, part2 - 1, part3);
-      else if (part3 > 1000) baseDate = new Date(part3, part2 - 1, part1);
-      else baseDate = new Date(tsVal);
-    } else {
-      baseDate = new Date(tsVal);
-    }
-  }
-
-  if (!baseDate || isNaN(baseDate.getTime())) {
-    baseDate = new Date(2026, 0, 1);
-  }
-
-  var shiftHour = parseShiftHourInt(jamVal);
-  if (shiftHour === null) {
-    if (tsVal instanceof Date) shiftHour = tsVal.getHours();
-    else shiftHour = 0;
-  }
-
-  return new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), shiftHour, 0, 0, 0).getTime();
-}
-
-/**
- * ------------------------------------------------------------------------------
- * 3. TERAPKAN PERBAIKAN KWH & WBP/LWBP (SEMUA SHEET)
- * Anti-cascade, toleransi pembulatan manusia 1.0 kWh, dan proteksi idle line.
- * ------------------------------------------------------------------------------
- */
-function perbaikiKwhDanWbpLwbp() {
-  var targetSheets = getAllTargetSheets();
-  var totalFixed = 0;
-  var sheetsReport = [];
-
-  for (var sIdx = 0; sIdx < targetSheets.length; sIdx++) {
-    var sheet = targetSheets[sIdx];
-    var lastRow = sheet.getLastRow();
-    var lastCol = sheet.getLastColumn();
-    if (lastRow < 2 || lastCol < 1) continue;
-
-    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-    var dataRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
-    var values = dataRange.getValues();
-    var bgs = dataRange.getBackgrounds();
-    var notes = dataRange.getNotes();
-
-    var colJam = findColIndex(headers, ['WAKTU METERING', 'JAM', 'WAKTU']);
-    var colTs = findColIndex(headers, ['TIMESTAMP', 'TANGGAL']);
-    var wbpPairs = findWbpLwbpPairs(headers);
-    var sheetFixedCount = 0;
-
-    for (var c = 0; c < lastCol; c++) {
-      var h = String(headers[c] || '').trim();
-      var prof = getColumnCategory(h);
-      if (prof !== 'KWH' && prof !== 'WBP' && prof !== 'LWBP') continue;
-
-      var isSecondaryIdle = (h.toUpperCase().indexOf('SCTV') !== -1 || h.toUpperCase().indexOf('CADANGAN') !== -1 || h.toUpperCase().indexOf('STANDBY') !== -1);
-      var tolIdle = isSecondaryIdle ? CONFIG.PATTERN_SETTINGS.TOLERANCE_IDLE_LINE : 0.0;
-      var tolRound = CONFIG.PATTERN_SETTINGS.TOLERANCE_KWH_ROUNDING;
-
-      for (var r = 1; r < values.length; r++) {
-        var vPrev = parseNum(values[r - 1][c]);
-        var vCur = parseNum(values[r][c]);
-        if (vPrev === null || vCur === null) continue;
-
-        var delta = vCur - vPrev;
-
-        // Toleransi selisih turun kecil (pembulatan manusia atau variasi meter idle)
-        if (delta < 0 && Math.abs(delta) <= (tolRound + tolIdle)) {
-          if (bgs[r][c] === CONFIG.COLORS.ANOMALY) {
-            bgs[r][c] = null;
-            notes[r][c] = '';
-          }
-          continue;
-        }
-
-        // Koreksi Typo Multiplier (10x, 100x, 1000x)
-        if (delta > 5000) {
-          if (Math.abs((vCur / 10.0) - vPrev) < 1000) {
-            var corrected10 = Math.round((vCur / 10.0) * 10) / 10;
-            values[r][c] = corrected10;
-            bgs[r][c] = CONFIG.COLORS.PREDICTED;
-            notes[r][c] = "[KOREKSI TYPO 10x KWH]\n• Semula: " + vCur + "\n• Baru: " + corrected10;
-            sheetFixedCount++;
-            continue;
-          }
-        }
-
-        // Koreksi Step Turun / Penurunan Anjlok
-        if (delta < -tolRound) {
-          var vNext = (r + 1 < values.length) ? parseNum(values[r + 1][c]) : null;
-          var correctedVal = null;
-          var reason = "";
-
-          if (vNext !== null && vNext >= vPrev) {
-            // Anomali tunggal sesaat (Spike Down / Salah Catat di baris r)
-            var prevJam = (colJam !== -1) ? values[r - 1][colJam] : null;
-            var curJam = (colJam !== -1) ? values[r][colJam] : null;
-            var nextJam = (colJam !== -1) ? values[r + 1][colJam] : null;
-            var prevTs = (colTs !== -1) ? values[r - 1][colTs] : null;
-            var curTs = (colTs !== -1) ? values[r][colTs] : null;
-            var nextTs = (colTs !== -1) ? values[r + 1][colTs] : null;
-
-            var h1 = getElapsedHours(prevJam, curJam, prevTs, curTs);
-            var hTotal = getElapsedHours(prevJam, nextJam, prevTs, nextTs);
-
-            if (hTotal > 0 && h1 > 0 && h1 < hTotal) {
-              correctedVal = Math.round((vPrev + (vNext - vPrev) * (h1 / hTotal)) * 10) / 10;
-            } else {
-              correctedVal = Math.round(((vPrev + vNext) / 2.0) * 10) / 10;
-            }
-            reason = "Interpolasi waktu shift antara baris sebelum dan sesudah.";
-          } else {
-            // Nilai turun permanen atau berkelanjutan: tahan di nilai sebelumnya (anti-cascade)
-            correctedVal = vPrev;
-            reason = "Penurunan ditahan di nilai shift sebelumnya (anti-cascade).";
-          }
-
-          if (correctedVal !== null) {
-            values[r][c] = correctedVal;
-            bgs[r][c] = CONFIG.COLORS.PREDICTED;
-            notes[r][c] = "[PERBAIKAN KWH v17.0]\n• Semula: " + vCur + "\n• Baru: " + correctedVal + "\n• Alasan: " + reason;
-            sheetFixedCount++;
-          }
-        }
-      }
-    }
-
-    dataRange.setValues(values);
-    dataRange.setBackgrounds(bgs);
-    dataRange.setNotes(notes);
-
-    totalFixed += sheetFixedCount;
-    sheetsReport.push("• " + sheet.getName() + ": " + sheetFixedCount + " sel diperbaiki");
-  }
-
-  showAlert("⚡ Perbaikan KWH & WBP/LWBP SEMUA Sheet Selesai!\n" +
-            "Total " + totalFixed + " sel diperbaiki di " + targetSheets.length + " sheet:\n\n" +
-            sheetsReport.join("\n"));
-}
-
-/**
- * ------------------------------------------------------------------------------
- * 4. TERAPKAN PERBAIKAN NON-KWH (SEMUA SHEET)
- * Murni pola statistik: Median, Min-Max, Typo 10x/0.1x & Spike Up/Down sesaat.
- * Melindungi parameter alami negatif (PER, GRID VOLTAGE TX A & B).
- * ------------------------------------------------------------------------------
- */
-function perbaikiNonKwh() {
-  var targetSheets = getAllTargetSheets();
-  var totalFixed = 0;
-  var sheetsReport = [];
-
-  for (var sIdx = 0; sIdx < targetSheets.length; sIdx++) {
-    var sheet = targetSheets[sIdx];
-    var lastRow = sheet.getLastRow();
-    var lastCol = sheet.getLastColumn();
-    if (lastRow < 2 || lastCol < 1) continue;
-
-    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-    var dataRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
-    var values = dataRange.getValues();
-    var bgs = dataRange.getBackgrounds();
-    var notes = dataRange.getNotes();
-
-    var colStats = computeColumnStats(headers, values);
-    var sheetFixedCount = 0;
-
-    for (var c = 0; c < lastCol; c++) {
-      var h = String(headers[c] || '').trim();
-      var prof = getColumnCategory(h);
-
-      if (prof === 'SKIP_TEXT' || prof === 'KWH' || prof === 'WBP' || prof === 'LWBP' || prof === 'HOUR_METER_TX' || prof === 'HOURS_GENERAL') {
-        continue;
-      }
-
-      var stat = colStats[c];
-      var med = stat ? stat.median : null;
-      if (med === null) continue;
-
-      var isNegCol = isNaturallyNegativeColumn(h, med);
-
-      for (var r = 0; r < values.length; r++) {
-        var v = parseNum(values[r][c]);
-        if (v === null) continue;
-
-        var prevV = (r > 0) ? parseNum(values[r - 1][c]) : null;
-        var nextV = (r + 1 < values.length) ? parseNum(values[r + 1][c]) : null;
-        var correctedVal = null;
-        var reason = "";
-
-        if (isNegCol) {
-          // Parameter Alami Minus (PER, GRID VOLTAGE TX A & B)
-          if (v > 0) {
-            if (Math.abs(v - Math.abs(med)) < Math.abs(med) * 0.35) {
-              correctedVal = -Math.abs(v);
-              reason = "Typo lupa tanda minus dinormalkan menjadi -" + Math.abs(v) + ".";
-            } else {
-              correctedVal = (prevV !== null && nextV !== null) ? Math.round(((prevV + nextV) / 2.0) * 10) / 10 : med;
-              reason = "Nilai positif menyimpang dinetralkan ke pola minus.";
-            }
-          } else if (Math.abs(v) > Math.abs(med) * CONFIG.PATTERN_SETTINGS.SPIKE_RATIO_TYPO) {
-            var absV = Math.abs(v);
-            var absMed = Math.abs(med);
-            if (Math.abs((absV / 10.0) - absMed) < absMed * 0.35) {
-              correctedVal = (absMed < 100) ? Math.round((v / 10.0) * 10) / 10 : Math.round(v / 10.0);
-              reason = "Typo kelebihan digit '0' dinormalkan (/10).";
-            } else if (Math.abs((absV / 100.0) - absMed) < absMed * 0.35) {
-              correctedVal = (absMed < 100) ? Math.round((v / 100.0) * 10) / 10 : Math.round(v / 100.0);
-              reason = "Typo kelebihan digit '00' dinormalkan (/100).";
-            } else if (Math.abs((absV / 1000.0) - absMed) < absMed * 0.35) {
-              correctedVal = (absMed < 100) ? Math.round((v / 1000.0) * 10) / 10 : Math.round(v / 1000.0);
-              reason = "Titik desimal hilang dinormalkan (/1000).";
-            } else {
-              correctedVal = (prevV !== null && nextV !== null) ? Math.round(((prevV + nextV) / 2.0) * 10) / 10 : med;
-              reason = "Lonjakan nilai ekstrem dinetralkan ke pola nominal.";
-            }
-          } else if (Math.abs(v) < Math.abs(med) * CONFIG.PATTERN_SETTINGS.DROP_RATIO_TYPO && v !== 0) {
-            var absV2 = Math.abs(v);
-            var absMed2 = Math.abs(med);
-            if (Math.abs((absV2 * 10.0) - absMed2) < absMed2 * 0.35) {
-              correctedVal = (absMed2 < 100) ? Math.round((v * 10.0) * 10) / 10 : Math.round(v * 10.0);
-              reason = "Typo koma bergeser 0.1x dinormalkan (*10).";
-            }
-          }
-
-          if (correctedVal === null && prevV !== null && nextV !== null) {
-            var thSpikeNeg = Math.max(15.0, Math.abs(med) * 0.3);
-            if ((v - prevV > thSpikeNeg) && (v - nextV > thSpikeNeg) && Math.abs(prevV - nextV) <= thSpikeNeg * 1.2) {
-              correctedVal = Math.round(((prevV + nextV) / 2.0) * 10) / 10;
-              reason = "Spike Up sesaat dinetralkan menggunakan rata-rata tetangga.";
-            } else if ((prevV - v > thSpikeNeg) && (nextV - v > thSpikeNeg) && Math.abs(prevV - nextV) <= thSpikeNeg * 1.2) {
-              correctedVal = Math.round(((prevV + nextV) / 2.0) * 10) / 10;
-              reason = "Spike Down sesaat dinetralkan menggunakan rata-rata tetangga.";
-            }
-          } else if (correctedVal === null && v === 0 && Math.abs(med) > 5.0) {
-            if (prevV !== null && Math.abs(prevV) > 5.0 && nextV !== null && Math.abs(nextV) > 5.0) {
-              correctedVal = Math.round(((prevV + nextV) / 2.0) * 10) / 10;
-              reason = "Drop anjlok ke nol dinetralkan ke rata-rata tetangga.";
-            }
-          }
-        } else {
-          // Parameter Standar (Normalnya Positif)
-          if (v < 0) {
-            correctedVal = Math.abs(v);
-            reason = "Nilai negatif dinetralkan menjadi positif.";
-          } else if (med > 0 && v > med * CONFIG.PATTERN_SETTINGS.SPIKE_RATIO_TYPO) {
-            if (Math.abs((v / 10.0) - med) < med * 0.35) {
-              correctedVal = (med < 100) ? Math.round((v / 10.0) * 10) / 10 : Math.round(v / 10.0);
-              reason = "Typo kelebihan digit '0' dinormalkan (/10).";
-            } else if (Math.abs((v / 100.0) - med) < med * 0.35) {
-              correctedVal = (med < 100) ? Math.round((v / 100.0) * 10) / 10 : Math.round(v / 100.0);
-              reason = "Typo kelebihan digit '00' dinormalkan (/100).";
-            } else if (Math.abs((v / 1000.0) - med) < med * 0.35) {
-              correctedVal = (med < 100) ? Math.round((v / 1000.0) * 10) / 10 : Math.round(v / 1000.0);
-              reason = "Titik desimal hilang dinormalkan (/1000).";
-            } else {
-              correctedVal = (prevV !== null && nextV !== null) ? Math.round(((prevV + nextV) / 2.0) * 10) / 10 : med;
-              reason = "Lonjakan nilai ekstrem dinetralkan ke pola nominal.";
-            }
-          } else if (med > 0 && v < med * CONFIG.PATTERN_SETTINGS.DROP_RATIO_TYPO && v > 0) {
-            if (Math.abs((v * 10.0) - med) < med * 0.35) {
-              correctedVal = (med < 100) ? Math.round((v * 10.0) * 10) / 10 : Math.round(v * 10.0);
-              reason = "Typo koma bergeser 0.1x dinormalkan (*10).";
-            }
-          } else if (prevV !== null && nextV !== null && prevV > 0 && nextV > 0) {
-            var thSpike = (med >= 10.0) ? Math.max(25.0, med * 0.3) : Math.max(1.5, med * 0.3);
-            if ((v - prevV > thSpike) && (v - nextV > thSpike) && Math.abs(prevV - nextV) <= thSpike * 1.2) {
-              correctedVal = (med < 100) ? Math.round(((prevV + nextV) / 2.0) * 10) / 10 : Math.round((prevV + nextV) / 2.0);
-              reason = "Spike Up sesaat dinetralkan menggunakan rata-rata tetangga.";
-            } else if ((prevV - v > thSpike) && (nextV - v > thSpike) && Math.abs(prevV - nextV) <= thSpike * 1.2) {
-              correctedVal = (med < 100) ? Math.round(((prevV + nextV) / 2.0) * 10) / 10 : Math.round((prevV + nextV) / 2.0);
-              reason = "Spike Down sesaat dinetralkan menggunakan rata-rata tetangga.";
-            }
-          } else if (v === 0 && med > 5.0 && prevV !== null && prevV > 5.0 && nextV !== null && nextV > 5.0) {
-            correctedVal = (med < 100) ? Math.round(((prevV + nextV) / 2.0) * 10) / 10 : Math.round((prevV + nextV) / 2.0);
-            reason = "Drop anjlok ke nol dinetralkan ke rata-rata tetangga.";
-          }
-        }
-
-        if (correctedVal !== null && correctedVal !== v) {
-          values[r][c] = correctedVal;
-          bgs[r][c] = CONFIG.COLORS.PREDICTED;
-          notes[r][c] = "[PERBAIKAN POLA NON-KWH v17.0]\n• Semula: " + v + "\n• Baru: " + correctedVal + "\n• Alasan: " + reason;
-          sheetFixedCount++;
-        }
-      }
-    }
-
-    dataRange.setValues(values);
-    dataRange.setBackgrounds(bgs);
-    dataRange.setNotes(notes);
-
-    totalFixed += sheetFixedCount;
-    sheetsReport.push("• " + sheet.getName() + ": " + sheetFixedCount + " sel diperbaiki");
-  }
-
-  showAlert("🛠️ Perbaikan Non-KWH SEMUA Sheet Selesai!\n" +
-            "Total " + totalFixed + " sel diperbaiki di " + targetSheets.length + " sheet:\n\n" +
-            sheetsReport.join("\n"));
-}
-
-/**
- * ------------------------------------------------------------------------------
- * 5. TERAPKAN PERBAIKAN HOUR METER (SEMUA SHEET)
- * Menghilangkan desimal (bulat murni) dan menyinkronkan akumulator shift.
- * ------------------------------------------------------------------------------
- */
-function perbaikiHourMeterBulat() {
-  var targetSheets = getAllTargetSheets();
-  var totalFixed = 0;
-  var sheetsReport = [];
-
-  for (var sIdx = 0; sIdx < targetSheets.length; sIdx++) {
-    var sheet = targetSheets[sIdx];
-    var lastRow = sheet.getLastRow();
-    var lastCol = sheet.getLastColumn();
-    if (lastRow < 2 || lastCol < 1) continue;
-
-    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-    var colA = findColIndex(headers, ['HOUR METER TX A']);
-    var colB = findColIndex(headers, ['HOUR METER TX B']);
-    if (colA === -1 && colB === -1) continue;
-
-    var colJam = findColIndex(headers, ['WAKTU METERING', 'JAM', 'WAKTU']);
-    var colTs = findColIndex(headers, ['TIMESTAMP', 'TANGGAL']);
-
-    var dataRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
-    var values = dataRange.getValues();
-    var bgs = dataRange.getBackgrounds();
-    var notes = dataRange.getNotes();
-    var sheetFixedCount = 0;
-
-    function syncHourColumn(colIdx, defaultAnchor) {
-      if (colIdx === -1) return;
-
-      var baseRow = -1;
-      var baseVal = null;
-
-      for (var r = 0; r < values.length; r++) {
-        var v = parseNum(values[r][colIdx]);
-        if (v !== null && v > 50000 && Math.abs(v - Math.round(v)) < 0.001) {
-          baseRow = r;
-          baseVal = Math.round(v);
-          break;
-        }
-      }
-
-      if (baseRow === -1) {
-        baseRow = 0;
-        baseVal = defaultAnchor;
-        values[baseRow][colIdx] = baseVal;
-        bgs[baseRow][colIdx] = CONFIG.COLORS.PREDICTED;
-        notes[baseRow][colIdx] = "[HOUR METER INISIALISASI ANCHOR]\n• Nilai Ditetapkan: " + baseVal;
-        sheetFixedCount++;
-      } else if (Math.abs(parseNum(values[baseRow][colIdx]) - baseVal) > 0.001) {
-        values[baseRow][colIdx] = baseVal;
-        bgs[baseRow][colIdx] = null;
-        notes[baseRow][colIdx] = '';
-        sheetFixedCount++;
-      }
-
-      // Maju ke baris berikutnya
-      var curVal = baseVal;
-      for (var f = baseRow + 1; f < values.length; f++) {
-        var prevJam = (colJam !== -1) ? values[f - 1][colJam] : null;
-        var thisJam = (colJam !== -1) ? values[f][colJam] : null;
-        var prevTs = (colTs !== -1) ? values[f - 1][colTs] : null;
-        var thisTs = (colTs !== -1) ? values[f][colTs] : null;
-
-        var elapsedH = Math.round(getElapsedHours(prevJam, thisJam, prevTs, thisTs));
-        var expected = Math.round(curVal + elapsedH);
-        var existVal = parseNum(values[f][colIdx]);
-
-        if (existVal === null || existVal < curVal || Math.abs(existVal - expected) > 6 || (Math.abs(existVal - Math.round(existVal)) > 0.001)) {
-          values[f][colIdx] = expected;
-          bgs[f][colIdx] = CONFIG.COLORS.PREDICTED;
-          notes[f][colIdx] = "[HOUR METER BULAT SINKRON]\n• Semula: " + existVal + "\n• Baru: " + expected + "\n• Interval: +" + elapsedH + " jam";
-          curVal = expected;
-          sheetFixedCount++;
-        } else {
-          curVal = Math.round(existVal);
-          if (bgs[f][colIdx] === CONFIG.COLORS.ANOMALY) {
-            bgs[f][colIdx] = null;
-            notes[f][colIdx] = '';
-          }
-        }
-      }
-
-      // Mundur ke baris sebelumnya
-      var backVal = baseVal;
-      for (var b = baseRow - 1; b >= 0; b--) {
-        var bJam = (colJam !== -1) ? values[b][colJam] : null;
-        var nextJam = (colJam !== -1) ? values[b + 1][colJam] : null;
-        var bTs = (colTs !== -1) ? values[b][colTs] : null;
-        var nextTs = (colTs !== -1) ? values[b + 1][colTs] : null;
-
-        var bElapsed = Math.round(getElapsedHours(bJam, nextJam, bTs, nextTs));
-        var expBack = Math.round(backVal - bElapsed);
-        var curExist = parseNum(values[b][colIdx]);
-
-        if (curExist === null || curExist > backVal || Math.abs(curExist - expBack) > 6 || (Math.abs(curExist - Math.round(curExist)) > 0.001)) {
-          values[b][colIdx] = expBack;
-          bgs[b][colIdx] = CONFIG.COLORS.PREDICTED;
-          notes[b][colIdx] = "[HOUR METER BULAT SINKRON MUNDUR]\n• Semula: " + curExist + "\n• Baru: " + expBack + "\n• Interval: -" + bElapsed + " jam";
-          backVal = expBack;
-          sheetFixedCount++;
-        } else {
-          backVal = Math.round(curExist);
-          if (bgs[b][colIdx] === CONFIG.COLORS.ANOMALY) {
-            bgs[b][colIdx] = null;
-            notes[b][colIdx] = '';
-          }
-        }
-      }
-    }
-
-    syncHourColumn(colA, 94685);
-    if (colB !== -1) syncHourColumn(colB, 98596);
-
-    dataRange.setValues(values);
-    dataRange.setBackgrounds(bgs);
-    dataRange.setNotes(notes);
-
-    totalFixed += sheetFixedCount;
-    sheetsReport.push("• " + sheet.getName() + ": " + sheetFixedCount + " sel diperbaiki");
-  }
-
-  showAlert("⏱️ Perbaikan Hour Meter SEMUA Sheet Selesai!\n" +
-            "Total " + totalFixed + " sel diperbaiki di " + targetSheets.length + " sheet:\n\n" +
-            sheetsReport.join("\n"));
-}
-
-/**
- * ------------------------------------------------------------------------------
- * 6. PEMULIHAN FORMAT WAKTU METERING (SEMUA SHEET)
- * Memulihkan waktu shift asli Google Forms (7:00, 1:00, 23:00 tanpa :25 dan tanpa 12/30/1899)
- * Format kolom dikunci sebagai Plain Text (@).
- * ------------------------------------------------------------------------------
- */
-function formatOriginalShiftTime(val) {
-  if (val === null || val === undefined || val === '') return '';
-
-  var hour = null;
-
-  if (typeof val === 'string') {
-    var s = val.trim();
-    var match = s.match(/^(\d{1,2}):(\d{2})/);
-    if (match) {
-      hour = parseInt(match[1], 10);
-    } else {
-      var n = parseInt(s, 10);
-      if (!isNaN(n) && n >= 0 && n < 24) hour = n;
-    }
-  } else if (val instanceof Date) {
-    if (!isNaN(val.getTime())) {
-      hour = val.getHours();
-    }
-  } else if (typeof val === 'number') {
-    if (val >= 0 && val < 1) {
-      var totalMin = Math.round(val * 24 * 60);
-      hour = Math.floor(totalMin / 60) % 24;
-    } else {
-      hour = Math.round(val) % 24;
-    }
-  }
-
-  if (hour !== null && hour >= 0 && hour < 24) {
-    // Kembalikan ke format shift asli Google Forms (contoh: 7:00, 1:00, 23:00)
-    return hour + ':00';
-  }
-
-  return String(val).trim();
-}
-
-function formatTimeHHmm(val) {
-  return formatOriginalShiftTime(val);
-}
-
-function pulihkanFormatWaktuMetering() {
-  var targetSheets = getAllTargetSheets();
-  var totalRestored = 0;
-  var sheetsReport = [];
-
-  for (var sIdx = 0; sIdx < targetSheets.length; sIdx++) {
-    var sheet = targetSheets[sIdx];
-    var lastRow = sheet.getLastRow();
-    var lastCol = sheet.getLastColumn();
-    if (lastRow < 2 || lastCol < 1) continue;
-
-    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-    var colJam = findColIndex(headers, ['WAKTU METERING', 'JAM', 'WAKTU']);
-    if (colJam === -1) continue;
-
-    var range = sheet.getRange(2, colJam + 1, lastRow - 1, 1);
-    var rawValues = range.getValues();
-    var newValues = [];
-    var sheetCount = 0;
-
-    for (var i = 0; i < rawValues.length; i++) {
-      var restored = formatOriginalShiftTime(rawValues[i][0]);
-      newValues.push([restored]);
-      sheetCount++;
-    }
-
-    // Kunci format kolom sebagai Plain Text (@) agar aman dari distorsi 12/30/1899
-    range.setNumberFormat('@');
-    range.setValues(newValues);
-
-    totalRestored += sheetCount;
-    sheetsReport.push("• " + sheet.getName() + ": " + sheetCount + " baris");
-  }
-
-  showAlert("⏰ Pemulihan Format SEMUA Sheet Selesai!\n" +
-            "Total " + totalRestored + " baris WAKTU METERING berhasil dipulihkan di " + targetSheets.length + " sheet sesuai format asli Google Forms (7:00, 1:00, 23:00):\n\n" +
-            sheetsReport.join("\n") + "\n\n" +
-            "Format kolom dikunci sebagai Plain Text (@) agar aman selamanya.");
-}
-
-/**
- * ------------------------------------------------------------------------------
- * 7. HAPUS SEMUA TANDA PERBAIKAN & CATATAN AUDIT (SEMUA SHEET)
- * ------------------------------------------------------------------------------
- */
-function hapusSemuaTandaPerbaikan() {
-  var targetSheets = getAllTargetSheets();
-  var totalCleared = 0;
-  var sheetsReport = [];
-
-  for (var sIdx = 0; sIdx < targetSheets.length; sIdx++) {
-    var sheet = targetSheets[sIdx];
-    var lastRow = sheet.getLastRow();
-    var lastCol = sheet.getLastColumn();
-    if (lastRow < 2 || lastCol < 1) continue;
-
-    var dataRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
-    var bgs = dataRange.getBackgrounds();
-    var notes = dataRange.getNotes();
-    var sheetCleared = 0;
-
-    for (var r = 0; r < bgs.length; r++) {
-      for (var c = 0; c < bgs[r].length; c++) {
-        var color = String(bgs[r][c] || '').toUpperCase();
-        if (color === CONFIG.COLORS.ANCHOR || color === '#FFFF00') continue;
-
-        if (color === CONFIG.COLORS.ANOMALY || color === CONFIG.COLORS.PREDICTED || (notes[r][c] && notes[r][c] !== '')) {
-          bgs[r][c] = null;
-          notes[r][c] = '';
-          sheetCleared++;
-        }
-      }
-    }
-
-    dataRange.setBackgrounds(bgs);
-    dataRange.setNotes(notes);
-    totalCleared += sheetCleared;
-    sheetsReport.push("• " + sheet.getName() + ": " + sheetCleared + " penanda dibersihkan");
-  }
-
-  showAlert("🧹 Pembersihan SEMUA Sheet Selesai!\n" +
-            "Total " + totalCleared + " penanda audit & catatan dibersihkan di " + targetSheets.length + " sheet:\n\n" +
-            sheetsReport.join("\n"));
-}
-
-/**
- * ------------------------------------------------------------------------------
- * 8. SUITE BACKUP, ARSIP & CUT-OFF (PINDAH & HAPUS DARI MASTER)
- * ------------------------------------------------------------------------------
- */
-function aturIdSpreadsheetTujuan() {
+function aturUrlWebhookN8n() {
   var ui = getSafeUi();
   if (!ui) return;
-  var props = PropertiesService.getScriptProperties();
-  var curVal = props.getProperty(CONFIG.BACKUP.PROP_SS_KEY) || CONFIG.BACKUP.DEFAULT_SPREADSHEET_ID;
-  var res = ui.prompt("⚙️ Atur ID Spreadsheet Tujuan Backup",
-    "Masukkan ID Spreadsheet tujuan penyimpanan backup:\n(ID adalah deretan karakter acak pada URL spreadsheet di antara /d/ dan /edit)\n\nSaat ini: " + curVal,
+  var cur = PropertiesService.getScriptProperties().getProperty('N8N_WEBHOOK_URL') || CONFIG.N8N_WEBHOOK_URL || '(Belum diatur)';
+  var resp = ui.prompt('⚙️ Atur URL Webhook n8n',
+    'URL saat ini: ' + cur + '\n\nMasukkan Production Webhook URL dari node "Webhook Trigger" di n8n:\nContoh: https://your-n8n-instance.example.com/webhook/master-metering-audit',
     ui.ButtonSet.OK_CANCEL);
-  if (res.getSelectedButton() === ui.Button.OK) {
-    var val = res.getResponseText().trim();
-    if (val !== "") {
-      props.setProperty(CONFIG.BACKUP.PROP_SS_KEY, val);
-      showAlert("✅ ID Spreadsheet Backup berhasil disimpan:\n" + val);
-    }
-  }
+  if (resp.getSelectedButton() !== ui.Button.OK) return;
+  var val = resp.getResponseText().trim();
+  PropertiesService.getScriptProperties().setProperty('N8N_WEBHOOK_URL', val);
+  showAlert('✅ URL Webhook n8n disimpan:\n' + val);
 }
 
-function aturIdFolderDriveTujuan() {
+function aturWebhookSecret() {
   var ui = getSafeUi();
   if (!ui) return;
-  var props = PropertiesService.getScriptProperties();
-  var curVal = props.getProperty(CONFIG.BACKUP.PROP_FOLDER_KEY) || "(Belum diatur / Root Google Drive)";
-  var res = ui.prompt("📁 Atur ID Folder Google Drive Tujuan Backup File",
-    "Masukkan ID Folder Drive tujuan penyimpanan file duplikat backup:\n(ID adalah bagian akhir dari URL folder di Drive)\n\nSaat ini: " + curVal,
+  var resp = ui.prompt('🔐 Atur Secret Token Webhook',
+    'Masukkan secret token rahasia (harus sama dengan yang diisi di node HTTP Request n8n):',
     ui.ButtonSet.OK_CANCEL);
-  if (res.getSelectedButton() === ui.Button.OK) {
-    var val = res.getResponseText().trim();
-    if (val !== "") {
-      props.setProperty(CONFIG.BACKUP.PROP_FOLDER_KEY, val);
-      showAlert("✅ ID Folder Google Drive Backup berhasil disimpan:\n" + val);
-    }
-  }
+  if (resp.getSelectedButton() !== ui.Button.OK) return;
+  var val = resp.getResponseText().trim();
+  PropertiesService.getScriptProperties().setProperty('WEBHOOK_SECRET', val);
+  showAlert('✅ Secret Token berhasil disimpan.');
 }
 
-function getBackupDestinationSpreadsheet() {
-  var props = PropertiesService.getScriptProperties();
-  var targetId = props.getProperty(CONFIG.BACKUP.PROP_SS_KEY) || CONFIG.BACKUP.DEFAULT_SPREADSHEET_ID;
-  try {
-    return SpreadsheetApp.openById(targetId);
-  } catch (e) {
-    showAlert("⚠️ Tidak dapat membuka Spreadsheet Tujuan dengan ID: '" + targetId + "'.\n" +
-              "Pastikan ID valid dan akun Anda memiliki hak akses Edit ke file tersebut.\n\n" +
-              "Detail: " + e.toString());
-    return null;
-  }
-}
-
-function extractRowDate(rowVal) {
-  if (rowVal instanceof Date && !isNaN(rowVal.getTime())) {
-    return {
-      year: rowVal.getFullYear(),
-      month: rowVal.getMonth() + 1,
-      day: rowVal.getDate()
-    };
-  }
-  if (typeof rowVal === 'string' && rowVal.trim() !== '') {
-    var s = rowVal.trim();
-    var p = s.split(/[\s/T-]+/);
-    if (p.length >= 3) {
-      var p0 = parseInt(p[0], 10);
-      var p1 = parseInt(p[1], 10);
-      var p2 = parseInt(p[2], 10);
-      if (p0 > 1000) return { year: p0, month: p1, day: p2 };
-      if (p2 > 1000) return { year: p2, month: p1, day: p0 };
-    }
-    var d = new Date(s);
-    if (!isNaN(d.getTime())) {
-      return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() };
-    }
-  }
-  return null;
-}
-
-function parseUserDailyInput(inputStr) {
-  if (!inputStr) return null;
-  var s = inputStr.trim().toLowerCase();
-
-  var mIndo = s.match(/^(\d{1,2})\s+([a-z]+)\s+(\d{4})$/);
-  if (mIndo) {
-    var d = parseInt(mIndo[1], 10);
-    var namaBulan = mIndo[2];
-    var y = parseInt(mIndo[3], 10);
-    var bulanMap = {
-      'januari': 1, 'jan': 1, 'februari': 2, 'feb': 2, 'maret': 3, 'mar': 3,
-      'april': 4, 'apr': 4, 'mei': 5, 'may': 5, 'juni': 6, 'jun': 6,
-      'juli': 7, 'jul': 7, 'agustus': 8, 'agu': 8, 'agt': 8,
-      'september': 9, 'sep': 9, 'oktober': 10, 'okt': 10, 'oct': 10,
-      'november': 11, 'nov': 11, 'desember': 12, 'des': 12, 'dec': 12
-    };
-    if (bulanMap[namaBulan]) return { year: y, month: bulanMap[namaBulan], day: d };
-  }
-
-  var parts = s.split(/[\/\-\.\s]+/);
-  if (parts.length >= 3) {
-    var p0 = parseInt(parts[0], 10);
-    var p1 = parseInt(parts[1], 10);
-    var p2 = parseInt(parts[2], 10);
-    if (p0 > 1000) return { year: p0, month: p1, day: p2 };
-    if (p2 > 1000) return { year: p2, month: p1, day: p0 };
-  }
-  return null;
-}
-
-function parseUserMonthlyInput(inputStr) {
-  if (!inputStr) return null;
-  var s = inputStr.trim().toLowerCase();
-
-  var mIndo = s.match(/^([a-z]+)\s*(\d{4})?$/);
-  if (mIndo) {
-    var namaBulan = mIndo[1];
-    var y = mIndo[2] ? parseInt(mIndo[2], 10) : 2026;
-    var bulanMap = {
-      'januari': 1, 'jan': 1, 'februari': 2, 'feb': 2, 'maret': 3, 'mar': 3,
-      'april': 4, 'apr': 4, 'mei': 5, 'may': 5, 'juni': 6, 'jun': 6,
-      'juli': 7, 'jul': 7, 'agustus': 8, 'agu': 8, 'agt': 8,
-      'september': 9, 'sep': 9, 'oktober': 10, 'okt': 10, 'oct': 10,
-      'november': 11, 'nov': 11, 'desember': 12, 'des': 12, 'dec': 12
-    };
-    if (bulanMap[namaBulan]) return { year: y, month: bulanMap[namaBulan] };
-  }
-
-  var parts = s.split(/[\/\-\.\s]+/);
-  if (parts.length === 2) {
-    var p0 = parseInt(parts[0], 10);
-    var p1 = parseInt(parts[1], 10);
-    if (p0 > 1000 && p1 >= 1 && p1 <= 12) return { year: p0, month: p1 };
-    if (p1 > 1000 && p0 >= 1 && p0 <= 12) return { year: p1, month: p0 };
-  } else if (parts.length === 1) {
-    var p = parseInt(parts[0], 10);
-    if (p >= 1 && p <= 12) return { year: 2026, month: p };
-  }
-  return null;
-}
-
-function backupHarianManual() {
-  var ui = getSafeUi();
-  if (!ui) return;
-  var srcSheet = getActiveTargetSheet();
-  if (!srcSheet) return;
-
-  var lastRow = srcSheet.getLastRow();
-  var lastCol = srcSheet.getLastColumn();
-  if (lastRow < 2 || lastCol < 1) {
-    showAlert("Sheet master kosong atau tidak memiliki data.");
+function kirimKeN8nAiAgent() {
+  var url = PropertiesService.getScriptProperties().getProperty('N8N_WEBHOOK_URL') || CONFIG.N8N_WEBHOOK_URL;
+  if (!url || url.trim() === '') {
+    showAlert('⚠️ URL Webhook n8n belum diatur.\nSilakan atur dulu lewat menu: 🤖 Integrasi n8n 3-AI Agent -> ⚙️ Atur URL Webhook n8n.');
     return;
   }
-
-  var res = ui.prompt("📅 Backup & Arsipkan Harian (Cut-Off Data)",
-    "Masukkan tanggal yang ingin diarsipkan dan dihapus dari sheet master:\n(Format fleksibel: YYYY-MM-DD, DD/MM/YYYY, atau contoh: 5 Maret 2026)",
-    ui.ButtonSet.OK_CANCEL);
-  if (res.getSelectedButton() !== ui.Button.OK) return;
-
-  var targetDate = parseUserDailyInput(res.getResponseText());
-  if (!targetDate) {
-    showAlert("⚠️ Format tanggal tidak dikenali. Gunakan contoh: 2026-03-05 atau 05/03/2026 atau 5 Maret 2026.");
-    return;
-  }
-
-  var yStr = String(targetDate.year);
-  var mStr = (targetDate.month < 10 ? '0' : '') + targetDate.month;
-  var dStr = (targetDate.day < 10 ? '0' : '') + targetDate.day;
-  var targetTag = yStr + mStr + dStr;
-  var targetLabel = dStr + "/" + mStr + "/" + yStr;
-
-  var headers = srcSheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  var colTime = findColIndex(headers, ['TIMESTAMP', 'TANGGAL']);
-  if (colTime === -1) {
-    showAlert("Kolom TIMESTAMP / Tanggal tidak ditemukan di sheet.");
-    return;
-  }
-
-  var allData = srcSheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
-  var matchedRows = [];
-  var remainingRows = [];
-
-  for (var r = 0; r < allData.length; r++) {
-    var dObj = extractRowDate(allData[r][colTime]);
-    if (dObj && dObj.year === targetDate.year && dObj.month === targetDate.month && dObj.day === targetDate.day) {
-      matchedRows.push(allData[r]);
-    } else {
-      remainingRows.push(allData[r]);
-    }
-  }
-
-  if (matchedRows.length === 0) {
-    showAlert("ℹ️ Data tidak ditemukan untuk tanggal: " + targetLabel + " (" + targetTag + ").");
-    return;
-  }
-
-  var destSS = getBackupDestinationSpreadsheet();
-  if (!destSS) return;
-
-  var tabName = 'BACKUP_HARI_' + targetTag;
-  var backupSheet = getOrCreateSheet(destSS, tabName);
-
-  backupSheet.clear();
-  backupSheet.appendRow(headers);
-  backupSheet.getRange(1, 1, 1, lastCol).setFontWeight('bold').setBackground('#E8EAED');
-
-  var destRange = backupSheet.getRange(2, 1, matchedRows.length, lastCol);
-  destRange.setValues(matchedRows);
-  backupSheet.autoResizeColumns(1, Math.min(lastCol, 20));
-
-  // Otomatis aktifkan tab backup agar langsung terlihat oleh pengguna
-  backupSheet.activate();
-
-  // CUT-OFF: Hapus baris yang telah di-backup dari Sheet Master
-  var totalRowsBefore = lastRow - 1;
-  srcSheet.getRange(2, 1, totalRowsBefore, lastCol).clearContent();
-  srcSheet.getRange(2, 1, totalRowsBefore, lastCol).clearNote();
-
-  if (remainingRows.length > 0) {
-    srcSheet.getRange(2, 1, remainingRows.length, lastCol).setValues(remainingRows);
-  }
-
-  showAlert("✅ Backup & Arsipkan Harian Selesai!\n\n" +
-            "• Tanggal: " + targetLabel + "\n" +
-            "• Jumlah Baris Dipindahkan: " + matchedRows.length + " baris\n" +
-            "• Tab Backup Tujuan: '" + tabName + "' (Langsung Aktif)\n" +
-            "• Status Sheet Master: " + matchedRows.length + " baris telah dipotong & dihapus agar sheet tetap bersih dan ringan.\n" +
-            "• Sisa Baris di Master: " + remainingRows.length + " baris.");
-}
-
-function backupBulananManual() {
-  var ui = getSafeUi();
-  if (!ui) return;
-  var srcSheet = getActiveTargetSheet();
-  if (!srcSheet) return;
-
-  var lastRow = srcSheet.getLastRow();
-  var lastCol = srcSheet.getLastColumn();
-  if (lastRow < 2 || lastCol < 1) {
-    showAlert("Sheet master kosong atau tidak memiliki data.");
-    return;
-  }
-
-  var res = ui.prompt("📆 Backup & Arsipkan Bulanan (Cut-Off Data)",
-    "Masukkan bulan yang ingin diarsipkan dan dihapus dari sheet master:\n(Format fleksibel: YYYY-MM, MM/YYYY, atau contoh: Maret 2026 / 3)",
-    ui.ButtonSet.OK_CANCEL);
-  if (res.getSelectedButton() !== ui.Button.OK) return;
-
-  var targetMonth = parseUserMonthlyInput(res.getResponseText());
-  if (!targetMonth) {
-    showAlert("⚠️ Format bulan tidak dikenali. Gunakan contoh: 2026-03 atau 03/2026 atau Maret 2026.");
-    return;
-  }
-
-  var yStr = String(targetMonth.year);
-  var mStr = (targetMonth.month < 10 ? '0' : '') + targetMonth.month;
-  var targetTag = yStr + mStr;
-  var targetLabel = mStr + "/" + yStr;
-
-  var headers = srcSheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  var colTime = findColIndex(headers, ['TIMESTAMP', 'TANGGAL']);
-  if (colTime === -1) {
-    showAlert("Kolom TIMESTAMP / Tanggal tidak ditemukan di sheet.");
-    return;
-  }
-
-  var allData = srcSheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
-  var matchedRows = [];
-  var remainingRows = [];
-
-  for (var r = 0; r < allData.length; r++) {
-    var dObj = extractRowDate(allData[r][colTime]);
-    if (dObj && dObj.year === targetMonth.year && dObj.month === targetMonth.month) {
-      matchedRows.push(allData[r]);
-    } else {
-      remainingRows.push(allData[r]);
-    }
-  }
-
-  if (matchedRows.length === 0) {
-    showAlert("ℹ️ Data tidak ditemukan untuk bulan: " + targetLabel + " (" + targetTag + ").");
-    return;
-  }
-
-  var destSS = getBackupDestinationSpreadsheet();
-  if (!destSS) return;
-
-  var tabName = 'BACKUP_BULAN_' + targetTag;
-  var backupSheet = getOrCreateSheet(destSS, tabName);
-
-  backupSheet.clear();
-  backupSheet.appendRow(headers);
-  backupSheet.getRange(1, 1, 1, lastCol).setFontWeight('bold').setBackground('#E8EAED');
-
-  var destRange = backupSheet.getRange(2, 1, matchedRows.length, lastCol);
-  destRange.setValues(matchedRows);
-  backupSheet.autoResizeColumns(1, Math.min(lastCol, 20));
-
-  // Otomatis aktifkan tab backup agar langsung terlihat oleh pengguna
-  backupSheet.activate();
-
-  // CUT-OFF: Hapus baris yang telah di-backup dari Sheet Master
-  var totalRowsBefore = lastRow - 1;
-  srcSheet.getRange(2, 1, totalRowsBefore, lastCol).clearContent();
-  srcSheet.getRange(2, 1, totalRowsBefore, lastCol).clearNote();
-
-  if (remainingRows.length > 0) {
-    srcSheet.getRange(2, 1, remainingRows.length, lastCol).setValues(remainingRows);
-  }
-
-  showAlert("✅ Backup & Arsipkan Bulanan Selesai!\n\n" +
-            "• Bulan: " + targetLabel + "\n" +
-            "• Jumlah Baris Dipindahkan: " + matchedRows.length + " baris\n" +
-            "• Tab Backup Tujuan: '" + tabName + "' (Langsung Aktif)\n" +
-            "• Status Sheet Master: " + matchedRows.length + " baris telah dipotong & dihapus agar sheet tetap bersih dan ringan.\n" +
-            "• Sisa Baris di Master: " + remainingRows.length + " baris.");
-}
-
-function backupLengkapSemuaData() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var fileId = ss.getId();
-  var file = DriveApp.getFileById(fileId);
+  var sheet = getActiveTargetSheet();
+  var payload = {
+    source: 'google_sheets_menu',
+    spreadsheet_id: ss.getId(),
+    sheet_name: sheet ? sheet.getName() : CONFIG.SHEET_NAME,
+    triggered_at: new Date().toISOString()
+  };
 
-  var now = new Date();
-  var dateStr = Utilities.formatDate(now, "Asia/Jakarta", "yyyyMMdd_HHmmss");
-  var copyName = "BACKUP_FULL_" + ss.getName() + "_" + dateStr;
+  try {
+    var resp = UrlFetchApp.fetch(url.trim(), {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+    var code = resp.getResponseCode();
+    if (code >= 200 && code < 300) {
+      showAlert('🚀 Berhasil mengirim pemicu ke n8n 3-AI Agent!\n• HTTP Status: ' + code + '\n• Hasil audit & perbaikan akan tercatat di tab AUDIT_LOG dan Telegram.');
+    } else {
+      showAlert('⚠️ n8n merespon HTTP ' + code + ':\n' + resp.getContentText().substring(0, 300));
+    }
+  } catch (e) {
+    showAlert('❌ Gagal menghubungi Webhook n8n:\n' + e.message);
+  }
+}
 
-  var props = PropertiesService.getScriptProperties();
-  var folderId = props.getProperty(CONFIG.BACKUP.PROP_FOLDER_KEY);
+function tandaiSudahDicekManual() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getActiveSheet();
+  var range = sheet.getActiveRange();
+  if (!range) { showAlert('⚠️ Pilih dulu sel merah yang sudah dicek fisik.'); return; }
 
-  var destFolder = null;
-  if (folderId && folderId.trim() !== "") {
-    try {
-      destFolder = DriveApp.getFolderById(folderId.trim());
-    } catch (e) {
-      destFolder = null;
+  var ui = getSafeUi();
+  var catatan = '';
+  if (ui) {
+    var resp = ui.prompt('✅ Verifikasi Manual Teknisi',
+      'Masukkan catatan singkat hasil cek fisik (opsional, misal: "Jam meter OK, angka sudah dibetulkan"):',
+      ui.ButtonSet.OK_CANCEL);
+    if (resp.getSelectedButton() !== ui.Button.OK) return;
+    catatan = resp.getResponseText().trim();
+  }
+
+  var nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+  var userEmail = '';
+  try { userEmail = Session.getActiveUser().getEmail() || 'Teknisi'; } catch (e) { userEmail = 'Teknisi'; }
+
+  var r0 = range.getRow(), c0 = range.getColumn();
+  var numR = range.getNumRows(), numC = range.getNumColumns();
+  var vals = range.getValues();
+  var logSheet = getOrCreateSheet(ss, CONFIG.AUDIT_LOG_SHEET);
+  var logRows = [];
+
+  for (var i = 0; i < numR; i++) {
+    for (var j = 0; j < numC; j++) {
+      var rr = r0 + i, cc = c0 + j;
+      if (rr < 2) continue;
+      var cell = sheet.getRange(rr, cc);
+      var colLet = colIndexToLetter(cc);
+      cell.setBackground(CONFIG.COLORS.PREDICTED);
+      cell.setNote('[VERIFIKASI MANUAL TEKNISI]\n• Waktu: ' + nowStr + '\n• Oleh: ' + userEmail + '\n• Nilai Terverifikasi: ' + vals[i][j] + (catatan ? '\n• Catatan: ' + catatan : ''));
+      logRows.push([nowStr, sheet.getName(), rr, colLet, '', vals[i][j], 'MANUAL_VERIFIED', catatan || 'Diverifikasi manual oleh ' + userEmail, 'SELESAI']);
     }
   }
 
-  var copiedFile = null;
-  if (destFolder) {
-    copiedFile = file.makeCopy(copyName, destFolder);
-  } else {
-    copiedFile = file.makeCopy(copyName);
-  }
-
-  showAlert("💾 Backup Lengkap File Spreadsheet Berhasil!\n\n" +
-            "• Nama File Backup: " + copyName + "\n" +
-            "• Lokasi: " + (destFolder ? destFolder.getName() : "Root Google Drive Anda") + "\n" +
-            "• URL Akses: " + copiedFile.getUrl());
-}
-
-/**
- * ------------------------------------------------------------------------------
- * HELPER / FUNGSI PENDUKUNG MATEMATIKA, WAKTU & STATISTIK
- * ------------------------------------------------------------------------------
- */
-function parseNum(val) {
-  if (val === null || val === undefined || val === '') return null;
-  if (typeof val === 'number') return isNaN(val) ? null : val;
-  if (typeof val === 'string') {
-    var s = val.trim();
-    if (s === '' || s === '-' || s === 'null' || s === 'undefined') return null;
-    s = s.replace(/,/g, '.');
-    var n = parseFloat(s);
-    return isNaN(n) ? null : n;
-  }
-  return null;
-}
-
-function parseShiftHourInt(jamVal) {
-  if (jamVal === null || jamVal === undefined || jamVal === '') return null;
-  if (typeof jamVal === 'string') {
-    var match = jamVal.trim().match(/^(\d{1,2})/);
-    if (match) return parseInt(match[1], 10);
-  } else if (jamVal instanceof Date && !isNaN(jamVal.getTime())) {
-    return jamVal.getHours();
-  } else if (typeof jamVal === 'number') {
-    if (jamVal >= 0 && jamVal < 1) {
-      return Math.floor(Math.round(jamVal * 24 * 60) / 60) % 24;
+  if (logRows.length > 0) {
+    if (logSheet.getLastRow() === 0) {
+      logSheet.getRange(1, 1, 1, 9).setValues([[
+        'Timestamp Eksekusi', 'Target Sheet', 'Baris', 'Kolom', 'Nilai Lama', 'Nilai Baru', 'Status AI', 'Alasan AI Agent', 'Status Cek Teknisi'
+      ]]).setFontWeight('bold').setBackground('#D9E1F2');
+      logSheet.setFrozenRows(1);
     }
-    return Math.round(jamVal) % 24;
-  }
-  return null;
-}
-
-function getElapsedHours(jamPrev, jamCur, tsPrev, tsCur) {
-  var hPrev = parseShiftHourInt(jamPrev);
-  var hCur = parseShiftHourInt(jamCur);
-
-  if (hPrev !== null && hCur !== null) {
-    var diffH = hCur - hPrev;
-    if (diffH < 0) diffH += 24;
-    if (diffH > 0 && diffH <= 12) return diffH;
+    var stRow = logSheet.getLastRow() + 1;
+    logSheet.getRange(stRow, 1, logRows.length, 9).setValues(logRows).setBackground('#D9EAD3');
   }
 
-  if (tsPrev && tsCur) {
-    var t1 = (tsPrev instanceof Date) ? tsPrev.getTime() : new Date(tsPrev).getTime();
-    var t2 = (tsCur instanceof Date) ? tsCur.getTime() : new Date(tsCur).getTime();
-    if (!isNaN(t1) && !isNaN(t2) && t2 > t1) {
-      var hrs = (t2 - t1) / 3600000.0;
-      if (hrs >= 0.5 && hrs <= 12) return hrs;
-    }
-  }
-
-  return 2.0; // Standar default shift 2 jam
+  showAlert('✅ ' + logRows.length + ' sel berhasil ditandai SUDAH DICEK TEKNISI dan dicatat ke AUDIT_LOG.');
 }
 
-function formatDateYMD(d) {
-  if (!(d instanceof Date) || isNaN(d.getTime())) return null;
-  return Utilities.formatDate(d, "Asia/Jakarta", "yyyyMMdd");
-}
-
-function formatDateYM(d) {
-  if (!(d instanceof Date) || isNaN(d.getTime())) return null;
-  return Utilities.formatDate(d, "Asia/Jakarta", "yyyyMM");
-}
-
-function getOrCreateSheet(ss, sheetName) {
-  var s = ss.getSheetByName(sheetName);
-  if (!s) {
-    s = ss.insertSheet(sheetName);
+function colIndexToLetter(colIdx) {
+  var n = colIdx, s = '';
+  while (n > 0) {
+    var rem = (n - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    n = Math.floor((n - 1) / 26);
   }
   return s;
 }
 
-function findColIndex(headers, candidateNames) {
-  for (var c = 0; c < headers.length; c++) {
-    var h = String(headers[c] || '').toUpperCase().trim();
-    for (var i = 0; i < candidateNames.length; i++) {
-      if (h === candidateNames[i].toUpperCase()) return c;
+/**
+ * Web App READ-ONLY endpoint (GET) untuk memberi akses baca File Master & File Backup ke n8n 3-AI Agent.
+ * Mendukung 3 mode query parameter:
+ *  - ?secret=...&action=baseline                -> Ambil baseline statistik gabungan Master + Backup & anchor terakhir Backup
+ *  - ?secret=...&action=read_master&start=2&limit=24 -> Baca rentang baris tertentu di MASTER METERING
+ *  - ?secret=...&action=read_backup&tab=LATEST&limit=24 -> Baca tab backup terbaru (atau nama tab tertentu) di Spreadsheet Backup
+ */
+function doGet(e) {
+  try {
+    var p = (e && e.parameter) ? e.parameter : {};
+    var expectedSecret = PropertiesService.getScriptProperties().getProperty('WEBHOOK_SECRET') || CONFIG.WEBHOOK_SECRET;
+    if (expectedSecret && p.secret !== expectedSecret) {
+      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Unauthorized secret' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var action = String(p.action || 'baseline').toLowerCase();
+    var masterSs = SpreadsheetApp.getActiveSpreadsheet();
+    var masterSheet = masterSs.getSheetByName(CONFIG.SHEET_NAME) || masterSs.getSheetByName(CONFIG.SHEET_ALT_NAME) || masterSs.getActiveSheet();
+    var backupSs = getBackupDestinationSpreadsheet();
+
+    if (action === 'read_master') {
+      var startR = Math.max(2, parseInt(p.start || '2', 10));
+      var limitM = Math.min(50, Math.max(1, parseInt(p.limit || '24', 10)));
+      var resM = readCompactSheetSlice(masterSheet, startR, limitM);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, source: 'MASTER', sheet: masterSheet.getName(), total_rows: masterSheet.getLastRow(), rows: resM }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === 'read_backup') {
+      var tabReq = String(p.tab || 'LATEST').trim();
+      var limitB = Math.min(50, Math.max(1, parseInt(p.limit || '24', 10)));
+      var bSheets = getBackupTabsList(backupSs);
+      if (!bSheets.length) {
+        return ContentService.createTextOutput(JSON.stringify({ ok: true, source: 'BACKUP', backup_tabs: [], rows: [], note: 'Belum ada tab backup di spreadsheet tujuan.' }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+      var targetB = (tabReq.toUpperCase() === 'LATEST') ? bSheets[0] : (backupSs.getSheetByName(tabReq) || bSheets[0]);
+      var lastBR = targetB.getLastRow();
+      var startBR = Math.max(2, lastBR - limitB + 1);
+      var resB = readCompactSheetSlice(targetB, startBR, limitB);
+      return ContentService.createTextOutput(JSON.stringify({
+        ok: true,
+        source: 'BACKUP',
+        backup_spreadsheet_id: backupSs.getId(),
+        available_tabs: bSheets.map(function(s) { return s.getName(); }).slice(0, 15),
+        selected_tab: targetB.getName(),
+        total_rows: lastBR,
+        rows: resB
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // Default: action === 'baseline' -> Statistik acuan Master + Backup + anchor terakhir Backup
+    var masterBaseline = buildHistoricalBaselineFromSheet(masterSheet, 'MASTER');
+    var backupTabs = getBackupTabsList(backupSs);
+    var backupBaseline = null;
+    var backupLastAnchors = [];
+    if (backupTabs.length > 0) {
+      var newestBackup = backupTabs[0];
+      backupBaseline = buildHistoricalBaselineFromSheet(newestBackup, 'BACKUP:' + newestBackup.getName());
+      var bLast = newestBackup.getLastRow();
+      if (bLast >= 2) {
+        backupLastAnchors = readCompactSheetSlice(newestBackup, Math.max(2, bLast - 5), 6);
+      }
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({
+      ok: true,
+      master_spreadsheet_id: masterSs.getId(),
+      backup_spreadsheet_id: backupSs.getId(),
+      backup_tabs_available: backupTabs.map(function(s) { return s.getName(); }).slice(0, 15),
+      master_baseline: masterBaseline,
+      backup_baseline: backupBaseline,
+      backup_last_anchors: backupLastAnchors
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function getBackupTabsList(backupSs) {
+  var all = backupSs.getSheets();
+  var matched = [];
+  for (var i = 0; i < all.length; i++) {
+    var name = all[i].getName();
+    if (all[i].getLastRow() < 2) continue;
+    // Hanya ambil tab BACKUP_BULAN_YYYYMM atau BACKUP_HARI_YYYYMMDD (abaikan template MASTER METERING / rekap)
+    var m = name.match(/^BACKUP_(BULAN|HARI)_(\d{6,8})/i);
+    if (m) {
+      var kind = m[1].toUpperCase();
+      var digits = m[2];
+      // Normalisasi key numerik 8 digit: BULAN YYYYMM -> YYYYMM31 agar selalu terurut kronologis terhadap HARI YYYYMMDD
+      var sortNum = parseInt(kind === 'BULAN' ? (digits + '31') : digits, 10);
+      matched.push({ sheet: all[i], sortNum: sortNum, name: name });
     }
   }
-  for (var c2 = 0; c2 < headers.length; c2++) {
-    var h2 = String(headers[c2] || '').toUpperCase().trim();
-    for (var j = 0; j < candidateNames.length; j++) {
-      if (h2.indexOf(candidateNames[j].toUpperCase()) !== -1) return c2;
+  matched.sort(function(a, b) { return b.sortNum - a.sortNum; });
+  return matched.map(function(x) { return x.sheet; });
+}
+
+function readCompactSheetSlice(sheet, startRow, limit) {
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || startRow > lastRow) return [];
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var count = Math.min(limit, lastRow - startRow + 1);
+  var vals = sheet.getRange(startRow, 1, count, lastCol).getValues();
+  var keyCols = [
+    ['Timestamp', 0], ['WAKTU', 1], ['TEKNISI', 2],
+    ['L_IVM_KW', 11], ['M', 12], ['AP', 41], ['AQ', 42], ['AR', 43],
+    ['BK', 62], ['CP', 93], ['CW', 100], ['CX', 101], ['DB', 105],
+    ['DL', 115], ['DQ', 120], ['DY', 128], ['DZ', 129], ['EH', 137], ['EI', 138]
+  ];
+  var out = [];
+  for (var r = 0; r < vals.length; r++) {
+    var obj = { row: startRow + r };
+    for (var k = 0; k < keyCols.length; k++) {
+      var label = keyCols[k][0], idx = keyCols[k][1];
+      if (idx < lastCol) {
+        var raw = vals[r][idx];
+        if (label === 'WAKTU') raw = formatTimeHHmm(raw);
+        else if (raw instanceof Date) raw = Utilities.formatDate(raw, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+        obj[label] = raw;
+      }
     }
+    out.push(obj);
+  }
+  return out;
+}
+
+function buildHistoricalBaselineFromSheet(sheet, label) {
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  if (lastRow < 3) return { source: label, row_count: Math.max(0, lastRow - 1), stats: {} };
+  // Ambil hingga 360 baris terakhir (~30 hari) untuk menghitung baseline median/min/max/MAD cepat
+  var startR = Math.max(2, lastRow - 360 + 1);
+  var vals = sheet.getRange(startR, 1, lastRow - startR + 1, lastCol).getValues();
+  var watchCols = [
+    ['L_IVM_KW', 11], ['BK_V_DIG', 62], ['CP_DRV_TXA', 93], ['CX_TRIP_A', 101],
+    ['DB_PRESS_A', 105], ['DL_GRID_B', 115], ['DQ_BEAM_B', 120], ['DY_BODY_B', 128]
+  ];
+  var stats = {};
+  for (var w = 0; w < watchCols.length; w++) {
+    var name = watchCols[w][0], idx = watchCols[w][1];
+    if (idx >= lastCol) continue;
+    var arr = [];
+    for (var r = 0; r < vals.length; r++) { var n = parseNum(vals[r][idx]); if (n !== null) arr.push(n); }
+    if (!arr.length) continue;
+    var med = kwhMedian(arr);
+    var sorted = arr.slice().sort(function(a, b) { return a - b; });
+    var p5 = sorted[Math.floor(sorted.length * 0.05)];
+    var p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+    var mad = kwhMedian(arr.map(function(x) { return Math.abs(x - med); }));
+    stats[name] = { median: kwhRound(med), p5: kwhRound(p5), p95: kwhRound(p95), mad: kwhRound(mad) };
+  }
+  // Hitung rata-rata delta per 2 jam untuk AP (KWH) dan M (PLN IVM KWH-1) serta proporsi %WBP
+  var dKwhArr = [], dIvmArr = [];
+  for (var r2 = 1; r2 < vals.length; r2++) {
+    var k0 = parseNum(vals[r2 - 1][41]), k1 = parseNum(vals[r2][41]);
+    if (k0 !== null && k1 !== null && k1 > k0 && (k1 - k0) < 10) dKwhArr.push(k1 - k0);
+    var m0 = parseNum(vals[r2 - 1][12]), m1 = parseNum(vals[r2][12]);
+    if (m0 !== null && m1 !== null && m1 > m0 && (m1 - m0) < 800) dIvmArr.push(m1 - m0);
+  }
+  var firstK = parseNum(vals[0][41]), lastK = parseNum(vals[vals.length - 1][41]);
+  var firstW = parseNum(vals[0][42]), lastW = parseNum(vals[vals.length - 1][42]);
+  var wbpPct = (firstK !== null && lastK !== null && firstW !== null && lastW !== null && lastK > firstK)
+    ? kwhRound(((lastW - firstW) / (lastK - firstK)) * 100) : null;
+
+  return {
+    source: label,
+    row_count: vals.length,
+    median_dKWH_per_2h: dKwhArr.length ? kwhRound(kwhMedian(dKwhArr)) : null,
+    median_dIVM_KWH_per_2h: dIvmArr.length ? kwhRound(kwhMedian(dIvmArr)) : null,
+    overall_wbp_pct: wbpPct,
+    equipment_stats: stats
+  };
+}
+
+/**
+ * Web App endpoint (Deploy -> New deployment -> Web app -> Anyone)
+ * Menerima patch tervalidasi dari n8n Supervisor Guardrail dan menulis ke target_sheet + AUDIT_LOG.
+ */
+function doPost(e) {
+  try {
+    var body = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : '{}');
+    var expectedSecret = PropertiesService.getScriptProperties().getProperty('WEBHOOK_SECRET') || CONFIG.WEBHOOK_SECRET;
+    if (expectedSecret && body.secret !== expectedSecret) {
+      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Unauthorized secret' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var targetName = body.target_sheet || CONFIG.SHEET_NAME;
+    var sheet = ss.getSheetByName(targetName);
+    if (!sheet && targetName === 'Copy of MASTER METERING') {
+      // Auto-duplikasi tab master untuk mode dry-run jika Copy belum ada
+      var master = ss.getSheetByName(CONFIG.SHEET_NAME) || ss.getActiveSheet();
+      sheet = master.copyTo(ss).setName('Copy of MASTER METERING');
+    }
+    if (!sheet) {
+      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Sheet tidak ditemukan: ' + targetName }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var patches = Array.isArray(body.patches) ? body.patches : [];
+    var escalations = Array.isArray(body.escalations) ? body.escalations : [];
+    var logSheet = getOrCreateSheet(ss, CONFIG.AUDIT_LOG_SHEET);
+    if (logSheet.getLastRow() === 0) {
+      logSheet.getRange(1, 1, 1, 9).setValues([[
+        'Timestamp Eksekusi', 'Target Sheet', 'Baris', 'Kolom', 'Nilai Lama', 'Nilai Baru', 'Status AI', 'Alasan AI Agent', 'Status Cek Teknisi'
+      ]]).setFontWeight('bold').setBackground('#D9E1F2');
+      logSheet.setFrozenRows(1);
+    }
+
+    var nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+    var logRows = [];
+    var applied = 0;
+    var flaggedHuman = 0;
+
+    // 1. Terapkan AUTO_FIX (Warna Hijau + Note + Log SELESAI)
+    for (var i = 0; i < patches.length; i++) {
+      var p = patches[i];
+      var r = parseInt(p.row, 10);
+      var colIdx = colLetterToIndex(p.col);
+      if (!r || r < 2 || colIdx < 1) continue;
+
+      // Whitelist guard: jangan pernah ubah Kolom W (colIdx === 23)
+      if (colIdx === 23) continue;
+
+      var cell = sheet.getRange(r, colIdx);
+      var curVal = cell.getValue();
+      cell.setValue(p.new_val);
+      cell.setBackground(CONFIG.COLORS.PREDICTED);
+      cell.setNote('[n8n 3-AI AGENT v19 - AUTO_FIXED]\n• Semula: ' + curVal + '\n• Baru: ' + p.new_val + '\n• Alasan: ' + (p.reason || '-'));
+      applied++;
+
+      logRows.push([nowStr, targetName, r, p.col, curVal, p.new_val, 'AUTO_FIXED', p.reason || '', 'SELESAI']);
+    }
+
+    // 2. Tandai NEED_HUMAN langsung di Sheet (Warna MERAH + Note Cek Fisik + Log BELUM)
+    for (var j = 0; j < escalations.length; j++) {
+      var esc = escalations[j];
+      var er = parseInt(esc.row, 10);
+      var eColIdx = colLetterToIndex(esc.col);
+      var curEscVal = '';
+      if (er >= 2 && eColIdx >= 1 && eColIdx !== 23) {
+        var eCell = sheet.getRange(er, eColIdx);
+        curEscVal = eCell.getValue();
+        eCell.setBackground(CONFIG.COLORS.ANOMALY);
+        eCell.setNote(
+          '[n8n 3-AI AGENT - NEED HUMAN / CEK FISIK]\n' +
+          '• Nilai Saat Ini: ' + curEscVal + '\n' +
+          '• Alasan: ' + (esc.reason || 'Perlu verifikasi fisik meter/peralatan') + '\n' +
+          '• Tindakan: Cek fisik lapangan, perbaiki manual jika perlu, lalu klik menu "✅ Tandai Sel Merah Aktif Sudah Dicek Teknisi".'
+        );
+        flaggedHuman++;
+      }
+      logRows.push([nowStr, targetName, esc.row || '-', esc.col || '-', curEscVal, '(Cek Manual)', 'NEED_HUMAN', esc.reason || '', 'BELUM']);
+    }
+
+    if (logRows.length > 0) {
+      var startLogRow = logSheet.getLastRow() + 1;
+      var logRange = logSheet.getRange(startLogRow, 1, logRows.length, 9);
+      logRange.setValues(logRows);
+
+      // Tambah dropdown validasi BELUM / SELESAI di kolom 9 (Status Cek Teknisi) & sorot merah muda untuk BELUM
+      var statusRule = SpreadsheetApp.newDataValidation().requireValueInList(['BELUM', 'SELESAI'], true).build();
+      var statusRange = logSheet.getRange(startLogRow, 9, logRows.length, 1);
+      statusRange.setDataValidation(statusRule);
+      for (var k = 0; k < logRows.length; k++) {
+        if (logRows[k][8] === 'BELUM') {
+          logSheet.getRange(startLogRow + k, 1, 1, 9).setBackground('#F4CCCC');
+        }
+      }
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({
+      ok: true,
+      target_sheet: targetName,
+      applied_patches: applied,
+      flagged_need_human: flaggedHuman,
+      logged_escalations: escalations.length
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function colLetterToIndex(letter) {
+  var s = String(letter || '').toUpperCase().trim();
+  if (!/^[A-Z]+$/.test(s)) return -1;
+  var n = 0;
+  for (var i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64);
+  return n;
+}
+
+/**
+ * ------------------------------------------------------------------------------
+ * 1. PINDAI SEMUA DATA MENYELURUH (v19: TERMASUK KWH/WBP/LWBP & JAM TARIF PLN!)
+ * ------------------------------------------------------------------------------
+ */
+function pindaiSemuaAnomali() {
+  var sheet = getActiveTargetSheet();
+  if (!sheet) return;
+
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 1) {
+    showAlert("Sheet kosong atau tidak ada data.");
+    return;
+  }
+
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var dataRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
+  var values = dataRange.getValues();
+  var backgrounds = dataRange.getBackgrounds();
+  var notes = dataRange.getNotes();
+
+  var colStats = computeColumnStats(headers, values);
+  var redCount = 0;
+  var cleanedCount = 0;
+  var totalProcessed = 0;
+
+  var colHourA = findColIndex(headers, ['HOUR METER TX A']);
+  var colHourB = findColIndex(headers, ['HOUR METER TX B']);
+  var colJam = findColIndex(headers, ['WAKTU METERING', 'JAM', 'WAKTU']);
+  var kwhGroups = findKwhGroups(headers);
+  var kwhGroupByCol = {};
+  for (var g = 0; g < kwhGroups.length; g++) {
+    var grp = kwhGroups[g];
+    if (grp.kwh !== -1) kwhGroupByCol[grp.kwh] = grp;
+    if (grp.wbp !== -1) kwhGroupByCol[grp.wbp] = grp;
+    if (grp.lwbp !== -1) kwhGroupByCol[grp.lwbp] = grp;
+  }
+
+  for (var c = 0; c < lastCol; c++) {
+    var h = String(headers[c] || '').trim();
+    var prof = getColumnCategory(h);
+    if (prof === 'SKIP_TEXT' || isWhitelistedStaticCol(h)) continue;
+
+    var stat = colStats[c];
+    var med = stat ? stat.median : null;
+    var mad = stat ? stat.mad : null;
+
+    for (var r = 0; r < values.length; r++) {
+      totalProcessed++;
+      var raw = values[r][c];
+      var curNote = notes[r][c];
+      var isOldAuditMarker = (curNote && curNote.indexOf('[AUDIT') !== -1);
+
+      // A. Formula Error
+      if (typeof raw === 'string' && /#DIV\/0!|#VALUE!|#REF!|#N\/A/i.test(raw)) {
+        backgrounds[r][c] = CONFIG.COLORS.ANOMALY;
+        notes[r][c] = "[AUDIT v19 - FORMULA ERROR]\n• Nilai: '" + raw + "'";
+        redCount++;
+        continue;
+      }
+
+      var v = parseNum(raw);
+      if (v === null) {
+        if (isOldAuditMarker) { backgrounds[r][c] = null; notes[r][c] = ''; cleanedCount++; }
+        continue;
+      }
+
+      var anomalyReason = null;
+      var recommendedVal = null;
+      var prevV = (r > 0) ? parseNum(values[r - 1][c]) : null;
+      var nextV = (r + 1 < values.length) ? parseNum(values[r + 1][c]) : null;
+
+      // B. KWH / WBP / LWBP (v19: BARU - Cek AP=AQ+AR, Counter Mundur, & Jam Tarif PLN!)
+      if (prof === 'KWH' || prof === 'WBP' || prof === 'LWBP') {
+        var grpRef = kwhGroupByCol[c];
+        var hSlot = (colJam !== -1) ? parseShiftHourInt(values[r][colJam]) : null;
+
+        if (prevV !== null && v < prevV - 0.001) {
+          anomalyReason = "Counter " + prof + " mundur (" + v + " < " + prevV + ").";
+          recommendedVal = prevV;
+        } else if (prof === 'KWH' && grpRef && grpRef.wbp !== -1 && grpRef.lwbp !== -1) {
+          var wVal = parseNum(values[r][grpRef.wbp]);
+          var lVal = parseNum(values[r][grpRef.lwbp]);
+          if (wVal !== null && lVal !== null && Math.abs(v - (wVal + lVal)) > CONFIG.PATTERN_SETTINGS.TOLERANCE_KWH_SUM) {
+            anomalyReason = "KWH ≠ WBP + LWBP (selisih " + kwhRound(v - (wVal + lVal)) + ").";
+            recommendedVal = kwhRound(wVal + lVal);
+          }
+        } else if (prof === 'WBP' && hSlot !== null && prevV !== null) {
+          if (hSlot >= 1 && hSlot <= 17 && (v - prevV) > 0.01) {
+            anomalyReason = "WBP naik +" + kwhRound(v - prevV) + " di jam LWBP (slot " + pad2(hSlot) + ":00).";
+            recommendedVal = prevV;
+          } else if (hSlot === 21 && (v - prevV) <= 0.001) {
+            anomalyReason = "WBP tidak naik pada jam murni WBP (slot 21:00).";
+          }
+        } else if (prof === 'LWBP' && hSlot === 21 && prevV !== null && (v - prevV) > 0.01) {
+          anomalyReason = "LWBP naik +" + kwhRound(v - prevV) + " di jam murni WBP (slot 21:00).";
+          recommendedVal = prevV;
+        }
+      }
+
+      // C. NON-KWH (v19: MAD/IQR + Tetangga Ketat untuk Typo 1 Digit)
+      else if (prof === 'PURE_PATTERN_NON_KWH') {
+        var checkRes = detectNonKwhAnomaly(h, v, prevV, nextV, med, mad);
+        if (checkRes) {
+          anomalyReason = checkRes.reason;
+          recommendedVal = checkRes.recommended;
+        }
+      }
+
+      // D. Hour Meter TX A / TX B
+      else if (prof === 'HOUR_METER_TX' || c === colHourA || c === colHourB) {
+        if (Math.abs(v - Math.round(v)) > 0.001) {
+          anomalyReason = "Hour Meter mengandung desimal.";
+          recommendedVal = Math.round(v);
+        } else if (prevV !== null && v < prevV) {
+          anomalyReason = "Hour Meter turun (" + v + " < " + prevV + ").";
+          recommendedVal = Math.round(prevV + 2);
+        }
+      }
+
+      // E. Kolom HOURS Umum (v19: Deteksi typo drop/lonjakan seperti 13007.8 vs 13307.8!)
+      else if (prof === 'HOURS_GENERAL') {
+        if (prevV !== null && nextV !== null && Math.abs(prevV - nextV) <= 5) {
+          var midH = Math.round(((prevV + nextV) / 2) * 10) / 10;
+          if (Math.abs(v - midH) > 15) {
+            anomalyReason = "Typo ekstrem pada HOURS (" + v + " vs tetangga ~" + midH + ").";
+            recommendedVal = midH;
+          }
+        } else if (med !== null && (v > med * 2.5 || v < 0)) {
+          anomalyReason = "Typo nilai ekstrem pada HOURS (" + v + ").";
+          recommendedVal = med;
+        }
+      }
+
+      if (anomalyReason) {
+        backgrounds[r][c] = CONFIG.COLORS.ANOMALY;
+        notes[r][c] = "[AUDIT v19]\n• Nilai Saat Ini: " + raw +
+          (recommendedVal !== null ? "\n• Rekomendasi: " + recommendedVal : "") +
+          "\n• Alasan: " + anomalyReason;
+        redCount++;
+      } else if (isOldAuditMarker) {
+        backgrounds[r][c] = null;
+        notes[r][c] = '';
+        cleanedCount++;
+      }
+    }
+  }
+
+  dataRange.setBackgrounds(backgrounds);
+  dataRange.setNotes(notes);
+
+  showAlert(
+    "🔍 Hasil Pindai v19 Selesai!\n\n" +
+    "• Sheet Target: " + sheet.getName() + "\n" +
+    "• Total Sel Diproses: " + totalProcessed.toLocaleString('id-ID') + "\n" +
+    "• Anomali Ditemukan: " + redCount + " sel (Merah)\n" +
+    "• Penanda Lama Dibersihkan: " + cleanedCount + " sel"
+  );
+}
+
+/**
+ * Detektor Non-KWH v19: lebih presisi menangkap typo 1 digit (mis. 300 vs 380V, 38.76 vs 30.7, 1.7 vs 2.7)
+ */
+function detectNonKwhAnomaly(header, v, prevV, nextV, med, mad) {
+  if (med === null) return null;
+  var isNegCol = isNaturallyNegativeColumn(header, med);
+  var roundTarget = function(x) { return (Math.abs(med) < 100) ? Math.round(x * 100) / 100 : Math.round(x); };
+
+  if (isNegCol) {
+    if (v > 0) {
+      var rec = (Math.abs(v - Math.abs(med)) < Math.abs(med) * 0.35) ? -Math.abs(v) : med;
+      return { reason: "Typo lupa tanda minus (" + v + "). Normalnya minus (~" + med + ").", recommended: rec };
+    }
+  } else {
+    if (v < 0) return { reason: "Typo tanda minus (" + v + "). Nilai operasional harus positif.", recommended: Math.abs(v) };
+  }
+
+  var absV = Math.abs(v), absMed = Math.abs(med);
+  // Cek 10x / 100x / 1000x
+  if (absMed > 0 && absV > absMed * CONFIG.PATTERN_SETTINGS.SPIKE_RATIO_TYPO) {
+    if (Math.abs((absV / 10) - absMed) < absMed * 0.35) return { reason: "Typo 10x (" + v + ").", recommended: roundTarget(v / 10) };
+    if (Math.abs((absV / 100) - absMed) < absMed * 0.35) return { reason: "Typo 100x (" + v + ").", recommended: roundTarget(v / 100) };
+    if (Math.abs((absV / 1000) - absMed) < absMed * 0.35) return { reason: "Typo 1000x (" + v + ").", recommended: roundTarget(v / 1000) };
+    return { reason: "Lonjakan ekstrem (" + v + " vs ~" + med + ").", recommended: (prevV !== null && nextV !== null) ? roundTarget((prevV + nextV) / 2) : med };
+  }
+  // Cek 0.1x
+  if (absMed > 0 && absV > 0 && absV < absMed * CONFIG.PATTERN_SETTINGS.DROP_RATIO_TYPO) {
+    if (Math.abs((absV * 10) - absMed) < absMed * 0.35) return { reason: "Typo 0.1x (" + v + ").", recommended: roundTarget(v * 10) };
+  }
+  // Cek isolated spike berbasis MAD + tetangga (menangkap 300 vs 380V, 38.76 vs 30.7, 23.23 vs 32.2, 1.7 vs 2.7, 3 vs 0)
+  if (prevV !== null && nextV !== null) {
+    var neighAvg = (prevV + nextV) / 2;
+    var neighSpread = Math.abs(prevV - nextV);
+    var adaptiveThr = Math.max((mad || 0) * 8, absMed * 0.16, 0.8);
+    if (absMed === 0 && prevV === 0 && nextV === 0 && v !== 0) {
+      return { reason: "Nilai menyimpang terisolasi (" + v + " di antara 0 & 0).", recommended: 0 };
+    }
+    if (neighSpread <= adaptiveThr * 0.8 && Math.abs(v - neighAvg) > adaptiveThr) {
+      return {
+        reason: "Outlier terisolasi terhadap tetangga (" + v + " vs " + prevV + " & " + nextV + ").",
+        recommended: roundTarget(neighAvg)
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * ------------------------------------------------------------------------------
+ * 3. PERBAIKAN KWH & WBP / LWBP (v19.0 - TARIFF-AWARE TRIPLET ENGINE)
+ * ------------------------------------------------------------------------------
+ */
+function perbaikiKwhDanWbpLwbp() {
+  var sheet = getActiveTargetSheet();
+  if (!sheet) return;
+
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  if (lastRow < 3 || lastCol < 1) return;
+
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var colJam = findColIndex(headers, ['WAKTU METERING', 'JAM', 'WAKTU']);
+  var dataRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
+  var ctx = {
+    values: dataRange.getValues(),
+    bgs: dataRange.getBackgrounds(),
+    notes: dataRange.getNotes(),
+    colJam: colJam,
+    tolSum: CONFIG.PATTERN_SETTINGS.TOLERANCE_KWH_SUM,
+    tolRound: CONFIG.PATTERN_SETTINGS.TOLERANCE_KWH_ROUNDING,
+    fixed: 0,
+    flagged: 0
+  };
+
+  var groups = findKwhGroups(headers);
+  for (var g = 0; g < groups.length; g++) {
+    var grp = groups[g];
+    if (grp.kwh !== -1 && isWhitelistedStaticCol(headers[grp.kwh])) continue;
+
+    if (grp.wbp !== -1 && grp.lwbp !== -1) kwhFixSwap(ctx, grp.wbp, grp.lwbp);
+
+    var cols = [grp.kwh, grp.wbp, grp.lwbp];
+    for (var i = 0; i < cols.length; i++) {
+      if (cols[i] === -1) continue;
+      kwhFixOutliersV19(ctx, cols[i]);
+      kwhFixMonotonicV19(ctx, cols[i], i === 1 ? 'WBP' : (i === 2 ? 'LWBP' : 'KWH'));
+    }
+
+    if (grp.kwh !== -1 && grp.wbp !== -1 && grp.lwbp !== -1) {
+      kwhEnforceTariffAndReconcileV19(ctx, grp);
+    }
+
+    kwhFlagStagnant(ctx, grp.kwh !== -1 ? grp.kwh : (grp.lwbp !== -1 ? grp.lwbp : grp.wbp));
+  }
+
+  dataRange.setValues(ctx.values);
+  dataRange.setBackgrounds(ctx.bgs);
+  dataRange.setNotes(ctx.notes);
+
+  showAlert("⚡ Perbaikan KWH & WBP/LWBP v19 (Tariff-Aware) Selesai!\n" +
+            "• Grup meter diproses: " + groups.length + "\n" +
+            "• Sel diperbaiki (hijau): " + ctx.fixed + "\n" +
+            "• Sel perlu cek manual (merah): " + ctx.flagged);
+}
+
+/* ---------- Outlier v19: threshold ketat max(5, step * 4.5) ---------- */
+function kwhFixOutliersV19(ctx, c) {
+  var V = ctx.values, n = V.length;
+  var step = kwhMedianStep(ctx, c);
+  if (step <= 0) return;
+  var thr = Math.max(5, step * 4.5);
+  var nums = [], isOut = [];
+  for (var r = 0; r < n; r++) { nums.push(parseNum(V[r][c])); isOut.push(false); }
+
+  for (var r = 0; r < n; r++) {
+    if (nums[r] === null) continue;
+    var neigh = [];
+    for (var k = r - 1, cnt = 0; k >= 0 && cnt < 3; k--) if (nums[k] !== null) { neigh.push(nums[k]); cnt++; }
+    for (var k = r + 1, cnt = 0; k < n && cnt < 3; k++) if (nums[k] !== null) { neigh.push(nums[k]); cnt++; }
+    if (neigh.length < 2) continue;
+    if (Math.abs(nums[r] - kwhMedian(neigh)) > thr) isOut[r] = true;
+  }
+
+  for (var r = 0; r < n; r++) {
+    if (!isOut[r]) continue;
+    var pi = -1, ni = -1;
+    for (var k = r - 1; k >= 0; k--) if (nums[k] !== null && !isOut[k]) { pi = k; break; }
+    for (var k = r + 1; k < n; k++) if (nums[k] !== null && !isOut[k]) { ni = k; break; }
+    var newV = (pi !== -1 && ni !== -1) ? nums[pi] + (nums[ni] - nums[pi]) * (r - pi) / (ni - pi) : (pi !== -1 ? nums[pi] : nums[ni]);
+    if (newV === undefined || newV === null) continue;
+    newV = kwhRound(newV);
+    kwhMark(ctx, r, c, nums[r], newV, "Outlier/typo ekstrem v19 (> " + kwhRound(thr) + " dari tetangga)");
+    nums[r] = newV;
+  }
+}
+
+/* ---------- Monoton v19: Tariff-Aware (tidak lagi membagi 50:50 ke jam terlarang!) ---------- */
+function kwhFixMonotonicV19(ctx, c, kind) {
+  var V = ctx.values, prev = null;
+  for (var r = 0; r < V.length; r++) {
+    var v = parseNum(V[r][c]);
+    if (v === null) continue;
+    if (prev !== null && v < prev) {
+      var h = (ctx.colJam !== -1) ? parseShiftHourInt(V[r][ctx.colJam]) : null;
+      var drop = prev - v, newV = prev, reason;
+      if (drop <= ctx.tolRound || (kind === 'WBP' && h >= 1 && h <= 17) || (kind === 'LWBP' && h === 21)) {
+        newV = prev;
+        reason = "Counter mundur " + kwhRound(drop) + " (disamakan dgn shift sebelumnya sesuai jam tarif)";
+      } else {
+        var nextV = null;
+        for (var k = r + 1; k < Math.min(V.length, r + 6); k++) {
+          var f = parseNum(V[k][c]);
+          if (f !== null && f >= prev) { nextV = f; break; }
+        }
+        newV = (nextV !== null) ? kwhRound((prev + nextV) / 2) : prev;
+        reason = "Turun " + kwhRound(drop) + " dari " + prev + ", diinterpolasi";
+      }
+      kwhMark(ctx, r, c, v, newV, reason);
+      v = newV;
+    }
+    prev = v;
+  }
+}
+
+/* ---------- Rekonsiliasi Triplet + Kepatuhan Jam Tarif PLN (v19) ---------- */
+function kwhEnforceTariffAndReconcileV19(ctx, g) {
+  var V = ctx.values;
+  for (var r = 0; r < V.length; r++) {
+    var k = parseNum(V[r][g.kwh]), w = parseNum(V[r][g.wbp]), l = parseNum(V[r][g.lwbp]);
+    if (k === null || w === null || l === null) continue;
+
+    // 1. Pastikan KWH = WBP + LWBP dengan toleransi ketat 0.02
+    if (Math.abs(k - (w + l)) > ctx.tolSum) {
+      var expectedK = kwhRound(w + l);
+      // Jika KWH menyimpang jauh (seperti typo -1000) sementara WBP & LWBP wajar -> perbaiki KWH!
+      var prevK = (r > 0) ? parseNum(V[r - 1][g.kwh]) : null;
+      if (prevK !== null && Math.abs(expectedK - prevK) < Math.abs(k - prevK)) {
+        kwhMark(ctx, r, g.kwh, k, expectedK, "Typo/selisih KWH diselaraskan ke WBP + LWBP");
+        k = expectedK;
+      } else {
+        var newL = kwhRound(k - w);
+        var prevL = (r > 0) ? parseNum(V[r - 1][g.lwbp]) : null;
+        if (prevL !== null && newL < prevL) {
+          kwhMark(ctx, r, g.kwh, k, expectedK, "Penyelarasan KWH = WBP + LWBP (menjaga LWBP tidak mundur)");
+          k = expectedK;
+        } else {
+          kwhMark(ctx, r, g.lwbp, l, newL, "Penyelarasan KWH = WBP + LWBP");
+          l = newL;
+        }
+      }
+    }
+
+    // 2. Cek jam tarif PLN: tandai MERAH jika WBP naik beruntun di jam LWBP (butuh cek fisik / AI Supervisor)
+    if (r > 0 && ctx.colJam !== -1) {
+      var h = parseShiftHourInt(V[r][ctx.colJam]);
+      var pW = parseNum(V[r - 1][g.wbp]), pL = parseNum(V[r - 1][g.lwbp]);
+      if (h !== null && pW !== null && pL !== null) {
+        if (h === 21 && (l - pL) > 0.01 && (w - pW) > 0) {
+          // Kasus klasik split LWBP di jam 21:00 -> pindahkan dLWBP ke WBP jika KWH cocok, atau flag jika butuh cek
+          var dL = kwhRound(l - pL);
+          var nextW = (r + 1 < V.length) ? parseNum(V[r + 1][g.wbp]) : null;
+          if (nextW !== null && kwhRound(w + dL) <= nextW) {
+            kwhMark(ctx, r, g.lwbp, l, pL, "v19 Tarif PLN: LWBP tidak boleh naik di slot 21:00 (WBP murni)");
+            kwhMark(ctx, r, g.wbp, w, kwhRound(w + dL), "v19 Tarif PLN: Kenaikan slot 21:00 dialihkan ke WBP");
+          } else {
+            ctx.bgs[r][g.lwbp] = CONFIG.COLORS.ANOMALY;
+            ctx.notes[r][g.lwbp] = "[KWH v19 - CEK MANUAL / AI]\n• LWBP naik +" + dL + " di jam murni WBP (21:00).";
+            ctx.flagged++;
+          }
+        } else if (h >= 1 && h <= 17 && (w - pW) > 0.01) {
+          ctx.bgs[r][g.wbp] = CONFIG.COLORS.ANOMALY;
+          ctx.notes[r][g.wbp] = "[KWH v19 - CEK MANUAL / AI]\n• WBP naik +" + kwhRound(w - pW) + " di jam LWBP (" + pad2(h) + ":00). Cek jam internal meter atau jalankan n8n AI Agent.";
+          ctx.flagged++;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * ------------------------------------------------------------------------------
+ * 4. PERBAIKAN NON-KWH & HOURS (v19.0 - MAD/IQR + TYPO 1 DIGIT)
+ * ------------------------------------------------------------------------------
+ */
+function perbaikiNonKwh() {
+  var sheet = getActiveTargetSheet();
+  if (!sheet) return;
+
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 1) return;
+
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var dataRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
+  var values = dataRange.getValues();
+  var bgs = dataRange.getBackgrounds();
+  var notes = dataRange.getNotes();
+  var colStats = computeColumnStats(headers, values);
+  var fixedCount = 0;
+
+  for (var c = 0; c < lastCol; c++) {
+    var h = String(headers[c] || '').trim();
+    var prof = getColumnCategory(h);
+    if (prof === 'SKIP_TEXT' || prof === 'KWH' || prof === 'WBP' || prof === 'LWBP' || prof === 'HOUR_METER_TX') continue;
+
+    var stat = colStats[c];
+    var med = stat ? stat.median : null;
+    var mad = stat ? stat.mad : null;
+    if (med === null) continue;
+
+    for (var r = 0; r < values.length; r++) {
+      var v = parseNum(values[r][c]);
+      if (v === null) continue;
+      var prevV = (r > 0) ? parseNum(values[r - 1][c]) : null;
+      var nextV = (r + 1 < values.length) ? parseNum(values[r + 1][c]) : null;
+
+      var fix = null;
+      if (prof === 'HOURS_GENERAL') {
+        if (prevV !== null && nextV !== null && Math.abs(prevV - nextV) <= 5) {
+          var midH = Math.round(((prevV + nextV) / 2) * 10) / 10;
+          if (Math.abs(v - midH) > 15) fix = { recommended: midH, reason: "Typo ekstrem pada HOURS dinormalkan ke tetangga." };
+        }
+      } else {
+        fix = detectNonKwhAnomaly(h, v, prevV, nextV, med, mad);
+      }
+
+      if (fix && fix.recommended !== null && fix.recommended !== v) {
+        values[r][c] = fix.recommended;
+        bgs[r][c] = CONFIG.COLORS.PREDICTED;
+        notes[r][c] = "[PERBAIKAN NON-KWH v19]\n• Semula: " + v + "\n• Baru: " + fix.recommended + "\n• Alasan: " + fix.reason;
+        fixedCount++;
+      }
+    }
+  }
+
+  dataRange.setValues(values);
+  dataRange.setBackgrounds(bgs);
+  dataRange.setNotes(notes);
+  showAlert("🛠️ Perbaikan Non-KWH & HOURS v19 Selesai:\n" + fixedCount + " sel diperbaiki.");
+}
+
+/* ---------- Helper KWH & Statistik (termasuk MAD untuk v19) ---------- */
+function isWhitelistedStaticCol(header) {
+  var h = String(header || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  for (var i = 0; i < CONFIG.WHITELIST_STATIC_COLS.length; i++) {
+    if (h === CONFIG.WHITELIST_STATIC_COLS[i].toUpperCase().replace(/\s+/g, ' ').trim()) return true;
+  }
+  return false;
+}
+
+function findKwhGroups(headers) {
+  var map = {}, order = [];
+  for (var c = 0; c < headers.length; c++) {
+    var h = String(headers[c] || '').toUpperCase();
+    var type = null;
+    if (/\bLWBP\b/.test(h)) type = 'lwbp';
+    else if (/\bWBP\b/.test(h)) type = 'wbp';
+    else if (h.indexOf('KWH') !== -1) type = 'kwh';
+    if (!type) continue;
+    var key = h.replace(/\bL?WBP\b/g, '').replace(/KWH/g, '').replace(/\s+/g, ' ').trim();
+    if (!map[key]) { map[key] = { name: key, kwh: -1, wbp: -1, lwbp: -1 }; order.push(key); }
+    if (map[key][type] !== -1) {
+      key = key + '#' + c;
+      map[key] = { name: key, kwh: -1, wbp: -1, lwbp: -1 }; order.push(key);
+    }
+    map[key][type] = c;
+  }
+  return order.map(function(k) { return map[k]; });
+}
+
+function kwhRound(v) { return Math.round(v * 100) / 100; }
+function kwhMedian(arr) {
+  if (!arr.length) return null;
+  var s = arr.slice().sort(function(a, b) { return a - b; });
+  var m = Math.floor(s.length / 2);
+  return (s.length % 2) ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function kwhMedianStep(ctx, c) {
+  var steps = [], prev = null;
+  for (var r = 0; r < ctx.values.length; r++) {
+    var v = parseNum(ctx.values[r][c]);
+    if (v === null) continue;
+    if (prev !== null && v > prev) steps.push(v - prev);
+    prev = v;
+  }
+  return kwhMedian(steps) || 0;
+}
+function kwhMark(ctx, r, c, oldV, newV, reason) {
+  ctx.values[r][c] = newV;
+  ctx.bgs[r][c] = CONFIG.COLORS.PREDICTED;
+  var prevNote = String(ctx.notes[r][c] || '');
+  if (prevNote.indexOf('[KWH v19]') === 0) {
+    ctx.notes[r][c] = prevNote + "\n• Lanjutan: " + oldV + " → " + newV + " (" + reason + ")";
+  } else {
+    ctx.notes[r][c] = "[KWH v19]\n• Semula: " + oldV + "\n• Baru: " + newV + "\n• Alasan: " + reason;
+    ctx.fixed++;
+  }
+}
+function kwhFixSwap(ctx, cW, cL) {
+  var V = ctx.values;
+  for (var r = 1; r < V.length; r++) {
+    var pW = parseNum(V[r - 1][cW]), pL = parseNum(V[r - 1][cL]);
+    var w = parseNum(V[r][cW]), l = parseNum(V[r][cL]);
+    if (pW === null || pL === null || w === null || l === null) continue;
+    var dNormal = Math.abs(w - pW) + Math.abs(l - pL);
+    var dSwap = Math.abs(w - pL) + Math.abs(l - pW);
+    if (dSwap < dNormal * 0.4) {
+      kwhMark(ctx, r, cW, w, l, "WBP/LWBP tertukar kolom");
+      kwhMark(ctx, r, cL, l, w, "WBP/LWBP tertukar kolom");
+    }
+  }
+}
+function kwhFlagStagnant(ctx, c) {
+  if (c === -1 || kwhMedianStep(ctx, c) <= 0) return;
+  var V = ctx.values, runStart = -1, runVal = null, last = -1;
+  function closeRun(endIdx) {
+    if (runStart !== -1 && endIdx - runStart + 1 >= 3) {
+      for (var r = runStart + 1; r <= endIdx; r++) {
+        ctx.bgs[r][c] = CONFIG.COLORS.ANOMALY;
+        ctx.notes[r][c] = "[KWH v19 - CEK MANUAL]\n• Nilai " + runVal + " macet " + (endIdx - runStart + 1) + " baris.";
+        ctx.flagged++;
+      }
+    }
+  }
+  for (var r = 0; r < V.length; r++) {
+    var v = parseNum(V[r][c]);
+    if (v === null) continue;
+    if (runVal !== null && v === runVal) { last = r; continue; }
+    closeRun(last);
+    runStart = r; runVal = v; last = r;
+  }
+  closeRun(last);
+}
+
+/* ---------- Utilitas Umum (dipertahankan dari v18 + tambahan MAD) ---------- */
+function sortRowsChronologicallyByDateTime() {
+  var sheet = getActiveTargetSheet();
+  if (!sheet) return;
+  var lastRow = sheet.getLastRow(), lastCol = sheet.getLastColumn();
+  if (lastRow < 3) return;
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var colTs = findColIndex(headers, ['TIMESTAMP', 'STEMPEL WAKTU']); if (colTs === -1) colTs = 0;
+  var colJam = findColIndex(headers, ['WAKTU METERING', 'JAM']); if (colJam === -1) colJam = 1;
+  var dataRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
+  var values = dataRange.getValues(), bgs = dataRange.getBackgrounds(), notes = dataRange.getNotes();
+  var rows = [];
+  for (var r = 0; r < values.length; r++) {
+    rows.push({ sortKey: getExactShiftEpoch(values[r][colTs], values[r][colJam]), origIndex: r, rowValues: values[r], rowBgs: bgs[r], rowNotes: notes[r] });
+  }
+  rows.sort(function(a, b) { return a.sortKey !== b.sortKey ? a.sortKey - b.sortKey : a.origIndex - b.origIndex; });
+  dataRange.setValues(rows.map(function(x) { return x.rowValues; }));
+  dataRange.setBackgrounds(rows.map(function(x) { return x.rowBgs; }));
+  dataRange.setNotes(rows.map(function(x) { return x.rowNotes; }));
+  showAlert("📅 Pengurutan Selesai!");
+}
+
+function getExactShiftEpoch(tsVal, jamVal) {
+  if (!tsVal) return 0;
+  var dObj = extractRowDate(tsVal);
+  if (!dObj) return 0;
+  var h = parseShiftHourInt(jamVal) || 0;
+  return new Date(dObj.year, dObj.month - 1, dObj.day, h, 0, 0).getTime();
+}
+
+function perbaikiHourMeterBulat() {
+  var sheet = getActiveTargetSheet(); if (!sheet) return;
+  var lastRow = sheet.getLastRow(), lastCol = sheet.getLastColumn(); if (lastRow < 2) return;
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var colTs = findColIndex(headers, ['TIMESTAMP']), colJam = findColIndex(headers, ['WAKTU METERING', 'JAM']);
+  var colA = findColIndex(headers, ['HOUR METER TX A']), colB = findColIndex(headers, ['HOUR METER TX B']);
+  if (colA === -1 && colB === -1) { showAlert("Kolom HOUR METER tidak ditemukan."); return; }
+  var dataRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
+  var values = dataRange.getValues(), bgs = dataRange.getBackgrounds(), notes = dataRange.getNotes();
+  var fixedCount = 0;
+  function syncCol(colIdx, defA) {
+    if (colIdx === -1) return;
+    var curVal = Math.round(parseNum(values[0][colIdx]) || defA);
+    for (var f = 1; f < values.length; f++) {
+      var elapsedH = Math.round(getElapsedHours(values[f - 1][colJam], values[f][colJam], values[f - 1][colTs], values[f][colTs]));
+      var expected = Math.round(curVal + elapsedH);
+      var existVal = parseNum(values[f][colIdx]);
+      if (existVal === null || existVal < curVal || Math.abs(existVal - expected) > 6 || Math.abs(existVal - Math.round(existVal)) > 0.001) {
+        values[f][colIdx] = expected; bgs[f][colIdx] = CONFIG.COLORS.PREDICTED;
+        notes[f][colIdx] = "[HOUR METER BULAT]\n• Semula: " + existVal + "\n• Baru: " + expected;
+        curVal = expected; fixedCount++;
+      } else { curVal = Math.round(existVal); }
+    }
+  }
+  syncCol(colA, 94685); if (colB !== -1) syncCol(colB, 98596);
+  dataRange.setValues(values); dataRange.setBackgrounds(bgs); dataRange.setNotes(notes);
+  showAlert("⏱️ Perbaikan Hour Meter Selesai: " + fixedCount + " sel.");
+}
+
+function formatTimeHHmm(val) {
+  if (val === null || val === undefined || val === '') return '';
+  if (typeof val === 'string') {
+    var m = val.match(/^(\d{1,2}):(\d{2})/);
+    return m ? pad2(parseInt(m[1], 10)) + ':' + pad2(parseInt(m[2], 10)) : val.trim();
+  }
+  if (val instanceof Date) return pad2(val.getHours()) + ':' + pad2(val.getMinutes());
+  if (typeof val === 'number') {
+    var tm = Math.round(val * 1440);
+    return pad2(Math.floor(tm / 60) % 24) + ':' + pad2(tm % 60);
+  }
+  return String(val).trim();
+}
+
+function pulihkanFormatWaktuMetering() {
+  var sheet = getActiveTargetSheet(); if (!sheet) return;
+  var lastRow = sheet.getLastRow(), lastCol = sheet.getLastColumn(); if (lastRow < 2) return;
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var colJam = findColIndex(headers, ['WAKTU METERING', 'JAM', 'WAKTU']);
+  if (colJam === -1) return;
+  var rJam = sheet.getRange(2, colJam + 1, lastRow - 1, 1);
+  var fixedVals = rJam.getValues().map(function(row) { return [formatTimeHHmm(row[0])]; });
+  rJam.setNumberFormat("@").setValues(fixedVals);
+  showAlert("⏰ Format WAKTU METERING dipulihkan (" + fixedVals.length + " baris).");
+}
+
+function aturIdSpreadsheetTujuan() {
+  var ui = getSafeUi(); if (!ui) return;
+  var cur = PropertiesService.getScriptProperties().getProperty('BACKUP_SPREADSHEET_ID') || CONFIG.BACKUP_SPREADSHEET_ID;
+  var r = ui.prompt('⚙️ Atur ID Spreadsheet Tujuan Backup', 'ID saat ini: ' + cur, ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() === ui.Button.OK) PropertiesService.getScriptProperties().setProperty('BACKUP_SPREADSHEET_ID', r.getResponseText().trim());
+}
+
+function aturIdFolderDriveTujuan() {
+  var ui = getSafeUi(); if (!ui) return;
+  var cur = PropertiesService.getScriptProperties().getProperty('BACKUP_FOLDER_ID') || CONFIG.BACKUP_FOLDER_ID;
+  var r = ui.prompt('📁 Atur ID Folder Drive Tujuan', 'ID saat ini: ' + cur, ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() === ui.Button.OK) PropertiesService.getScriptProperties().setProperty('BACKUP_FOLDER_ID', r.getResponseText().trim());
+}
+
+function getBackupDestinationSpreadsheet() {
+  var customId = PropertiesService.getScriptProperties().getProperty('BACKUP_SPREADSHEET_ID') || CONFIG.BACKUP_SPREADSHEET_ID;
+  if (customId && customId.trim() !== '') { try { return SpreadsheetApp.openById(customId.trim()); } catch (e) {} }
+  return SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function backupHarianManual() {
+  var sheet = getActiveTargetSheet(); if (!sheet || sheet.getLastRow() < 2) return;
+  var ui = SpreadsheetApp.getUi();
+  var resp = ui.prompt("📅 Backup & Arsipkan Harian", "Masukkan tanggal (YYYY-MM-DD / DD/MM/YYYY / 5 Maret 2026):", ui.ButtonSet.OK_CANCEL);
+  if (resp.getSelectedButton() !== ui.Button.OK) return;
+  var t = parseUserDailyInput(resp.getResponseText().trim());
+  if (!t) { showAlert("⚠️ Format tanggal tidak dikenali."); return; }
+  runArchiveBackup(sheet, function(d) { return d && d.year === t.year && d.month === t.month && d.day === t.day; }, "BACKUP_HARI_" + t.year + pad2(t.month) + pad2(t.day));
+}
+
+function backupBulananManual() {
+  var sheet = getActiveTargetSheet(); if (!sheet || sheet.getLastRow() < 2) return;
+  var ui = SpreadsheetApp.getUi();
+  var resp = ui.prompt("📆 Backup & Arsipkan Bulanan", "Masukkan bulan (YYYY-MM / nama bulan):", ui.ButtonSet.OK_CANCEL);
+  if (resp.getSelectedButton() !== ui.Button.OK) return;
+  var t = parseUserMonthlyInput(resp.getResponseText().trim(), 2026);
+  if (!t) { showAlert("⚠️ Format bulan tidak dikenali."); return; }
+  runArchiveBackup(sheet, function(d) { return d && d.year === t.year && d.month === t.month; }, "BACKUP_BULAN_" + t.year + pad2(t.month));
+}
+
+function runArchiveBackup(sheet, matcherFn, tabName) {
+  var lastRow = sheet.getLastRow(), lastCol = sheet.getLastColumn();
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var colTs = findColIndex(headers, ['TIMESTAMP', 'TANGGAL']); if (colTs === -1) colTs = 0;
+  var colJam = findColIndex(headers, ['WAKTU METERING', 'JAM', 'WAKTU']);
+  var dataRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
+  var vals = dataRange.getValues(), bgs = dataRange.getBackgrounds(), notes = dataRange.getNotes();
+  var matched = [], remV = [], remB = [], remN = [];
+  for (var r = 0; r < vals.length; r++) {
+    if (colJam !== -1) vals[r][colJam] = formatTimeHHmm(vals[r][colJam]);
+    if (matcherFn(extractRowDate(vals[r][colTs]))) matched.push(vals[r]);
+    else { remV.push(vals[r]); remB.push(bgs[r]); remN.push(notes[r]); }
+  }
+  if (!matched.length) { showAlert("⚠️ Tidak ada data yang cocok."); return; }
+  var ui = SpreadsheetApp.getUi();
+  if (ui.alert("Konfirmasi Cut-Off", "Pindahkan " + matched.length + " baris ke " + tabName + " dan hapus dari master?", ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  var destSs = getBackupDestinationSpreadsheet();
+  var bk = getOrCreateSheet(destSs, tabName);
+  bk.clear();
+  bk.getRange(1, 1, 1, lastCol).setValues([headers]).setFontWeight("bold");
+  if (colJam !== -1) bk.getRange(2, colJam + 1, matched.length, 1).setNumberFormat("@");
+  bk.getRange(2, 1, matched.length, lastCol).setValues(matched);
+  dataRange.clearContent(); dataRange.clearNote();
+  if (remV.length) {
+    var nr = sheet.getRange(2, 1, remV.length, lastCol);
+    nr.setValues(remV); nr.setBackgrounds(remB); nr.setNotes(remN);
+    if (colJam !== -1) sheet.getRange(2, colJam + 1, remV.length, 1).setNumberFormat("@");
+  }
+  showAlert("✅ Backup selesai: " + matched.length + " baris dipindahkan ke " + tabName + ".");
+}
+
+function backupLengkapSemuaData() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var copyName = ss.getName() + " [BACKUP_FULL_" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd_HHmmss") + "]";
+  var folderId = PropertiesService.getScriptProperties().getProperty('BACKUP_FOLDER_ID') || CONFIG.BACKUP_FOLDER_ID;
+  if (folderId && folderId.trim() !== "") {
+    var f = DriveApp.getFileById(ss.getId()).makeCopy(copyName, DriveApp.getFolderById(folderId.trim()));
+    showAlert("💾 Backup disimpan: " + f.getUrl()); return;
+  }
+  showAlert("💾 Backup disimpan: " + ss.copy(copyName).getUrl());
+}
+
+function hapusSemuaTandaPerbaikan() {
+  var sheet = getActiveTargetSheet(); if (!sheet || sheet.getLastRow() < 2) return;
+  var dr = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn());
+  var bgs = dr.getBackgrounds(), notes = dr.getNotes(), cnt = 0;
+  for (var r = 0; r < bgs.length; r++) for (var c = 0; c < bgs[r].length; c++) {
+    var col = String(bgs[r][c] || '').toUpperCase();
+    if (col === '#FFFF00') continue;
+    if (col === CONFIG.COLORS.ANOMALY || col === CONFIG.COLORS.PREDICTED || notes[r][c]) { bgs[r][c] = null; notes[r][c] = ''; cnt++; }
+  }
+  dr.setBackgrounds(bgs); dr.setNotes(notes);
+  showAlert("🧹 " + cnt + " penanda dibersihkan.");
+}
+
+function parseNum(val) {
+  if (val === null || val === undefined || val === '') return null;
+  if (typeof val === 'number') return isNaN(val) ? null : val;
+  var s = String(val).trim().replace(',', '.');
+  return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null;
+}
+function parseShiftHourInt(jamVal) {
+  if (jamVal === null || jamVal === undefined || jamVal === '') return null;
+  if (jamVal instanceof Date) return jamVal.getHours();
+  if (typeof jamVal === 'number') return Math.floor(Math.round(jamVal * 1440) / 60) % 24;
+  var m = String(jamVal).trim().match(/^(\d{1,2}):(\d{2})/);
+  return m ? parseInt(m[1], 10) : null;
+}
+function getElapsedHours(pJ, cJ, pT, cT) {
+  var hp = parseShiftHourInt(pJ), hc = parseShiftHourInt(cJ);
+  if (hp !== null && hc !== null) { var d = (hc - hp + 24) % 24; if (d > 0) return d; }
+  return 2;
+}
+function pad2(n) { var s = String(n); return s.length < 2 ? '0' + s : s; }
+function extractRowDate(val) {
+  if (!val) return null;
+  if (val instanceof Date && !isNaN(val.getTime())) return { year: val.getFullYear(), month: val.getMonth() + 1, day: val.getDate() };
+  var s = String(val).trim();
+  var mIso = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if (mIso) return { year: parseInt(mIso[1], 10), month: parseInt(mIso[2], 10), day: parseInt(mIso[3], 10) };
+  var mSl = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if (mSl) {
+    var p1 = parseInt(mSl[1], 10), p2 = parseInt(mSl[2], 10), y = parseInt(mSl[3], 10);
+    return p1 > 12 ? { year: y, month: p2, day: p1 } : { year: y, month: p1, day: p2 };
+  }
+  return null;
+}
+function parseIndonesianMonth(name) {
+  var map = {
+    'januari': 1, 'jan': 1, 'februari': 2, 'feb': 2, 'maret': 3, 'mar': 3,
+    'april': 4, 'apr': 4, 'mei': 5, 'may': 5, 'juni': 6, 'jun': 6,
+    'juli': 7, 'jul': 7, 'agustus': 8, 'agu': 8, 'agt': 8,
+    'september': 9, 'sep': 9, 'oktober': 10, 'okt': 10, 'oct': 10,
+    'november': 11, 'nov': 11, 'desember': 12, 'des': 12, 'dec': 12
+  };
+  return map[String(name || '').trim().toLowerCase()] || null;
+}
+function parseUserDailyInput(s) {
+  var str = String(s || '').trim();
+  var m = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  if (m) return { year: parseInt(m[1], 10), month: parseInt(m[2], 10), day: parseInt(m[3], 10) };
+  var m2 = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (m2) return { year: parseInt(m2[3], 10), month: parseInt(m2[2], 10), day: parseInt(m2[1], 10) };
+  var mIndo = str.match(/^(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})$/);
+  if (mIndo) {
+    var mon = parseIndonesianMonth(mIndo[2]);
+    if (mon) return { year: parseInt(mIndo[3], 10), month: mon, day: parseInt(mIndo[1], 10) };
+  }
+  return null;
+}
+function parseUserMonthlyInput(s, defY) {
+  var str = String(s || '').trim();
+  var m = str.match(/^(\d{4})[\/\-](\d{1,2})$/);
+  if (m) return { year: parseInt(m[1], 10), month: parseInt(m[2], 10) };
+  var m2 = str.match(/^(\d{1,2})$/);
+  if (m2) return { year: defY || 2026, month: parseInt(m2[1], 10) };
+  var mIndo = str.match(/^([a-zA-Z]+)(?:\s+(\d{4}))?$/);
+  if (mIndo) {
+    var mon = parseIndonesianMonth(mIndo[1]);
+    if (mon) return { year: mIndo[2] ? parseInt(mIndo[2], 10) : (defY || 2026), month: mon };
+  }
+  return null;
+}
+function getOrCreateSheet(ss, name) { return ss.getSheetByName(name) || ss.insertSheet(name); }
+function findColIndex(headers, keywords) {
+  for (var c = 0; c < headers.length; c++) {
+    var h = String(headers[c] || '').toUpperCase();
+    for (var k = 0; k < keywords.length; k++) if (h.indexOf(keywords[k].toUpperCase()) !== -1) return c;
   }
   return -1;
 }
-
-function findWbpLwbpPairs(headers) {
-  var pairs = [];
-  var wbpCols = {};
-  var lwbpCols = {};
-
-  for (var c = 0; c < headers.length; c++) {
-    var h = String(headers[c] || '').toUpperCase();
-    if (h.indexOf('LWBP') !== -1) {
-      var keyL = h.replace(/LWBP/g, '').replace(/\s+/g, ' ').trim();
-      lwbpCols[keyL] = c;
-    } else if (h.indexOf('WBP') !== -1) {
-      var keyW = h.replace(/WBP/g, '').replace(/\s+/g, ' ').trim();
-      wbpCols[keyW] = c;
-    }
-  }
-
-  for (var k in wbpCols) {
-    if (lwbpCols[k] !== undefined) {
-      pairs.push({ key: k, wbpCol: wbpCols[k], lwbpCol: lwbpCols[k] });
-    }
-  }
-  return pairs;
-}
-
 function getColumnCategory(header) {
   var h = String(header || '').toLowerCase().trim();
-  if (!h) return 'SKIP_TEXT';
-
-  // Kolom Teks / Identitas / Timestamp (Dilewati dari audit angka)
-  if (/timestamp|stempel|waktu metering|jam|teknisi|ruangan|selesai|fo\s|ip radio/i.test(h)) return 'SKIP_TEXT';
-
-  // 1. Kategori Meteran Akumulatif (Aturan Monotonik, Toleransi Pembulatan & Jam Shift)
+  if (!h || /timestamp|stempel|waktu metering|jam|teknisi|ruangan|selesai|fo\s|ip radio|lamp/i.test(h)) return 'SKIP_TEXT';
   if (/\blwbp\b/i.test(h)) return 'LWBP';
   if (/\bwbp\b/i.test(h)) return 'WBP';
   if (h.indexOf('kwh') !== -1) return 'KWH';
-
-  // 2. Kategori Hour Meter (Strict Bulat & Monotonik)
   if (h.indexOf('hour meter tx a') !== -1 || h.indexOf('hour meter tx b') !== -1) return 'HOUR_METER_TX';
   if (h === 'hours' || h.indexOf('hours') !== -1) return 'HOURS_GENERAL';
-
-  // 3. Seluruh Parameter Operasional Non-KWH Lainnya (Murni Pola Statistik: Min, Med, Max, Typo & Spike)
   return 'PURE_PATTERN_NON_KWH';
 }
-
+function isNaturallyNegativeColumn(header, median) {
+  var h = String(header || '').toUpperCase();
+  return (/\bPER\b/i.test(h) || h.indexOf('GRID VOLTAGE') !== -1 || (median !== null && median < -0.5));
+}
 function computeColumnStats(headers, values) {
   var stats = {};
-  var numCols = headers.length;
-
-  for (var c = 0; c < numCols; c++) {
+  for (var c = 0; c < headers.length; c++) {
     var nums = [];
-    for (var r = 0; r < values.length; r++) {
-      var n = parseNum(values[r][c]);
-      if (n !== null) nums.push(n);
-    }
-
-    if (nums.length === 0) {
-      stats[c] = null;
-      continue;
-    }
-
-    nums.sort(function(a, b) { return a - b; });
-
-    var median = 0;
-    var mid = Math.floor(nums.length / 2);
-    if (nums.length % 2 === 0) {
-      median = (nums[mid - 1] + nums[mid]) / 2.0;
-    } else {
-      median = nums[mid];
-    }
-
-    var q1 = nums[Math.floor(nums.length * 0.25)];
-    var q3 = nums[Math.floor(nums.length * 0.75)];
-
-    stats[c] = {
-      count: nums.length,
-      min: nums[0],
-      max: nums[nums.length - 1],
-      median: median,
-      q1: q1,
-      q3: q3,
-      iqr: q3 - q1
-    };
+    for (var r = 0; r < values.length; r++) { var v = parseNum(values[r][c]); if (v !== null) nums.push(v); }
+    if (!nums.length) continue;
+    var med = kwhMedian(nums);
+    var devs = nums.map(function(x) { return Math.abs(x - med); });
+    stats[c] = { median: med, mad: kwhMedian(devs) };
   }
-
   return stats;
 }
-
-function getSafeUi() {
-  try {
-    return SpreadsheetApp.getUi();
-  } catch (e) {
-    return null;
-  }
+function getActiveTargetSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName(CONFIG.SHEET_NAME) || ss.getSheetByName(CONFIG.SHEET_ALT_NAME) || ss.getActiveSheet();
 }
-
-function showAlert(message) {
-  var ui = getSafeUi();
-  if (ui) {
-    ui.alert(message);
-  } else {
-    Logger.log(message);
-  }
-}
+function getSafeUi() { try { return SpreadsheetApp.getUi(); } catch (e) { return null; } }
+function showAlert(msg) { var ui = getSafeUi(); if (ui) ui.alert(msg); else Logger.log(msg); }

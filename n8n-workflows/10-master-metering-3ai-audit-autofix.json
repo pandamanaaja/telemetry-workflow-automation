@@ -1,0 +1,770 @@
+{
+  "name": "10 - Master Metering 3-AI Audit & Auto-Fix Pipeline (v19)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2,
+              "triggerAtMinute": 45
+            }
+          ]
+        }
+      },
+      "id": "9a5235e7-a324-4a9c-a78b-15959501f7bd",
+      "name": "Schedule Trigger (Tiap 2 Jam)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -10592,
+        10688
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "master-metering-audit",
+        "options": {}
+      },
+      "id": "5e46f47e-39eb-47bf-8619-37da81ce502f",
+      "name": "Webhook Trigger (Dari Apps Script)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -10592,
+        10832
+      ],
+      "webhookId": "master-metering-audit-v19"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_MASTER_METERING_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "MASTER METERING",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "c1acf710-e268-41c8-b2eb-cf700b725518",
+      "name": "Read MASTER METERING",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -10320,
+        10832
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://script.google.com/macros/s/YOUR_APPS_SCRIPT_WEBAPP_ID/exec?secret=YOUR_WEBHOOK_SECRET&action=baseline",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "ecf13e40-4a8a-495c-bca5-b25f809d3e4d",
+      "name": "Fetch Master + Backup Baseline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -10144,
+        10832
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pre-processor v2: Memindai SELURUH 180 KOLOM secara matematis (0 token AI!)\n// + menggabungkan 24 baris terakhir MASTER METERING + baseline Master & Backup.\n// Setiap typo/outlier di kolom mana pun (mis. S383 = 17333) otomatis terdeteksi & dikirim ke 3 AI Agent!\n\nconst items = $('Read MASTER METERING').all().map(i => i.json);\nlet ref = {};\ntry {\n  ref = $('Fetch Master + Backup Baseline').first().json || {};\n} catch (e) {\n  ref = { note: 'Baseline endpoint belum merespon, pakai Master saja' };\n}\n\nif (!items.length) return [{ json: { empty: true, rows: [], historical_baseline: ref } }];\n\nfunction toNum(v) {\n  if (v === null || v === undefined || v === '') return null;\n  if (typeof v === 'number') return Number.isNaN(v) ? null : v;\n  const s = String(v).trim().replace(',', '.');\n  if (!/^-?\\d+(\\.\\d+)?$/.test(s)) return null;\n  const n = parseFloat(s);\n  return Number.isNaN(n) ? null : n;\n}\n\nfunction getHour(wkt) {\n  const m = String(wkt || '').trim().match(/^(\\d{1,2}):/);\n  return m ? parseInt(m[1], 10) : -1;\n}\n\nfunction colIndexToLetter(idx0) {\n  let n = idx0 + 1, s = '';\n  while (n > 0) {\n    const rem = (n - 1) % 26;\n    s = String.fromCharCode(65 + rem) + s;\n    n = Math.floor((n - 1) / 26);\n  }\n  return s;\n}\n\nfunction median(arr) {\n  if (!arr.length) return null;\n  const s = arr.slice().sort((a, b) => a - b);\n  const m = Math.floor(s.length / 2);\n  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;\n}\n\n// 1. Petakan semua nama kolom dari baris pertama ke huruf kolom Excel (A..FX)\nconst allKeys = Object.keys(items[0]).filter(k => k !== 'row_number');\nconst skipRegex = /timestamp|waktu metering|teknisi|ruangan|selesai|fo\\s|ip radio|lamp indikator|kwh|wbp|lwbp|hour meter|hours/i;\nconst negRegex = /\\bper\\b|grid voltage|grid volt/i;\n\n// 2. Hitung median & MAD seluruh 180 kolom dari seluruh baris di MASTER METERING\nconst colStats = {};\nfor (let c = 0; c < allKeys.length; c++) {\n  const key = allKeys[c];\n  if (skipRegex.test(key)) continue;\n  const nums = [];\n  for (let i = 0; i < items.length; i++) {\n    const n = toNum(items[i][key]);\n    if (n !== null) nums.push(n);\n  }\n  if (nums.length < 10) continue;\n  const med = median(nums);\n  const mad = median(nums.map(x => Math.abs(x - med)));\n  const sorted = nums.slice().sort((a, b) => a - b);\n  const p5 = sorted[Math.floor(sorted.length * 0.05)];\n  const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];\n  colStats[key] = {\n    col: colIndexToLetter(c),\n    median: Math.round(med * 100) / 100,\n    mad: Math.round(mad * 100) / 100,\n    p5: Math.round(p5 * 100) / 100,\n    p95: Math.round(p95 * 100) / 100,\n    isNeg: negRegex.test(key) || med < -0.5\n  };\n}\n\n// 3. Analisis 24 baris terakhir\nconst startIdx = Math.max(0, items.length - 24);\nconst slice = items.slice(startIdx);\nconst backupAnchors = Array.isArray(ref.backup_last_anchors) ? ref.backup_last_anchors : [];\nconst lastBackupAnchor = backupAnchors.length ? backupAnchors[backupAnchors.length - 1] : null;\n\nconst compactRows = [];\nfor (let i = 0; i < slice.length; i++) {\n  const globalIdx = startIdx + i;\n  const r = slice[i];\n  const rowNum = r.row_number || (globalIdx + 2);\n  const wkt = r['WAKTU METERING'] || '';\n  const h = getHour(wkt);\n  const ap = toNum(r['PANEL AIR CONDITIONING  KWH']);\n  const aq = toNum(r['PANEL AIR CONDITIONING  WBP']);\n  const ar = toNum(r['PANEL AIR CONDITIONING  LWBP']);\n  const m  = toNum(r['PLN IVM  KWH-1']);\n  const l  = toNum(r['PLN IVM  KW']);\n  const cw = toNum(r['HOUR METER TX A']);\n  const cx = toNum(r['TRIP COUNTER TX A']);\n  const dz = toNum(r['HOUR METER TX B']);\n  const eh = toNum(r['HOURS']);\n\n  let prev = i > 0 ? compactRows[i - 1] : null;\n  if (!prev && rowNum === 2 && lastBackupAnchor) {\n    prev = {\n      AP: toNum(lastBackupAnchor.AP),\n      AQ: toNum(lastBackupAnchor.AQ),\n      AR: toNum(lastBackupAnchor.AR),\n      M:  toNum(lastBackupAnchor.M)\n    };\n  }\n\n  const diff_sum = (ap !== null && aq !== null && ar !== null) ? Math.round((ap - (aq + ar)) * 100) / 100 : null;\n  const dKWH  = (prev && ap !== null && prev.AP !== null) ? Math.round((ap - prev.AP) * 100) / 100 : null;\n  const dWBP  = (prev && aq !== null && prev.AQ !== null) ? Math.round((aq - prev.AQ) * 100) / 100 : null;\n  const dLWBP = (prev && ar !== null && prev.AR !== null) ? Math.round((ar - prev.AR) * 100) / 100 : null;\n  const dIVM  = (prev && m  !== null && prev.M  !== null) ? Math.round((m  - prev.M)  * 10) / 10 : null;\n\n  let expected_tariff = 'UNKNOWN';\n  if (h >= 1 && h <= 17) expected_tariff = 'LWBP_ONLY (dWBP=0)';\n  else if (h === 21) expected_tariff = 'WBP_ONLY (dLWBP=0, dWBP>0)';\n  else if (h === 19 || h === 23) expected_tariff = 'TRANSISI_18_22';\n\n  const flags = [];\n  if (diff_sum !== null && Math.abs(diff_sum) > 0.02) flags.push(`SUM_DIFF(${diff_sum})`);\n  if (dKWH !== null && dKWH < 0) flags.push(`KWH_DROP(${dKWH})`);\n  if (dWBP !== null && dWBP < 0) flags.push(`WBP_DROP(${dWBP})`);\n  if (dLWBP !== null && dLWBP < 0) flags.push(`LWBP_DROP(${dLWBP})`);\n  if (dIVM !== null && dIVM < 0) flags.push(`IVM_DROP(${dIVM})`);\n  if (h >= 1 && h <= 17 && dWBP !== null && dWBP > 0.01) flags.push(`WBP_IN_LWBP(+${dWBP})`);\n  if (h === 21 && dLWBP !== null && dLWBP > 0.01) flags.push(`LWBP_IN_WBP(+${dLWBP})`);\n  if (h === 21 && dWBP !== null && dWBP <= 0) flags.push('NO_WBP_AT_21');\n\n  // 4. PINDAI SELURUH 180 KOLOM pada baris ini (tangkap typo di kolom mana pun seperti S383=17333!)\n  const other_col_alerts = [];\n  for (const key in colStats) {\n    const st = colStats[key];\n    const rawVal = r[key];\n    if (typeof rawVal === 'string' && /#DIV\\/0!|#VALUE!|#REF!|#N\\/A/i.test(rawVal)) {\n      other_col_alerts.push({ col: st.col, col_name: key, value: rawVal, median: st.median, reason: 'FORMULA_ERROR' });\n      continue;\n    }\n    const v = toNum(rawVal);\n    if (v === null) continue;\n    const prevVal = globalIdx > 0 ? toNum(items[globalIdx - 1][key]) : null;\n    const nextVal = globalIdx + 1 < items.length ? toNum(items[globalIdx + 1][key]) : null;\n    const absV = Math.abs(v), absMed = Math.abs(st.median);\n\n    let reason = null;\n    // Jika masih di dalam rentang normal historis [p5, p95], bukan outlier!\n    if (v >= st.p5 && v <= st.p95) continue;\n    if (!st.isNeg && v < 0) reason = 'NEGATIVE_TYPO';\n    else if (st.isNeg && v > 0) reason = 'MISSING_MINUS_SIGN';\n    else if (absMed >= 1.0 && absV > Math.max(absMed * 2.5, Math.abs(st.p95) * 1.8)) reason = 'SPIKE_UP_TYPO';\n    else if (absMed >= 5.0 && absV > 0 && absV < Math.min(absMed * 0.25, Math.abs(st.p5) * 0.5)) reason = 'DROP_TYPO';\n    else if (absMed >= 5.0 && v === 0 && prevVal !== null && Math.abs(prevVal) > 5) reason = 'DROP_TO_ZERO';\n    else {\n      // Cek deviasi ketat berbasis MAD, p5..p95 & tetangga (berfungsi juga pada baris terakhir saat nextVal === null!)\n      const refVal = (prevVal !== null && nextVal !== null) ? (prevVal + nextVal) / 2 : (prevVal !== null ? prevVal : st.median);\n      const spread = Math.max(st.p95 - st.p5, st.mad * 8, absMed * 0.2, 2.0);\n      if (absMed === 0 && st.p95 === 0 && prevVal === 0 && v !== 0) reason = 'ISOLATED_NONZERO';\n      else if (Math.abs(v - refVal) > spread && Math.abs(v - st.median) > spread) reason = 'OUTLIER_VS_HIST_AND_NEIGHBOR';\n    }\n\n    if (reason) {\n      other_col_alerts.push({\n        col: st.col,\n        col_name: key,\n        value: v,\n        median: st.median,\n        prev_val: prevVal,\n        next_val: nextVal,\n        reason\n      });\n    }\n  }\n\n  // Cek juga HOURS (EH) & Hour Meter (CW, DZ) mundur/typo\n  const prevRow = globalIdx > 0 ? items[globalIdx - 1] : null;\n  if (prevRow) {\n    const pCW = toNum(prevRow['HOUR METER TX A']), pDZ = toNum(prevRow['HOUR METER TX B']), pEH = toNum(prevRow['HOURS']);\n    if (cw !== null && pCW !== null && (cw < pCW || cw - pCW > 15)) other_col_alerts.push({ col: 'CW', col_name: 'HOUR METER TX A', value: cw, prev_val: pCW, reason: 'HOUR_METER_ANOMALY' });\n    if (dz !== null && pDZ !== null && (dz < pDZ || dz - pDZ > 15)) other_col_alerts.push({ col: 'DZ', col_name: 'HOUR METER TX B', value: dz, prev_val: pDZ, reason: 'HOUR_METER_ANOMALY' });\n    if (eh !== null && pEH !== null && Math.abs(eh - pEH) > 15) other_col_alerts.push({ col: 'EH', col_name: 'HOURS', value: eh, prev_val: pEH, reason: 'HOURS_TYPO' });\n  }\n\n  compactRows.push({\n    row: rowNum,\n    Timestamp: r['Timestamp'] || '',\n    WAKTU: wkt,\n    TEKNISI: r['TEKNISI'] || '',\n    expected_tariff,\n    L_IVM_KW: l, M: m, dIVM,\n    AP: ap, AQ: aq, AR: ar, diff_sum, dKWH, dWBP, dLWBP,\n    CW: cw, CX: cx, DZ: dz, EH: eh,\n    EI: r['LAMP INDIKATOR '] || r['LAMP INDIKATOR'] || '',\n    pre_flags: flags,\n    other_col_alerts\n  });\n}\n\nconst totalPreFlags = compactRows.reduce((acc, x) => acc + x.pre_flags.length + x.other_col_alerts.length, 0);\n\nreturn [{\n  json: {\n    spreadsheet_id: \"YOUR_MASTER_METERING_SPREADSHEET_ID\",\n    backup_spreadsheet_id: \"YOUR_BACKUP_SPREADSHEET_ID\",\n    analyzed_range: `R${compactRows[0].row}-R${compactRows[compactRows.length - 1].row}`,\n    total_pre_flags: totalPreFlags,\n    historical_baseline: {\n      master: ref.master_baseline || null,\n      backup: ref.backup_baseline || null,\n      backup_tabs_available: ref.backup_tabs_available || []\n    },\n    backup_last_anchors: backupAnchors.slice(-3),\n    rows: compactRows\n  }\n}];\n"
+      },
+      "id": "e9389365-454a-4d1b-9fa8-5359c14f9c64",
+      "name": "Pre-Process & Math Engine",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -9968,
+        10832
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Baca rentang baris tertentu dari file MASTER METERING (read-only) untuk membandingkan data historis lebih lama. Parameter query: start (nomor baris mulai, misal 200) dan limit (jumlah baris, max 50).",
+        "url": "https://script.google.com/macros/s/YOUR_APPS_SCRIPT_WEBAPP_ID/exec?secret=YOUR_WEBHOOK_SECRET&action=read_master&start={start}&limit={limit}",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "start",
+              "description": "Nomor baris awal di MASTER METERING (misal 300)",
+              "type": "number"
+            },
+            {
+              "name": "limit",
+              "description": "Jumlah baris yang ingin dibaca (1-50, default 20)",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "id": "3c7fc44d-c46e-4c54-9d42-f1ab0403ac0d",
+      "name": "Tool: Read Master Sheet (Checker)",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        -9440,
+        11200
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Baca data referensi dari File BACKUP Spreadsheet (YOUR_BACKUP_SPREADSHEET_ID, read-only) untuk acuan historis atau anchor cut-off bulan/hari sebelumnya. Parameter query: tab ('LATEST' atau nama tab backup spesifik) dan limit (1-50).",
+        "url": "https://script.google.com/macros/s/YOUR_APPS_SCRIPT_WEBAPP_ID/exec?secret=YOUR_WEBHOOK_SECRET&action=read_backup&tab={tab}&limit={limit}",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "tab",
+              "description": "Nama tab backup atau 'LATEST' untuk tab backup terbaru",
+              "type": "string"
+            },
+            {
+              "name": "limit",
+              "description": "Jumlah baris terakhir yang dibaca (1-50, default 20)",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "id": "65b80e79-3d5a-4dd7-900e-c08fb3fc0fc1",
+      "name": "Tool: Read Backup Sheet (Checker)",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        -9440,
+        11376
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Baca rentang baris tertentu dari file MASTER METERING (read-only) untuk membandingkan data historis lebih lama. Parameter query: start (nomor baris mulai, misal 200) dan limit (jumlah baris, max 50).",
+        "url": "https://script.google.com/macros/s/YOUR_APPS_SCRIPT_WEBAPP_ID/exec?secret=YOUR_WEBHOOK_SECRET&action=read_master&start={start}&limit={limit}",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "start",
+              "description": "Nomor baris awal di MASTER METERING (misal 300)",
+              "type": "number"
+            },
+            {
+              "name": "limit",
+              "description": "Jumlah baris yang ingin dibaca (1-50, default 20)",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "id": "dbd7b3f3-42d3-4497-84fe-8992cf1e7c7e",
+      "name": "Tool: Read Master Sheet (Supervisor)",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        -8880,
+        11024
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Baca data referensi dari File BACKUP Spreadsheet (YOUR_BACKUP_SPREADSHEET_ID, read-only) untuk acuan historis atau anchor cut-off bulan/hari sebelumnya. Parameter query: tab ('LATEST' atau nama tab backup spesifik) dan limit (1-50).",
+        "url": "https://script.google.com/macros/s/YOUR_APPS_SCRIPT_WEBAPP_ID/exec?secret=YOUR_WEBHOOK_SECRET&action=read_backup&tab={tab}&limit={limit}",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "tab",
+              "description": "Nama tab backup atau 'LATEST' untuk tab backup terbaru",
+              "type": "string"
+            },
+            {
+              "name": "limit",
+              "description": "Jumlah baris terakhir yang dibaca (1-50, default 20)",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "id": "7cea1f56-e998-4dda-a5cc-d85d2e0f3bf0",
+      "name": "Tool: Read Backup Sheet (Supervisor)",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        -8880,
+        11184
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Audit data metering berikut dengan mengacu pada baseline Master & Backup serta anchor terakhir Backup.\n\nBaseline Master & Backup:\n{{ JSON.stringify($json.historical_baseline) }}\n\nAnchor Terakhir Backup:\n{{ JSON.stringify($json.backup_last_anchors) }}\n\nBaris Master Terbaru:\n{{ JSON.stringify($json.rows) }}",
+        "options": {
+          "systemMessage": "Anda adalah AGENT 2 (DATA CHECKER / AUDITOR) untuk log metering listrik TX Site (MASTER METERING + BACKUP).\nAnda menerima:\n- `rows`: 24 baris terakhir MASTER METERING beserta hasil pra-kalkulasi matematis (diff_sum, dKWH, dWBP, dLWBP, dIVM, expected_tariff, pre_flags).\n- `historical_baseline`: statistik acuan (median, p5, p95, MAD, median_dKWH_per_2h, overall_wbp_pct) dari FILE MASTER dan FILE BACKUP.\n- `backup_last_anchors`: baris terakhir dari tab Backup terbaru (sangat penting saat awal bulan/hari setelah arsip cut-off!).\nAnda juga memiliki 2 TOOL BACA (READ-ONLY) jika perlu verifikasi baris lebih lama:\n- `read_master_sheet`: baca baris tertentu di MASTER METERING.\n- `read_backup_sheet`: baca tab backup terbaru atau tab backup tertentu di File Backup.\n\nATURAN AUDIT WAJIB:\n1. Pola KWH/WBP/LWBP (AP=KWH, AQ=WBP, AR=LWBP):\n   - |AP - (AQ + AR)| harus <= 0.02.\n   - Counter kumulatif (AP, AQ, AR, M, CW, DZ, EH) TIDAK BOLEH mundur (delta < 0), termasuk transisi dari `backup_last_anchors` ke baris pertama MASTER!\n   - Jam tarif PLN (WIB):\n     * Slot 01:00 s.d. 17:00 (LWBP murni): dWBP HARUS 0.\n     * Slot 21:00 (WBP murni 18:00-22:00): dLWBP HARUS 0 dan dWBP > 0.\n     * Slot 19:00 & 23:00 (Transisi 18:00 / 22:00): wajar jika keduanya naik proporsional.\n   - Bandingkan laju dKWH & %WBP terhadap `historical_baseline` (Master & Backup).\n2. Urutan kronologis Timestamp: tandai jika ada baris terselip beda tanggal/hari.\n3. Outlier/Typo Peralatan Non-KWH: bandingkan terhadap tetangga AND rentang [p5, p95] + MAD dari `historical_baseline` (Master & Backup)! Tangkap typo 1 digit / salah koma / tertukar TX A <-> TX B.\n   - Parameter alami negatif (PER, GRID VOLTAGE TX A/B) WAJAR bernilai minus.\n4. WHITELIST (BUKAN ERROR):\n   - Kolom W (PLN SCTV KWH-1) memang meter mati konstan di 47301.384 -> JANGAN laporkan!\n\nKLASIFIKASI SEVERITY:\n- \"AUTO_FIX\": typo 1 digit jelas terhadap baseline Master/Backup, pembulatan WBP mundur <= 1.0, selisih AP != AQ+AR, sel kosong LAMP INDIKATOR ('NORMAL'), atau split 50:50 LWBP jelas.\n- \"NEED_HUMAN\": anomali fisik/jam meter geser (mis. WBP naik beruntun di dini hari lalu 0% di malam hari), KWH macet >= 3 baris, gangguan beban nyata, atau urutan baris melompat beda hari.\n\nKEMBALIKAN HANYA JSON VALID TANPA TEKS TAMBAHAN:\n{\n  \"summary\": \"ringkasan singkat\",\n  \"anomalies\": [\n    {\n      \"row\": 372,\n      \"col\": \"AP\",\n      \"col_name\": \"PANEL AIR CONDITIONING  KWH\",\n      \"current_value\": 142471.61,\n      \"issue_type\": \"TYPO_DIGIT | SUM_MISMATCH | COUNTER_DROP | TARIFF_VIOLATION | STUCK_METER | OUTLIER | OUT_OF_ORDER\",\n      \"severity\": \"AUTO_FIX | NEED_HUMAN | INFO\",\n      \"reason\": \"penjelasan singkat mengacu baseline Master/Backup\"\n    }\n  ]\n}"
+        }
+      },
+      "id": "3d94ed15-130d-490f-97af-e5592ff7866a",
+      "name": "Agent 2: Data Checker (Primary+B1)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        -9584,
+        10816
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "098c1829-9617-45fc-95f1-de00eedde452",
+      "name": "Checker - Primary (Gemini 2.5 Flash Lite)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -9584,
+        11200
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_GEMINI_API_CREDENTIAL_ID",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parsing aman output JSON dari Agent 2: Data Checker (mendukung Primary, Backup 1, dan Backup 2)\nconst raw = $input.first().json;\nlet text = raw.output || raw.text || raw.response || JSON.stringify(raw);\nif (typeof text !== 'string') text = JSON.stringify(text);\n\ntext = text.replace(/```json\\s*/gi, '').replace(/```\\s*/g, '').trim();\nconst firstBrace = text.indexOf('{');\nconst lastBrace = text.lastIndexOf('}');\nif (firstBrace !== -1 && lastBrace !== -1) {\n  text = text.slice(firstBrace, lastBrace + 1);\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(text);\n} catch (e) {\n  parsed = { parse_error: e.message, raw_output: text };\n}\n\nconst pre = $('Pre-Process & Math Engine').first().json;\nreturn [{\n  json: {\n    pre_data: pre,\n    result: parsed,\n    source_node: 'Agent 2: Data Checker'\n  }\n}];"
+      },
+      "id": "a000ef66-ddc6-46e0-a529-46bcbd5f6c55",
+      "name": "Parse Checker JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -9232,
+        10800
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Review temuan Data Checker berikut berdasarkan baseline Master & Backup.\n\nTemuan Checker:\n{{ JSON.stringify($json.result) }}\n\nBaseline Master & Backup:\n{{ JSON.stringify($json.pre_data.historical_baseline) }}\n\nAnchor Backup:\n{{ JSON.stringify($json.pre_data.backup_last_anchors) }}\n\nBaris Master:\n{{ JSON.stringify($json.pre_data.rows) }}",
+        "options": {
+          "systemMessage": "Anda adalah AGENT 1 (SUPERVISOR / QA GATEKEEPER) untuk sistem audit otomatis Master Metering TX Site.\nAnda menerima laporan Data Checker, data baris terakhir, serta `historical_baseline` & `backup_last_anchors` dari File Master dan File Backup.\nAnda juga punya 2 TOOL BACA (`read_master_sheet` & `read_backup_sheet`) jika ingin memverifikasi sendiri tren historis di Master atau Backup sebelum menyetujui patch!\n\nTUGAS SUPERVISOR:\n1. Evaluasi setiap temuan Data Checker secara konservatif:\n   - Patuhi WHITELIST: DILARANG menyetujui perubahan pada Kolom W (PLN SCTV KWH-1, meter mati).\n   - Cocokkan kewajaran temuan dengan `historical_baseline` (Master & Backup). Jika suatu nilai ternyata masih dalam rentang p5..p95 historis di Backup, JANGAN di-auto-fix!\n   - Jika ada pola WBP aktif beruntun di 01:00-09:00 lalu WBP=0 malam hari (indikasi jam meter geser) atau baris out-of-order beda tanggal -> WAJIB \"NEED_HUMAN\".\n   - Setujui \"AUTO_FIX\" HANYA untuk error pasti & aman (typo digit, pembulatan mundur, AP != AQ+AR, split LWBP di 21:00, EI kosong).\n2. Buat `approved_for_fixer` dan `escalate_to_human`.\n\nKEMBALIKAN HANYA JSON VALID TANPA TEKS TAMBAHAN:\n{\n  \"decision\": \"RUN_FIXER | ESCALATE_ONLY | ALL_CLEAN\",\n  \"approved_for_fixer\": [],\n  \"escalate_to_human\": [],\n  \"human_alert_text\": \"pesan ringkas bahasa Indonesia untuk Telegram jika ada eskalasi, atau string kosong\"\n}"
+        }
+      },
+      "id": "f7a640d0-8e7b-4eea-9983-80cbd6afd8da",
+      "name": "Agent 1: Supervisor (Primary+B1)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        -9024,
+        10800
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "9d68572b-9e7d-4951-9f1d-290ebf883893",
+      "name": "Supervisor - Primary (Gemini 2.5 Flash)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -9024,
+        11024
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_GEMINI_API_CREDENTIAL_ID",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parsing aman output JSON dari Agent 1: Supervisor (mendukung Primary, Backup 1, dan Backup 2)\nconst raw = $input.first().json;\nlet text = raw.output || raw.text || raw.response || JSON.stringify(raw);\nif (typeof text !== 'string') text = JSON.stringify(text);\n\ntext = text.replace(/```json\\s*/gi, '').replace(/```\\s*/g, '').trim();\nconst firstBrace = text.indexOf('{');\nconst lastBrace = text.lastIndexOf('}');\nif (firstBrace !== -1 && lastBrace !== -1) {\n  text = text.slice(firstBrace, lastBrace + 1);\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(text);\n} catch (e) {\n  parsed = { parse_error: e.message, raw_output: text };\n}\n\nconst pre = $('Pre-Process & Math Engine').first().json;\nreturn [{\n  json: {\n    pre_data: pre,\n    result: parsed,\n    source_node: 'Agent 1: Supervisor'\n  }\n}];"
+      },
+      "id": "276f4193-f17a-4fb8-b484-4f357206ff9f",
+      "name": "Parse Supervisor JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -10576,
+        11024
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-run-fixer",
+              "leftValue": "={{ ($json.result.approved_for_fixer || []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f853c63a-f96c-4fd6-b512-f45d6febb08b",
+      "name": "IF Ada AUTO_FIX?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -10320,
+        11024
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Buat patch perbaikan JSON (Anchor-Preserving & Patuh Jam Tarif PLN) hanya untuk daftar yang disetujui Supervisor:\n{{ JSON.stringify($json.result.approved_for_fixer) }}\n\nBaseline Master & Backup:\n{{ JSON.stringify($json.pre_data.historical_baseline) }}\n\nAnchor Backup:\n{{ JSON.stringify($json.pre_data.backup_last_anchors) }}\n\nBaris Master:\n{{ JSON.stringify($json.pre_data.rows) }}",
+        "options": {
+          "systemMessage": "Anda adalah AGENT 3 (DATA FIXER / CORRECTOR) untuk Master Metering TX Site.\nAnda HANYA memperbaiki daftar `approved_for_fixer` yang disetujui Agent 1 (Supervisor).\nAnda memiliki `historical_baseline`, `backup_last_anchors`, serta 2 TOOL BACA (`read_master_sheet` & `read_backup_sheet`) untuk memastikan titik jangkar (*anchor*) dan nilai acuan historis dari Master & Backup 100% akurat (termasuk transisi baris awal setelah backup cut-off).\n\nATURAN PERBAIKAN KETAT:\n1. ANCHOR-PRESERVING: Jangan mengubah titik jangkar valid di awal/akhir rentang (termasuk anchor dari `backup_last_anchors`).\n2. KWH/WBP/LWBP (AP, AQ, AR):\n   - Wajib 2 desimal, AP = AQ + AR (selisih <= 0.01), monoton (>= baris sebelumnya & <= baris sesudahnya).\n   - Wajib patuh jam tarif PLN: slot 01:00-17:00 -> dWBP = 0; slot 21:00 -> dLWBP = 0.\n3. Typo peralatan (BK, CP, CX, DB, DL, DQ, DY, EH, M): gunakan nilai tetangga & median baseline Master/Backup.\n4. DILARANG menyentuh Kolom W (PLN SCTV KWH-1).\n\nKEMBALIKAN HANYA JSON VALID TANPA TEKS TAMBAHAN:\n{\n  \"patches\": [\n    {\n      \"row\": 372,\n      \"col\": \"AP\",\n      \"col_name\": \"PANEL AIR CONDITIONING  KWH\",\n      \"old_val\": 142471.61,\n      \"new_val\": 143471.62,\n      \"reason\": \"Typo kurang 1000; diselaraskan ke WBP+LWBP & baseline Master/Backup\"\n    }\n  ]\n}"
+        }
+      },
+      "id": "716283ff-d4a2-467f-855f-0ce58c265761",
+      "name": "Agent 3: Data Fixer (Primary+B1)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        -10112,
+        11008
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "75bfebfb-249a-4633-bbe0-f137792a9ec9",
+      "name": "Fixer - Primary (Gemini 2.5 Flash)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -10112,
+        11184
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_GEMINI_API_CREDENTIAL_ID",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parsing aman output JSON dari Agent 3: Data Fixer (mendukung Primary, Backup 1, dan Backup 2)\nconst raw = $input.first().json;\nlet text = raw.output || raw.text || raw.response || JSON.stringify(raw);\nif (typeof text !== 'string') text = JSON.stringify(text);\n\ntext = text.replace(/```json\\s*/gi, '').replace(/```\\s*/g, '').trim();\nconst firstBrace = text.indexOf('{');\nconst lastBrace = text.lastIndexOf('}');\nif (firstBrace !== -1 && lastBrace !== -1) {\n  text = text.slice(firstBrace, lastBrace + 1);\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(text);\n} catch (e) {\n  parsed = { parse_error: e.message, raw_output: text };\n}\n\nconst pre = $('Pre-Process & Math Engine').first().json;\nreturn [{\n  json: {\n    pre_data: pre,\n    result: parsed,\n    source_node: 'Agent 3: Data Fixer'\n  }\n}];"
+      },
+      "id": "f4be2811-7cee-4bf8-bf5e-be447046ae47",
+      "name": "Parse Fixer JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -9776,
+        10992
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// DETERMINISTIC GUARDRAIL: Verifikasi matematis 100% atas patch dari Agent 3 (Data Fixer)\nconst fixerOut = $input.first().json.result || {};\nconst supOut = $('Parse Supervisor JSON').first().json.result || {};\nconst pre = $('Pre-Process & Math Engine').first().json;\nconst rowsByNum = {};\nfor (const r of pre.rows) rowsByNum[r.row] = { ...r };\n\nconst rawPatches = Array.isArray(fixerOut.patches) ? fixerOut.patches : [];\nconst approvedPatches = [];\nconst rejectedPatches = [];\n\nconst sim = JSON.parse(JSON.stringify(rowsByNum));\nfor (const p of rawPatches) {\n  const rowNum = Number(p.row);\n  const col = String(p.col || '').toUpperCase().trim();\n  if (col === 'W') {\n    rejectedPatches.push({ ...p, reject_reason: 'Kolom W (PLN SCTV KWH-1) masuk whitelist meter mati' });\n    continue;\n  }\n  if (!sim[rowNum]) {\n    rejectedPatches.push({ ...p, reject_reason: 'Nomor baris di luar rentang analisis' });\n    continue;\n  }\n  if (col !== 'EI') {\n    const nv = Number(p.new_val);\n    if (Number.isNaN(nv)) {\n      rejectedPatches.push({ ...p, reject_reason: 'Nilai baru bukan angka valid' });\n      continue;\n    }\n    sim[rowNum][col] = nv;\n  } else {\n    sim[rowNum][col] = String(p.new_val);\n  }\n  approvedPatches.push(p);\n}\n\nconst finalPatches = [];\nfor (const p of approvedPatches) {\n  const r = Number(p.row);\n  const col = String(p.col || '').toUpperCase().trim();\n  const cur = sim[r];\n  const prev = sim[r - 1];\n  let fail = null;\n  if (['AP', 'AQ', 'AR'].includes(col)) {\n    if (Math.abs(cur.AP - (cur.AQ + cur.AR)) > 0.02) {\n      fail = `Hasil patch melanggar AP=AQ+AR (AP=${cur.AP}, AQ+AR=${(cur.AQ+cur.AR).toFixed(2)})`;\n    }\n    if (!fail && prev && (cur.AP < prev.AP || cur.AQ < prev.AQ || cur.AR < prev.AR)) {\n      fail = `Hasil patch memundurkan counter di R${r}`;\n    }\n  }\n  if (fail) {\n    rejectedPatches.push({ ...p, reject_reason: fail });\n  } else {\n    finalPatches.push(p);\n  }\n}\n\nconst escalations = [\n  ...(Array.isArray(supOut.escalate_to_human) ? supOut.escalate_to_human : []),\n  ...rejectedPatches.map(rp => ({\n    row: rp.row, col: rp.col, severity: 'NEED_HUMAN',\n    reason: `Patch Fixer ditolak Guardrail: ${rp.reject_reason}`\n  }))\n];\n\nreturn [{\n  json: {\n    spreadsheet_id: pre.spreadsheet_id,\n    backup_spreadsheet_id: pre.backup_spreadsheet_id,\n    analyzed_range: pre.analyzed_range,\n    dry_run: false,\n    target_sheet: 'MASTER METERING',\n    final_patches: finalPatches,\n    escalations: escalations,\n    has_patches: finalPatches.length > 0,\n    has_escalations: escalations.length > 0,\n    telegram_message:\n      `⚡ *Master Metering 3-AI Audit* (${pre.analyzed_range})\\n` +\n      `• Acuan: Master + Backup (${(pre.historical_baseline.backup_tabs_available || [])[0] || 'N/A'})\\n` +\n      `• Patch Lolos Guardrail: *${finalPatches.length}*\\n` +\n      `• Eskalasi Butuh Cek Fisik: *${escalations.length}*\\n` +\n      (supOut.human_alert_text ? `\\n📋 *Catatan Supervisor:*\\n${supOut.human_alert_text}\\n` : '') +\n      (escalations.length ? `\\n🚨 *Detail Eskalasi:*\\n` + escalations.map(e => `- R${e.row} [${e.col}]: ${e.reason}`).join('\\n') : '')\n  }\n}];"
+      },
+      "id": "14630430-1319-4531-8183-899bf345eb00",
+      "name": "Supervisor Code Guardrail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -9616,
+        11040
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-patches",
+              "leftValue": "={{ $json.has_patches || $json.has_escalations }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "447ff3d7-01ec-45ac-8331-d87b2206a55e",
+      "name": "IF Ada Patch Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -9424,
+        11040
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/YOUR_APPS_SCRIPT_WEBAPP_ID/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ secret: 'YOUR_WEBHOOK_SECRET', target_sheet: $json.target_sheet, patches: $json.final_patches, escalations: $json.escalations }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "ba1cfead-4424-4f89-856e-35857d77ed19",
+      "name": "Apply Patch & Audit Log (Apps Script WebApp)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -9216,
+        11024
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "55ef393d-e4ac-4e6d-baa4-2f63bd145c4a",
+              "leftValue": "={{ $json.total_pre_flags }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -9792,
+        10832
+      ],
+      "id": "12d399c8-399e-4c25-b4c9-6419563449e8",
+      "name": "If"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (Tiap 2 Jam)": {
+      "main": [
+        [
+          {
+            "node": "Read MASTER METERING",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger (Dari Apps Script)": {
+      "main": [
+        [
+          {
+            "node": "Read MASTER METERING",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read MASTER METERING": {
+      "main": [
+        [
+          {
+            "node": "Fetch Master + Backup Baseline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Master + Backup Baseline": {
+      "main": [
+        [
+          {
+            "node": "Pre-Process & Math Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pre-Process & Math Engine": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool: Read Master Sheet (Checker)": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent 2: Data Checker (Primary+B1)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool: Read Backup Sheet (Checker)": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent 2: Data Checker (Primary+B1)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool: Read Master Sheet (Supervisor)": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent 1: Supervisor (Primary+B1)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool: Read Backup Sheet (Supervisor)": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent 1: Supervisor (Primary+B1)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent 2: Data Checker (Primary+B1)": {
+      "main": [
+        [
+          {
+            "node": "Parse Checker JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Checker - Primary (Gemini 2.5 Flash Lite)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent 2: Data Checker (Primary+B1)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Checker JSON": {
+      "main": [
+        [
+          {
+            "node": "Agent 1: Supervisor (Primary+B1)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent 1: Supervisor (Primary+B1)": {
+      "main": [
+        [
+          {
+            "node": "Parse Supervisor JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Supervisor - Primary (Gemini 2.5 Flash)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent 1: Supervisor (Primary+B1)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Supervisor JSON": {
+      "main": [
+        [
+          {
+            "node": "IF Ada AUTO_FIX?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Ada AUTO_FIX?": {
+      "main": [
+        [
+          {
+            "node": "Agent 3: Data Fixer (Primary+B1)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Supervisor Code Guardrail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent 3: Data Fixer (Primary+B1)": {
+      "main": [
+        [
+          {
+            "node": "Parse Fixer JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Fixer - Primary (Gemini 2.5 Flash)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent 3: Data Fixer (Primary+B1)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Fixer JSON": {
+      "main": [
+        [
+          {
+            "node": "Supervisor Code Guardrail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supervisor Code Guardrail": {
+      "main": [
+        [
+          {
+            "node": "IF Ada Patch Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Ada Patch Valid?": {
+      "main": [
+        [
+          {
+            "node": "Apply Patch & Audit Log (Apps Script WebApp)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Agent 2: Data Checker (Primary+B1)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  }
+}
