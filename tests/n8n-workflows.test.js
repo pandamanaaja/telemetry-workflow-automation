@@ -5,18 +5,7 @@ const path = require('path');
 
 describe('n8n Workflow Structure & Integrity Validation', () => {
   const workflowsDir = path.join(__dirname, '../n8n-workflows');
-  const workflowFiles = [
-    '01-industrial-telemetry-ocr.json',
-    '02-site-visit-report-autocrat.json',
-    '03-cleaning-report-generator.json',
-    '04-pln-bill-ocr-extractor.json',
-    '05-pln-gemini-ocr-sheet-builder.json',
-    '06-pln-finalize-pdf-cloudconvert.json',
-    '07-pln-finalize-pdf-local-pdflib.json',
-    '08-telemetry-excel-multitemplate-backup.json',
-    '09-attendance-and-schedule-report-automation.json',
-    '10-master-metering-3ai-audit-autofix.json'
-  ];
+  const workflowFiles = fs.readdirSync(workflowsDir).filter(f => f.endsWith('.json')).sort();
 
   workflowFiles.forEach(fileName => {
     it(`Workflow ${fileName} is valid JSON with valid nodes and connections`, () => {

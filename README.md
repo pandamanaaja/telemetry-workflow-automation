@@ -60,13 +60,13 @@ flowchart TD
 
 ## 💎 Key Components &amp; Engineering Highlights
 
-### 1\. 📡 Industrial Telemetry OCR Pipeline (`n8n-workflows/01-industrial-telemetry-ocr.json`)
+### 1\. 📡 Industrial Telemetry OCR Pipeline (`n8n-workflows/10-gauge-reading-ocr-site-b.json`)
 
 * **Dual-Engine OCR with Dynamic Fallback**: Uses primary coordinate-based relative box mapping (`Static Cell Matrix`) for standardized telemetry display panels, and triggers fallback token scanning if the primary score falls below 88% or confidence is low.
 * **Domain-Specific Ambiguity Correction**: Context-aware character disambiguation (`O/Q/D → 0`, `I/l → 1`, `S → 5`, `B → 8`) inside numeric metric fields while preserving textual unit labels, plus physical bounds clamping (e.g., `DPA1` 0.3–1.2A, `DPA2` 3.5–5.0A, `FPA1–8` 7.0–10.8A).
 * **Concurrency Guard &amp; Auto-Cleanup**: Batches image downloads (1–3 images per cycle) with adaptive sleep intervals and purges temporary raw images from Drive after sheet insertion.
 
-### 2\. 📑 Dynamic Document &amp; PDF Report Generator (`n8n-workflows/02-site-visit-report-autocrat.json`)
+### 2\. 📑 Dynamic Document &amp; PDF Report Generator (`n8n-workflows/08-routine-visit-report-sites-c-d.json`)
 
 * Replaces legacy Autocrat add-ons with a native **Google Docs API `batchUpdate`** engine.
 * **Smart Adaptive Image Layout**: Dynamically resizes uploaded site documentation photos (`magnitude: PT`) to prevent clipped table cells in exported PDFs.
@@ -74,8 +74,8 @@ flowchart TD
 ### 3\. ⚡ Multi-Customer PLN Billing Pipeline (`GAS v16.5`, `n8n v16 pdf-lib`, &amp; `Gemini OCR`)
 
 * **PLN Auto Report Engine (`apps-script/02-report-generators/pln_auto_report_v16_engine.js`)**: Scans previous month meter stands across Google Sheets and Excel (`.xlsx`/`.xls`) files, enforces multi-tier meter chain continuity, prevents `onEdit` approval deadlocks, auto-cleans triggers under Google's 20-trigger quota, and places PNG technician signatures (`D36`, 102x65px).
-* **Zero-Dependency Local `pdf-lib` Merger (`n8n-workflows/07-pln-finalize-pdf-local-pdflib.json`)**: Atomically merges up to 4 PDFs (`TN` portrait, `PERBANDINGAN` landscape, `CALCULATION`, and supplier invoice) with single-page slicing.
-* **Sequential Gemini Multimodal OCR (`n8n-workflows/05-pln-gemini-ocr-sheet-builder.json`)**: Extracts 11 utility billing fields (`LWBP`, `WBP`, `kVArh`, tariff power, period, payable amount).
+* **Zero-Dependency Local `pdf-lib` Merger (`n8n-workflows/07-utility-bill-pdf-all-sites.json`)**: Atomically merges up to 4 PDFs (`TN` portrait, `PERBANDINGAN` landscape, `CALCULATION`, and supplier invoice) with single-page slicing.
+* **Sequential Gemini Multimodal OCR (`n8n-workflows/09-utility-bill-report-all-sites.json`)**: Extracts 11 utility billing fields (`LWBP`, `WBP`, `kVArh`, tariff power, period, payable amount).
 
 ### 4\. 🐍 Standalone Python Backend Microservice (`standalone-backend/`)
 
@@ -84,15 +84,15 @@ flowchart TD
 
 ### 5\. 🔍 Data Processing, 3-AI Metering Audit &amp; Anomaly Scanner (`apps-script/`)
 
-* **Tariff-Aware Master Metering Suite v19.0 &amp; 3-AI Bridge (`master_metering_suite.js` &amp; `10-master-metering-3ai-audit-autofix.json`)**: Combines PLN triplet reconciliation (`KWH = WBP + LWBP` within `&lt;= 0.02`, 18:00–22:00 WBP vs 22:00–18:00 LWBP) with a zero-token 180-column pre-processor (median, MAD, `[p5, p95]`) and an n8n 3-AI Agent pipeline (*Data Checker → Supervisor QA Gatekeeper → Anchor-Preserving Data Fixer → Deterministic Code Guardrail*).
+* **Tariff-Aware Master Metering Suite v19.0 &amp; 3-AI Bridge (`master_metering_suite.js` &amp; `11-metering-audit-site-a.json`)**: Combines PLN triplet reconciliation (`KWH = WBP + LWBP` within `&lt;= 0.02`, 18:00–22:00 WBP vs 22:00–18:00 LWBP) with a zero-token 180-column pre-processor (median, MAD, `[p5, p95]`) and an n8n 3-AI Agent pipeline (*Data Checker → Supervisor QA Gatekeeper → Anchor-Preserving Data Fixer → Deterministic Code Guardrail*).
 * **Master Response MET Suite v8.5 (`master_response_met_suite.js`)**: Audits 168 telemetry columns with Zero-Touch Metadata Protection (`Timestamp`, `Nama Teknisi`, `Jam Metering`), Zero-Variance Protection, PLN electrical standard validation (`cos φ ≥ 0.85`, `50 Hz ± 1`, 220V/380V), and 1-click archive tab creation.
 * **Statistical Outlier Detection (`anomaly_detection.js`) &amp; In-Memory Backup Engine (`fast_backup_engine.js`)**: Rolling window (`N = 3`) Z-Score (`μ ± 2.5σ`, `Δ ≥ 2.0`) and batch `clearContent()` \+ `setValues()` archiving.
 
-### 6\. 📊 High-Speed Multi-Template Excel Backup Engine (`n8n-workflows/08-telemetry-excel-multitemplate-backup.json`)
+### 6\. 📊 High-Speed Multi-Template Excel Backup Engine (`n8n-workflows/03-excel-metering-backup-site-b.json`)
 
 * Dispatches display-value JSON payloads in `&lt;0.3s` (`responseMode: onReceived`) to avoid 360s Apps Script timeouts on 30MB+ workbooks, routing `DAILY` (28 cols), `WEEKLY` (18 cols), and `MONTHLY` (`4W` 12 cols / `5W` 14 cols) to isolated Drive templates with parallel dual-drive upload.
 
-### 7\. 📅 Bi-Monthly Attendance &amp; Technician Roster Engine (`n8n-workflows/09-attendance-and-schedule-report-automation.json`)
+### 7\. 📅 Bi-Monthly Attendance &amp; Technician Roster Engine (`apps-script/04-schedule-operations/`)
 
 * Dynamically reads the active month/year from `Rumus Warna` (`B1`) and `Draft Jadwal` (`C2:C3`), generating Period 1 (`1–15`), Period 2 (`16–28/29/30/31`), and standalone work schedule workbooks while protecting master templates via `technician_schedule_matrix.js`.
 
@@ -104,20 +104,27 @@ flowchart TD
 
 ---
 
-## 📦 Live n8n Workflow Exports (`n8n-workflows/live-export/`)
+## 📦 n8n Workflows (`n8n-workflows/`)
 
-Sanitized exports of 8 additional production workflows. Workflows 02, 03, 05, 07 and 08 in the parent folder were replaced with their latest live versions. Credentials, tokens, chat IDs, document IDs and deployment URLs are replaced with placeholders (`YOUR_...`), and all workflows are exported as **inactive**. Site and customer codes are generalized (Site A–D, Customer A/B). After importing, re-attach your own credentials and replace the placeholders.
+Sanitized exports of the production workflows. Credentials, tokens, chat IDs, document IDs and deployment URLs are replaced with placeholders (`YOUR_...`), and all workflows are exported as **inactive**. Site and customer codes are generalized (Site A–D, Customer A/B). After importing, re-attach your own credentials and replace the placeholders.
 
 | # | File | Purpose |
 |---|------|---------|
-| 11 | `11-master-metering-builder.json` | Builds the monthly master metering spreadsheet (one template for all sites; set site per run) |
-| 12 | `12-excel-metering-backup-site-a.json` | Excel metering backup for Site A |
-| 14 | `14-daily-operations-report-site-a.json` | Daily operations report with AI audit and Telegram approval |
-| 16 | `16-generator-audit-site-a.json` | Generator data audit with AI auto-fix |
-| 20 | `20-pressure-gauge-ocr-site-b.json` | Gauge reading OCR and audit for Site B |
-| 21 | `21-metering-audit-site-a.json` | Multi-agent metering audit for Site A |
-| 22 | `22-metering-audit-site-b.json` | Multi-agent metering audit for Site B |
-| 24 | `24-delivery-order-auto-generator.json` | Delivery order auto-generation (one template for all customers) |
+| 01 | `01-master-metering-builder.json` | Builds the monthly master metering spreadsheet (one template for all sites) |
+| 02 | `02-excel-metering-backup-site-a.json` | Excel metering backup for Site A |
+| 03 | `03-excel-metering-backup-site-b.json` | Excel metering backup for Site B |
+| 04 | `04-daily-operations-report.json` | Daily operations report with AI audit and Telegram approval |
+| 05 | `05-cleaning-report-sites-c-d.json` | Cleaning report generator for Sites C and D |
+| 06 | `06-generator-audit.json` | Generator data audit with AI auto-fix |
+| 07 | `07-utility-bill-pdf-all-sites.json` | Utility bill PDF finalization and merge for all sites |
+| 08 | `08-routine-visit-report-sites-c-d.json` | Routine site visit report for Sites C and D |
+| 09 | `09-utility-bill-report-all-sites.json` | Utility bill OCR and report for all sites (in development) |
+| 10 | `10-gauge-reading-ocr-site-b.json` | Gauge reading OCR and audit for Site B |
+| 11 | `11-metering-audit-site-a.json` | Multi-agent metering audit for Site A |
+| 12 | `12-metering-audit-site-b.json` | Multi-agent metering audit for Site B |
+| 13 | `13-delivery-order-auto-generator.json` | Delivery order auto-generation (one template for all customers) |
+| 14 | `14-database-keep-alive.json` | Scheduled ping that keeps a staging database from pausing |
+
 
 ## ☁️ AWS EC2 Infrastructure Specifications
 
@@ -149,7 +156,7 @@ Sanitized exports of 8 additional production workflows. Workflows 02, 03, 05, 07
 ```
 telemetry-workflow-automation/
 ├── .github/workflows/ci.yml                   # Automated GitHub Actions test runner
-├── n8n-workflows/                             # Production n8n automation workflows (01–10)
+├── n8n-workflows/                             # Production n8n automation workflows (01–14)
 ├── apps-script/                               # Google Apps Script enterprise modules
 │   ├── 01-master-metering/                    # Master metering, anomaly detection, &amp; Excel backup
 │   ├── 02-report-generators/                  # PLN auto report engines &amp; PDF/XLSX exporters
