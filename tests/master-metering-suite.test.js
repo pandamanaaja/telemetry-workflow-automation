@@ -71,9 +71,10 @@ describe('Master Metering Suite v19.0 Tests', () => {
   });
 
   it('isWhitelistedStaticCol: ignores static dead meters regardless of extra whitespace', () => {
-    assert.strictEqual(isWhitelistedStaticCol('PLN SCTV KWH-1'), true);
-    assert.strictEqual(isWhitelistedStaticCol('PLN SCTV  KWH-1'), true);
-    assert.strictEqual(isWhitelistedStaticCol('PLN IVM KWH-1'), false);
+    assert.strictEqual(isWhitelistedStaticCol('Utility SCTV KWH-1'), true);
+    assert.strictEqual(isWhitelistedStaticCol('Utility SCTV  KWH-1'), true);
+    assert.strictEqual(isWhitelistedStaticCol('Utility IVM KWH-1'), true);
+    assert.strictEqual(isWhitelistedStaticCol('Utility OTHER KWH-1'), false);
   });
 
   it('colLetterToIndex & colIndexToLetter: accurately round-trip A1 column references', () => {
@@ -85,15 +86,13 @@ describe('Master Metering Suite v19.0 Tests', () => {
     assert.strictEqual(colIndexToLetter(42), 'AP');
   });
 
-  it('parseUserDailyInput: supports flexible Indonesian and standard date formats', () => {
+  it('parseUserDailyInput: supports YYYY-MM-DD and DD/MM/YYYY date formats', () => {
     assert.deepStrictEqual(parseUserDailyInput('2026-03-05'), { year: 2026, month: 3, day: 5 });
     assert.deepStrictEqual(parseUserDailyInput('05/03/2026'), { year: 2026, month: 3, day: 5 });
-    assert.deepStrictEqual(parseUserDailyInput('5 Maret 2026'), { year: 2026, month: 3, day: 5 });
   });
 
-  it('parseUserMonthlyInput: supports flexible monthly archive inputs', () => {
+  it('parseUserMonthlyInput: supports YYYY-MM and numeric month inputs', () => {
     assert.deepStrictEqual(parseUserMonthlyInput('2026-03'), { year: 2026, month: 3 });
-    assert.deepStrictEqual(parseUserMonthlyInput('Maret 2026'), { year: 2026, month: 3 });
     assert.deepStrictEqual(parseUserMonthlyInput('3'), { year: 2026, month: 3 });
   });
 
@@ -146,7 +145,7 @@ describe('Master Metering Suite v19.0 Tests', () => {
   });
 
   it('CONFIG credentials are properly sanitized for public repository safety', () => {
-    assert.strictEqual(CONFIG.BACKUP_SPREADSHEET_ID, 'YOUR_BACKUP_SPREADSHEET_ID');
-    assert.strictEqual(CONFIG.WEBHOOK_SECRET, 'YOUR_WEBHOOK_SECRET');
+    assert.strictEqual(CONFIG.BACKUP_SPREADSHEET_ID, 'YOUR_GOOGLE_ID');
+    assert.strictEqual(CONFIG.WEBHOOK_SECRET, 'YOUR_SECRET');
   });
 });

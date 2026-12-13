@@ -113,18 +113,18 @@ The 14 workflows live in [`n8n-workflows/`](n8n-workflows/). They are exports of
 
 ## Google Apps Script modules
 
-Scripts in [`apps-script/`](apps-script/) run inside Google Sheets and Forms.
+Scripts in [`apps-script/`](apps-script/) run inside Google Sheets, Forms, Gmail, and Drive. Every script has a standardized header title and `YOUR_*` placeholders for credentials and IDs.
 
-| Folder | Purpose |
-|--------|---------|
-| `01-master-metering/` | Master metering checks, statistical anomaly detection, in-memory backup, Excel backup. |
-| `02-report-generators/` | Utility billing report engines and PDF/XLSX exporters. |
-| `03-data-deduplication/` | Duplicate detection with composite keys. |
-| `04-schedule-operations/` | Bi-monthly attendance and technician roster generation. |
-| `05-gmail-automation/` | Rule-based email sorting. |
-| `06-form-webhooks/` | Form submit handlers that call n8n. |
-| `07-drive-maintenance/` | Cleanup of old images in Drive. |
-| `08-finance-automation/` | Operating-fund (RDO) web app: Telegram receipt intake, AI draft review, payment-proof matching and monthly PDF reports with n8n. |
+| Folder | Scripts | Purpose |
+|--------|---------|---------|
+| `01-master-metering/` | `master_metering_suite.js`, `master_response_met_suite.js`, `master_response_met_webapp_site_b.js`, `telemetry_excel_multitemplate_backup.js`, `telemetry_excel_manual_backup_site_a.js`, `anomaly_detection.js`, `fast_backup_engine.js` | Master metering audit v19.2 (3-AI bridge), zero-touch metadata audit v8.5, Site B WebApp v8.4, and Excel backup triggers. |
+| `02-report-generators/` | `pln_auto_report_v16_engine.js`, `baseline_pdf_generator.js`, `fix_letter_number_helper.js`, `pln_billing_report_builder.js`, `pln_single_page_pdf_exporter.js`, `xlsx_multi_sheet_exporter.js` | Utility billing auto-report v16.7, pointer-based incremental PDF generator, and letter-number / XLSX helpers. |
+| `03-data-deduplication/` | `duplicate_processor.js`, `master_response_dedup_checker.js`, `multi_sheet_dedup_checker.js` | Single-sheet and multi-sheet duplicate row detection, highlighting, and removal. |
+| `04-schedule-operations/` | `attendance_and_schedule_report_engine.js`, `technician_schedule_matrix.js`, `schedule_color_code_converter.js`, `cell_background_color_helper.js` | Bi-monthly attendance & schedule report engine v5.2, central schedule matrix v5.5, and color-to-shift custom functions. |
+| `05-gmail-automation/` | `email_sorting_engine.js` | Rule-based Gmail auto-labeling and archiving engine. |
+| `06-form-webhooks/` | `site_visit_report_dispatcher.js`, `cleaning_report_webhook.js`, `telemetry_resend_hours_helper.js`, `pln_form_submit.js`, `telemetry_form_submit.js` | Form submit webhook dispatchers to n8n and evening-hour resend helper. |
+| `07-drive-maintenance/` | `auto_delete_images_except.js` | Drive image cleanup with excluded folder protection. |
+| `08-finance-automation/` | `rdo_finance_webapp.js` | Operating-fund (RDO) web app: Telegram receipt intake, AI draft review, payment-proof matching and monthly PDF reports with n8n. |
 
 Notable behaviors:
 

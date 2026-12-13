@@ -1,4 +1,13 @@
 /**
+ * ============================================================================
+ * HIGH-PERFORMANCE DUPLICATE ROW HIGHLIGHTER & CLEANER
+ * Highlights and removes duplicate form submission rows on edit/submit without lag.
+ * ----------------------------------------------------------------------------
+ * Sanitized for GitHub: replace YOUR_* placeholders with your own IDs/secrets.
+ * ============================================================================
+ */
+
+/**
  * ==============================================================================
  * OTOMATISASI: WARNAI DAN HAPUS DATA DUPLIKAT (HIGH PERFORMANCE & ANTI-LAG)
  * Kriteria Duplikat: Tanggal (Kolom A) + Jam (Kolom B) + Teknisi (Kolom C) SAMA
@@ -193,8 +202,8 @@ function removeDuplicates() {
 
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('ðŸ§¹ Kelola Duplikat')
-    .addItem('ðŸŽ¨ Warnai Data Duplikat', 'highlightDuplicates')
-    .addItem('ðŸ—‘ï¸ Hapus Data Duplikat', 'removeDuplicates')
+    .createMenu('🧹 Kelola Duplikat')
+    .addItem('🎨 Warnai Data Duplikat', 'highlightDuplicates')
+    .addItem('🗑️ Hapus Data Duplikat', 'removeDuplicates')
     .addToUi();
 }

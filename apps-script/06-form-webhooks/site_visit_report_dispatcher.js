@@ -1,25 +1,23 @@
 /**
- * ==============================================================================
- * SITE VISIT INSPECTION REPORT DISPATCHER (AUTOCRAT ENGINE REPLACEMENT)
- * ==============================================================================
- * Dispatches Google Form/Sheet responses to an n8n webhook workflow.
- * Gathers tabular metrics and 5-photo arrays per category, invokes the
- * Google Docs batchUpdate builder, converts the output to a PDF blob,
- * archives it to Google Drive, and logs processing status back to the sheet.
- * ==============================================================================
+ * ============================================================================
+ * SITE VISIT REPORT FORM-TO-n8n WEBHOOK DISPATCHER
+ * Forwards site visit form submissions and photo links to n8n for Google Docs PDF report generation.
+ * ----------------------------------------------------------------------------
+ * Sanitized for GitHub: replace YOUR_* placeholders with your own IDs/secrets.
+ * ============================================================================
  */
 
 const CONFIG = {
-  N8N_WEBHOOK_URL: 'https://your-n8n-instance.example.com/webhook/autocrat-site-report',
-  TEMPLATE_DOC_ID: 'YOUR_TEMPLATE_DOC_ID',
-  OUTPUT_DOC_FOLDER_ID: 'YOUR_OUTPUT_DOC_FOLDER_ID',
-  OUTPUT_PDF_FOLDER_ID: 'YOUR_OUTPUT_PDF_FOLDER_ID',
+  N8N_WEBHOOK_URL: 'https://your-n8n-host.example.com/webhook/autocrat-site-report',
+  TEMPLATE_DOC_ID: 'YOUR_GOOGLE_ID',
+  OUTPUT_DOC_FOLDER_ID: 'YOUR_GOOGLE_ID',
+  OUTPUT_PDF_FOLDER_ID: 'YOUR_GOOGLE_ID',
 
   DEFAULT_REPORT_PREFIX: 'Laporan Visit',
   DELETE_DOC_AFTER_PDF_CREATED: true,
   DELETE_UPLOADED_IMAGES_AFTER_SUCCESS: true,
 
-  // Fallback candidate lebar gambar untuk rendering Docs
+  // Fallback candidate lebar gambar
   THUMBNAIL_WIDTH_CANDIDATES: [900, 800, 700, 600, 500],
 };
 
@@ -30,7 +28,7 @@ const TEXT_PLACEHOLDER_MAP = {
   'Keterangan Kunjungan': '<<Keterangan Kunjungan>>',
   'Deskripsi Pekerjaan': '<<Deskripsi Pekerjaan>>',
 
-  'Kondisi Bangunan Shelter': '<<Kondisi Bangunan Shelter>>',
+  'Kondisi Banguan Shelter': '<<Kondisi Bangunan Shelter>>',
   'Kondisi Pagar': '<<Kondisi Pagar>>',
   'Kondisi Pondasi Shelter': '<<Kondisi Pondasi Shelter>>',
   'Kondisi Pos Security': '<<Kondisi Pos Security>>',
@@ -43,7 +41,7 @@ const TEXT_PLACEHOLDER_MAP = {
   'Kondisi Feeder,Tray Feeder & Claim Feeder': '<<Feeder>>',
   'Kondisi Tower,Lampu Tower Dan Panel Antena': '<<Kondisi Lampu Tower>>',
 
-  'Kondisi MCB Incoming PLN & ATS': '<<MCB>>',
+  'Kondisi MCB Incoming Utility & ATS': '<<MCB>>',
   'Voltage R-S': '<<VR-S>>',
   'Voltage S-T': '<<VS-T>>',
   'Voltage T-R': '<<VT-R>>',
@@ -88,20 +86,17 @@ const IMAGE_PLACEHOLDER_MAP = {
   'Feeder,Tray Feeder & Claim Feeder': ['<<Feed1>>', '<<Feed2>>', '<<Feed3>>', '<<Feed4>>', '<<Feed5>>'],
   'Tower,Lampu Tower Dan Panel Antena': ['<<Ltower1>>', '<<Ltower2>>', '<<Ltower3>>', '<<Ltower4>>', '<<Ltower5>>'],
 
-  'Dokumentasi MCB Incoming PLN & ATS': ['<<MCB1>>', '<<MCB2>>', '<<MCB3>>', '<<MCB4>>', '<<MCB5>>'],
+  'Dokumentasi MCB Incoming Utility & ATS': ['<<MCB1>>', '<<MCB2>>', '<<MCB3>>', '<<MCB4>>', '<<MCB5>>'],
   'Dokumentasi Panel Utama / MDB': ['<<PU1>>', '<<PU2>>', '<<PU3>>', '<<PU4>>', '<<PU5>>'],
   'Dokumentasi UPS / AVR': ['<<UPS1>>', '<<UPS2>>', '<<UPS3>>', '<<UPS4>>', '<<UPS5>>'],
   'Panel Lampu & Panel AC': ['<<PLA1>>', '<<PLA2>>', '<<PLA3>>', '<<PLA4>>', '<<PLA5>>'],
   'AC Ruang TX & AC Ruang Panel': ['<<ACTX1>>', '<<ACTX2>>', '<<ACTX3>>', '<<ACTX4>>', '<<ACTX5>>'],
-  'Genset,Accu & Solar': ['<<Genset1>>', '<<Genset2>>', '<<Genset3>>', '<<Genset4>>', '<<Genset5>>'],
+  'Generator,Accu & Solar': ['<<Genset1>>', '<<Genset2>>', '<<Genset3>>', '<<Genset4>>', '<<Genset5>>'],
   'Lampu Ruangan': ['<<Lruang1>>', '<<Lruang2>>', '<<Lruang3>>', '<<Lruang4>>', '<<Lruang5>>'],
   'Lampu Taman': ['<<LT1>>', '<<LT2>>', '<<LT3>>', '<<LT4>>', '<<LT5>>'],
-  'Grounding': ['<<GR1>>', '<<GR2>>', '<<GR3>>', '<<GR4>>', '<<GR5>>'],
+  'Grouding': ['<<GR1>>', '<<GR2>>', '<<GR3>>', '<<GR4>>', '<<GR5>>'],
 };
 
-/**
- * Trigger utama: Dipicu saat responden mengirimkan Google Form
- */
 function onFormSubmit(e) {
   let uploadedImageFileIds = [];
   let createdDocId = '';
@@ -112,20 +107,17 @@ function onFormSubmit(e) {
   const lock = LockService.getScriptLock();
 
   try {
+    // Tunggu antrean lock hingga 30 detik
     lock.waitLock(30000);
-
-    if (!e || !e.range) {
-      throw new Error('Event object onFormSubmit tidak valid atau fungsi dijalankan manual tanpa parameter.');
-    }
 
     const sheet = e.range.getSheet();
     const row = e.range.getRow();
 
-    // 1. Ambil data baris & pastikan header status tersedia
+    // 1. Ambil seluruh data baris & map header sekali jalan (efisien)
     const headerMap = ensureAndGetHeaderMap_(sheet);
     const rowData = getRowDataFromEventCached_(e, headerMap);
 
-    // 2. Validasi status agar tidak diproses berulang (Idempotency)
+    // 2. Validasi status agar tidak double-process
     const currentStatus = rowData['Automation Status'] || '';
     const existingPdfUrl = rowData['PDF URL'] || '';
 
@@ -166,15 +158,16 @@ function onFormSubmit(e) {
     const textPlaceholders = buildTextPlaceholders_(rowData);
     const imageLinksMap = extractAllImageLinks_(rowData);
     
+    // Ambil daftar file ID unik
     uploadedImageFileIds = getUniqueFileIdsFromLinksMap_(imageLinksMap);
 
-    // Buka izin baca file agar n8n / Docs dapat mengambil gambar
+    // OPTIMASI: Buka permission file HANYA SATU KALI di sini (bukan di dalam retry loop)
     makeAllFilesAnyoneWithLink_(uploadedImageFileIds);
 
     let success = false;
     let retryNotes = [];
 
-    // 5. Fallback loop candidate thumbnail width
+    // 5. Loop candidate thumbnail width (fallback mechanism)
     for (const thumbWidth of CONFIG.THUMBNAIL_WIDTH_CANDIDATES) {
       let currentDocId = '';
       let currentDocUrl = '';
@@ -204,11 +197,11 @@ function onFormSubmit(e) {
         createdDocId = currentDocId;
         createdDocUrl = currentDocUrl;
 
-        // Force save Google Doc agar perubahan dari n8n tersinkron sebelum diekspor
+        // PENTING: Force save Google Doc agar seluruh perubahan dari n8n dipastikan sinkron sebelum di-export
         try {
           DocumentApp.openById(currentDocId).saveAndClose();
         } catch (_) {
-          Utilities.sleep(2000);
+          Utilities.sleep(2000); // Fallback jeda jika DocumentApp gagal
         }
 
         const pdfFile = exportDocToPdfAndSave_(
@@ -234,7 +227,7 @@ function onFormSubmit(e) {
         });
 
         success = true;
-        break;
+        break; // Berhasil, keluar dari loop thumbnail candidate
 
       } catch (err) {
         retryNotes.push(`w=${thumbWidth}: ${err.message || String(err)}`);
@@ -280,26 +273,16 @@ function onFormSubmit(e) {
 }
 
 // ==========================================
-// PENGOLAH GAMBAR & PLACEHOLDER
+// FUNGSI PENGOLAH GAMBAR & PLACEHOLDER CEPAT
 // ==========================================
 
 function extractAllImageLinks_(rowData) {
   const result = {};
   Object.keys(IMAGE_PLACEHOLDER_MAP).forEach(header => {
-    const rawValue = rowData[header] || rowData[findMatchingHeader_(rowData, header)] || '';
+    const rawValue = rowData[header] || '';
     result[header] = splitMultiUploadValue_(rawValue);
   });
   return result;
-}
-
-function findMatchingHeader_(rowData, target) {
-  const cleanTarget = String(target).toLowerCase().replace(/[^a-z0-9]/g, '');
-  for (const k of Object.keys(rowData)) {
-    if (k.toLowerCase().replace(/[^a-z0-9]/g, '') === cleanTarget) {
-      return k;
-    }
-  }
-  return target;
 }
 
 function getUniqueFileIdsFromLinksMap_(imageLinksMap) {
@@ -353,8 +336,7 @@ function buildTextPlaceholders_(rowData) {
   const textPlaceholders = {};
   Object.keys(TEXT_PLACEHOLDER_MAP).forEach(sheetHeader => {
     const placeholder = TEXT_PLACEHOLDER_MAP[sheetHeader];
-    const value = rowData[sheetHeader] || rowData[findMatchingHeader_(rowData, sheetHeader)] || '';
-    textPlaceholders[placeholder] = value;
+    textPlaceholders[placeholder] = rowData[sheetHeader] || '';
   });
   return textPlaceholders;
 }
@@ -384,7 +366,7 @@ function callN8nWebhook_(payload) {
   try {
     return JSON.parse(body);
   } catch (err) {
-    throw new Error(`Respons n8n bukan JSON valid. Preview: ${body.substring(0, 200)}`);
+    throw new Error(`Respons n8n bukan format JSON yang valid. Preview: ${body.substring(0, 200)}`);
   }
 }
 
@@ -419,7 +401,7 @@ function deleteUploadedImages_(fileIds) {
 }
 
 // ==========================================
-// STATUS SHEET & HEADER MANAGEMENT
+// SHEET STATUS & HEADER MANAGEMENT CEPAT
 // ==========================================
 
 function ensureAndGetHeaderMap_(sheet) {
@@ -478,7 +460,7 @@ function markProcessing_(sheet, row, headerMap) {
   if (headerMap['Processed At']) {
     sheet.getRange(row, headerMap['Processed At']).setValue(new Date());
   }
-  SpreadsheetApp.flush();
+  SpreadsheetApp.flush(); // Pastikan tersimpan segera
 }
 
 function writeBackStatusFast_(sheet, row, headerMap, { status, reportName, docUrl, pdfUrl, error }) {
@@ -507,9 +489,9 @@ function splitMultiUploadValue_(rawValue) {
 function extractDriveFileId_(url) {
   if (!url) return '';
   const patterns = [
-    /[?&]id=([a-zA-Z0-9_-]{20,})/,
-    /\/file\/d\/([a-zA-Z0-9_-]{20,})/,
-    /\/d\/([a-zA-Z0-9_-]{20,})/,
+    /[?&]id=([a-zA-Z0-9_-]+)/,
+    /\/file\/d\/([a-zA-Z0-9_-]+)/,
+    /\/d\/([a-zA-Z0-9_-]+)/,
   ];
 
   for (const p of patterns) {
@@ -564,20 +546,4 @@ function parseFormTimestamp_(value) {
   if (!m) return null;
 
   return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5]), Number(m[6]));
-}
-
-/**
- * Helper pengujian manual langsung di Google Apps Script editor
- */
-function test_onFormSubmit_SiteVisit() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getActiveSheet();
-  const lastRow = sheet.getLastRow();
-  if (lastRow <= 1) {
-    Logger.log('Belum ada data respons form.');
-    return;
-  }
-  onFormSubmit({
-    range: sheet.getRange(lastRow, 1, 1, sheet.getLastColumn())
-  });
 }

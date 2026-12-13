@@ -1,39 +1,28 @@
 /**
+ * ============================================================================
+ * MASTER RESPONSE MET SUITE v8.5 — ZERO-TOUCH METADATA AUDIT & BACKUP
+ * Audits 168+ telemetry columns while protecting metadata columns (Timestamp, Technician, Metering Hour) and creating monthly backup tabs.
+ * ----------------------------------------------------------------------------
+ * Sanitized for GitHub: replace YOUR_* placeholders with your own IDs/secrets.
+ * ============================================================================
+ */
+
+/**
  * ==============================================================================
- * MASTER-RESPONSE-MET: SUITE DETEKSI, PERBAIKAN & AUTO-SHEET BACKUP (v8.5)
+ * SUITE AUDIT, PERBAIKAN & AUTO-SHEET BACKUP (v8.5 - ZERO TOUCH METADATA)
+ * Ditanamkan pada Spreadsheet Backup:
+ * ID: 1A_RkMggxSb0yqI2mXiqe6uRi_cebSwckQgukvFetHy0
  * ==============================================================================
- * Fitur Utama v8.5:
- *  1. ZERO-TOUCH METADATA PROTECTION:
- *     - Kolom Jam Metering, Timestamp, dan Nama Teknisi 100% terlindungi.
- *     - Penulisan hanya dilakukan pada kolom telemetri yang diperbaiki (colFixed > 0).
- *     - Menu 1-Klik Pemulih Jam Metering (HH:mm) jika tidak sengaja terformat 12/30/1899.
- * 
- *  2. PROTEKSI NILAI KONSTAN (ZERO-VARIANCE PROTECTION):
- *     - Jika nilai Min, Max, Mean, Median & pola data sama -> BUKAN ANOMALI.
- *     - Melindungi parameter setpoint konstan (Counter, SV, Standby RF, dll.).
- * 
- *  3. CATATAN REKOMENDASI DI SETIAP SEL ANOMALI:
- *     - Sel merah menyertakan "Nilai Rekomendasi" estimasi normal.
- *     - Sel hijau pastel mencatat "Nilai Lama" dan "Nilai Baru (Rekomendasi)".
- * 
- *  4. PEMINDAIAN SEMUA DATA (KWH & NON-KWH DENGAN STANDAR PLN):
- *     - KWH: Typo digit depan (numpad), desimal 10x, drop, macet, lompatan prematur.
- *     - Non-KWH: Volt, Current, Daya KW, PTOT, Cos Phi (>= 0.85), Freq (50 Hz),
- *       Suhu Coolant/Elbow, Tekanan Waveguide (0.00 drop), Debit Flow, Baterai UPS.
- * 
- *  5. AUTO-CREATE SHEET BACKUP:
- *     - Otomatis membuat tab baru (BACKUP_BULAN_YYYYMM, BACKUP_TGL_YYYYMMDD).
- *     - Menyalin header, membekukan baris 1, dan memindahkan baris lama dari Master.
- * 
- * CATATAN KREDENSIAL:
- * Ganti YOUR_MASTER_SPREADSHEET_ID dan YOUR_BACKUP_SPREADSHEET_ID dengan ID asli Anda.
- * Jika ditanamkan langsung pada sheet Backup, kosongkan TARGET_ID = "".
+ * Proteksi Tambahan v8.5:
+ *  - PROTEKSI TOTAL KOLOM JAM METERING, TIMESTAMP & NAMA TEKNISI (TIDAK DISENTUH)
+ *  - Menu 1-Klik Pemulih Format Jam Metering (HH:mm)
+ *  - Auto Create Sheet Backup (BACKUP_BULAN_YYYYMM)
+ *  - Zero-Variance Protection (Nilai Min=Max tidak dianggap anomali)
  * ==============================================================================
  */
 
-var SHEET_NAME      = "MASTER-RESPONSE-MET"; // Mendukung "MASTER-RESPONSE-MET", "MASTER METERING", atau sheet aktif
-var SOURCE_ID       = "YOUR_MASTER_SPREADSHEET_ID"; // ID Spreadsheet Master
-var TARGET_ID       = "YOUR_BACKUP_SPREADSHEET_ID"; // ID Spreadsheet Backup (atau kosongkan "" jika standalone)
+var TARGET_ID  = ""; // Kosongkan agar sheet baru selalu dibuat di spreadsheet ini
+var SOURCE_ID  = "YOUR_GOOGLE_ID"; 
 
 var COLOR_ANOMALY   = "#FF4D4D"; // Merah: Anomali
 var COLOR_PREDICTED = "#D9EAD3"; // Hijau Pastel: Hasil Perbaikan
@@ -42,8 +31,8 @@ function onOpen() {
   var ui = getSafeUi();
   if (!ui) return;
 
-  ui.createMenu('⚡ Audit & Perbaikan v8.5')
-    .addItem('1. 🔍 Pindai SEMUA Anomali (Sertakan Nilai Rekomendasi)', 'pindaiSemuaAnomali')
+  ui.createMenu('⚡ Audit & Perbaikan (Backup Edition)')
+    .addItem('1. 🔍 Pindai SEMUA Anomali di Tab Ini (Sertakan Rekomendasi)', 'pindaiSemuaAnomali')
     .addItem('2. ⚡ PERBAIKI SEMUA ANOMALI OTOMATIS (Terapkan Rekomendasi)', 'perbaikiSemuaAnomaliOtomatis')
     .addSeparator()
     .addItem('🕒 Kembalikan Format Jam Metering Asli (HH:mm)', 'kembalikanFormatJamMeteringAsli')
@@ -55,7 +44,6 @@ function onOpen() {
     .addItem('📁 1. Pecah / Pindahkan Bulan (YYYY-MM) ➔ Sheet Baru', 'backupManualSesuaiBulan')
     .addItem('📁 2. Pecah / Pindahkan Tanggal (YYYY-MM-DD) ➔ Sheet Baru', 'backupManualSesuaiTanggal')
     .addItem('📁 3. Backup Otomatis (2 Bulan Lalu) ➔ Sheet Baru', 'backupOtomatis2BulanLalu')
-    .addItem('📁 4. Backup LENGKAP Semua Data ➔ Sheet Baru', 'backupLengkapSemuaData')
     .addSeparator()
     .addItem('📥 Tarik Data Bulan dari File Master ➔ Sheet Baru', 'tarikDataDariMaster')
     .addToUi();
@@ -63,7 +51,7 @@ function onOpen() {
 
 /**
  * ==============================================================================
- * PEMULIH FORMAT JAM METERING 1-KLIK (ANTI 12/30/1899)
+ * PEMULIH FORMAT JAM METERING 1-KLIK
  * ==============================================================================
  */
 function kembalikanFormatJamMeteringAsli() {
@@ -84,7 +72,7 @@ function kembalikanFormatJamMeteringAsli() {
   }
 
   if (jamIdx === -1) {
-    if (ui) ui.alert("Kolom Tidak Ditemukan", "Kolom 'Jam Metering' tidak ditemukan pada sheet aktif.", ui.ButtonSet.OK);
+    if (ui) ui.alert("Kolom Tidak Ditemukan", "Kolom 'Jam Metering' tidak ditemukan.", ui.ButtonSet.OK);
     return;
   }
 
@@ -94,9 +82,9 @@ function kembalikanFormatJamMeteringAsli() {
 
   if (ui) {
     ui.alert(
-      "🕒 Format Jam Metering Berhasil Dipulihkan!",
+      "🕒 Format Jam Metering Pulih!",
       "Format kolom 'Jam Metering' berhasil dikembalikan ke format waktu asli (HH:mm).\n\n" +
-      "Nilai jam (seperti 11:00, 13:00, 15:00) kini tampil normal kembali.",
+      "Nilai seperti 11:00, 13:00, 15:00 kini tampil normal kembali.",
       ui.ButtonSet.OK
     );
   }
@@ -120,12 +108,11 @@ function perbaikiSemuaAnomaliOtomatis() {
   var ui = getSafeUi();
   if (ui) {
     var konfirmasi = ui.alert(
-      "⚡ Konfirmasi Perbaikan Menyeluruh (v8.5)",
+      "⚡ Konfirmasi Perbaikan Menyeluruh",
       "Sistem akan langsung menerapkan nilai rekomendasi ke seluruh sel anomali di tab ini:\n\n" +
       "• KWH: Typo digit depan, desimal 10x, drop, macet, lonjakan prematur\n" +
       "• Non-KWH: Typo angka ratusan/desimal, spike lonjakan/anjlok, drop sensor 0.00\n" +
-      "• Proteksi: Jam Metering, Timestamp & Nama Teknisi DIJAMIN 100% TIDAK BERUBAH\n" +
-      "• Proteksi Khusus: Kolom setpoint & data konstan (Min=Max) terlindungi aman\n\n" +
+      "• Proteksi: Jam Metering, Timestamp & Nama Teknisi DIJAMIN TIDAK BERUBAH\n\n" +
       "Lanjutkan perbaikan otomatis sekarang?",
       ui.ButtonSet.YES_NO
     );
@@ -308,7 +295,7 @@ function eksekusiAuditDanPerbaikan(isApply) {
             if (Math.abs(cur - pTeoretis) > 18.0) {
               isBad[r] = true;
               recomVals[r] = pTeoretis;
-              badReasons[r] = "Anomali Korelasi Daya PLN: PTOT " + cur + " kW vs Teoretis " + pTeoretis.toFixed(1) + " kW";
+              badReasons[r] = "Anomali Korelasi Daya Utility: PTOT " + cur + " kW vs Teoretis " + pTeoretis.toFixed(1) + " kW";
             }
           }
         }
@@ -465,7 +452,7 @@ function eksekusiAuditDanPerbaikan(isApply) {
                             "• Parameter: " + h + "\n" +
                             "• Nilai Lama: " + oldVal + "\n" +
                             "• Nilai Baru (Rekomendasi): " + finalVal + "\n" +
-                            "• Status: Normalisasi Linier (Sesuai Tren & Standar PLN)";
+                            "• Status: Normalisasi Linier (Sesuai Tren & Standar Utility)";
               colFixed++;
               totalDiperbaiki++;
             }
@@ -495,22 +482,22 @@ function eksekusiAuditDanPerbaikan(isApply) {
   if (ui) {
     if (isApply) {
       ui.alert(
-        "✅ Perbaikan Otomatis Selesai (v8.5)",
+        "✅ Perbaikan Otomatis Selesai",
         "Berhasil menormalkan " + totalDiperbaiki + " sel anomali pada tab ini:\n\n" +
         "• Anomali KWH / Akumulator : " + statKwhCount + " sel\n" +
-        "• Anomali Non-KWH & PLN    : " + statNonKwhCount + " sel\n\n" +
+        "• Anomali Non-KWH & Utility    : " + statNonKwhCount + " sel\n\n" +
         "Rincian Kolom Terkoreksi:\n" +
         "• " + ringkasanKolom.slice(0, 15).join('\n• ') +
         (ringkasanKolom.length > 15 ? "\n...dan " + (ringkasanKolom.length - 15) + " kolom lainnya." : "") +
-        "\n\nKolom Jam Metering, Timestamp & Teknisi tetap 100% terlindungi dalam format aslinya.",
+        "\n\nKolom Jam Metering & Timestamp tetap 100% terlindungi dalam format aslinya.",
         ui.ButtonSet.OK
       );
     } else {
       ui.alert(
-        "🔍 Pemindaian Selesai (v8.5)",
+        "🔍 Pemindaian Selesai",
         "Ditemukan total " + totalDitemukan + " sel anomali pada tab ini:\n\n" +
         "• KWH & Akumulator: " + statKwhCount + " sel (Typo digit depan, 10x, drop, macet)\n" +
-        "• Non-KWH & PLN   : " + statNonKwhCount + " sel (Spike, batas mutu PLN, typo desimal)\n\n" +
+        "• Non-KWH & Utility   : " + statNonKwhCount + " sel (Spike, batas mutu Utility, typo desimal)\n\n" +
         "Catatan rekomendasi telah disematkan pada setiap sel yang ditandai Merah (" + COLOR_ANOMALY + ").\n\n" +
         "Klik menu '2. ⚡ PERBAIKI SEMUA ANOMALI OTOMATIS' untuk menerapkan nilai rekomendasi.",
         ui.ButtonSet.OK
@@ -701,13 +688,6 @@ function backupOtomatis2BulanLalu() {
   }, "2 BULAN LALU (" + targetYear + "-" + paddedMonth + ")", newSheetName);
 }
 
-function backupLengkapSemuaData() { 
-  var now = new Date();
-  var ymd = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
-  var newSheetName = "BACKUP_LENGKAP_" + ymd;
-  prosesPecahSheet(function() { return true; }, "LENGKAP", newSheetName); 
-}
-
 /**
  * ENGINE PEMINDAH DATA KE SHEET BARU DI WORKBOOK INI
  */
@@ -842,7 +822,7 @@ function tarikDataDariMaster() {
 
 /**
  * ==============================================================================
- * 6. HELPER & IDENTIFIKASI FISIK OPERASIONAL PLN
+ * 6. HELPER & IDENTIFIKASI FISIK OPERASIONAL Utility
  * ==============================================================================
  */
 function getSafeUi() { 
@@ -896,11 +876,11 @@ function isDynamicAnalogColumn(hl) {
 
 function cekBatasFisik(hl, val) {
   if (hl.includes("freq") || hl.includes("hz")) {
-    if (val < 47.0 || val > 53.0) return { isError: true, reason: "Frekuensi abnormal (" + val + " Hz, standar PLN 50 Hz)" };
+    if (val < 47.0 || val > 53.0) return { isError: true, reason: "Frekuensi abnormal (" + val + " Hz, standar Utility 50 Hz)" };
     return { isError: false };
   }
   if (hl.includes("faktor") || hl.includes("cos fi") || hl.includes("cos")) {
-    if (val < 0.70 || val > 1.00) return { isError: true, reason: "Power factor abnormal (" + val + ", standar PLN min 0.85)" };
+    if (val < 0.70 || val > 1.00) return { isError: true, reason: "Power factor abnormal (" + val + ", standar Utility min 0.85)" };
     return { isError: false };
   }
   if (hl === "kw" && (val < 70 || val > 150)) {
@@ -910,7 +890,7 @@ function cekBatasFisik(hl, val) {
     return { isError: true, reason: "Daya PTOT Pemancar abnormal (" + val + " kW, normal 75-85 kW)" };
   }
   if (hl.includes("r-n") || hl.includes("s-n") || hl.includes("t-n") || hl === "vavg") {
-    if (val < 170 || val > 260) return { isError: true, reason: "Tegangan Fasa-Netral abnormal (" + val + "V, standar PLN ~220V)" };
+    if (val < 170 || val > 260) return { isError: true, reason: "Tegangan Fasa-Netral abnormal (" + val + "V, standar Utility ~220V)" };
     return { isError: false };
   }
   if (hl.includes("voltage") || hl.includes("volt")) {

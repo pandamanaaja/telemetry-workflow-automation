@@ -1,8 +1,17 @@
+/**
+ * ============================================================================
+ * MASTER RESPONSE DUPLICATE CHECKER & NORMALIZER
+ * Detects and removes duplicate telemetry rows using normalized Timestamp and Metering Hour keys.
+ * ----------------------------------------------------------------------------
+ * Sanitized for GitHub: replace YOUR_* placeholders with your own IDs/secrets.
+ * ============================================================================
+ */
+
 // ==============================================================================
 // KONFIGURASI SPREADSHEET & SHEET
 // ==============================================================================
-var SPREADSHEET_ID = "YOUR_SPREADSHEET_ID"; // ID Spreadsheet
-var SHEET_NAME     = "MASTER-RESPONSE-MET";                        // Nama Sheet Tab
+var SPREADSHEET_ID = "YOUR_GOOGLE_ID"; // ID Spreadsheet
+var SHEET_NAME     = "Backupdata Master";                        // Nama Sheet Tab
 
 
 // ==============================================================================
@@ -11,7 +20,7 @@ var SHEET_NAME     = "MASTER-RESPONSE-MET";                        // Nama Sheet
 function onOpen() {
   var ui = SpreadsheetApp.getUi();
   
-  ui.createMenu('ðŸ” CEK DATA DOUBLE')
+  ui.createMenu('🔍 CEK DATA DOUBLE')
     .addItem('1. Tandai Data Double (Warna Merah)', 'tandaiDataDouble')
     .addItem('2. Hapus Data Double', 'hapusDataDouble')
     .addToUi();

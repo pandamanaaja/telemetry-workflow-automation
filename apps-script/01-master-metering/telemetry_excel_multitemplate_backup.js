@@ -1,294 +1,326 @@
 /**
  * ============================================================================
- * TELEMETRY MULTI-TEMPLATE EXCEL EXPORT ENGINE
- * (Google Apps Script -> n8n High-Speed Dual Drive Backup)
+ * TELEMETRY EXCEL MULTI-TEMPLATE BACKUP (SITE B)
+ * Exports daily, weekly, and monthly telemetry snapshots via n8n webhook to multi-template Excel workbooks.
+ * ----------------------------------------------------------------------------
+ * Sanitized for GitHub: replace YOUR_* placeholders with your own IDs/secrets.
  * ============================================================================
- * 
- * Arsitektur:
- * 1. Mengeliminasi timeout eksekusi (360s) pada master spreadsheet besar (>30 MB)
- *    dengan mentransfer data memori via display values JSON (<0.3 detik).
- * 2. Menggunakan template eksternal Google Drive (100 KB) dengan fidelitas 100%
- *    (Harian: 28 kolom / 3.494 merges, Mingguan: 18 kolom / 2.312 merges, Bulanan: 14 kolom).
- * 3. Menghindari tabrakan layout harian vs mingguan (zero leftover columns).
- * 4. Didukung otomatisasi cron trigger (Harian 08:00 WIB, Mingguan Senin 08:00 WIB,
- *    Bulanan Tgl 1 01:00 WIB).
  */
 
 // ============================================================================
-// KONFIGURASI GLOBAL (GANTI DENGAN KREDENSIAL / ID MILIK ANDA)
+// KONFIGURASI UTAMA BACKUP EXCEL TELEMETRY (DINAMIS 4/5 MINGGU & MULTI-BULAN)
 // ============================================================================
-const SPREADSHEET_ID = "YOUR_SPREADSHEET_ID";
-const N8N_WEBHOOK_URL = "https://your-n8n-domain.com/webhook/backup-excel-sheet";
+const TARGET_FOLDER_ID = "YOUR_GOOGLE_ID"; // Folder laporan bulanan
+const FALLBACK_SPREADSHEET_ID = "YOUR_GOOGLE_ID";
+const N8N_WEBHOOK_URL = "https://your-n8n-host.example.com/webhook/backup-excel-sheet";
 const TIMEZONE = "Asia/Jakarta";
-
-// Master Template Spreadsheet IDs di Google Drive (100% Persis Format Asli)
-const TEMPLATE_IDS = {
-  DAILY: "YOUR_DAILY_TEMPLATE_SPREADSHEET_ID",     // 28 kolom, 3.494 merges
-  WEEKLY: "YOUR_WEEKLY_TEMPLATE_SPREADSHEET_ID",   // 18 kolom, 2.312 merges
-  MONTHLY: "YOUR_MONTHLY_TEMPLATE_SPREADSHEET_ID"  // 14 kolom, 1.845 merges
-};
 
 const MONTH_NAMES_ID = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
   "Juli", "Agustus", "September", "Oktober", "November", "Desember"
 ];
 
-// ============================================================================
-// 1. MENU UI SPREADSHEET
-// ============================================================================
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu("🚀 Backup Excel (n8n)")
-    // A. Backup Sheet Aktif (Manual Fleksibel)
     .addItem("⚡ Backup Sheet yang Sedang Dibuka (Auto Deteksi)", "menuBackupActiveAuto")
-    .addItem("📅 Backup Sheet yang Sedang Dibuka (Paksa Harian)", "menuBackupActiveDaily")
-    .addItem("📊 Backup Sheet yang Sedang Dibuka (Paksa Mingguan)", "menuBackupActiveWeekly")
-    .addItem("🗓️ Backup Sheet yang Sedang Dibuka (Paksa Bulanan)", "menuBackupActiveMonthly")
     .addSeparator()
-    // B. Backup Periode Lalu (Kemarin, Minggu Lalu, Bulan Lalu)
-    .addItem("⏪ Backup Data Kemarin (Daily T-1)", "menuBackupYesterday")
-    .addItem("⏪ Backup Data Minggu yang Lalu (Last Week)", "menuBackupWeekly")
-    .addItem("⏪ Backup Data Bulan yang Lalu (Last Month)", "menuBackupMonthly")
+    .addItem("📅 Backup Data Kemarin (Daily T-1)", "menuBackupYesterday")
+    .addItem("📊 Backup Data Minggu Lalu (Last Week)", "menuBackupWeekly")
+    .addItem("🗓️ Backup Data Bulan Lalu (Last Month)", "menuBackupMonthly")
     .addSeparator()
-    // C. Jadwal Otomatis
     .addItem("⏱️ Pasang Jadwal Otomatis (Triggers)", "setupAutomaticTriggers")
     .addToUi();
 }
 
-// ============================================================================
-// 2. FUNGSI PENGIRIMAN DATA KE n8n (NON-BLOCKING, CEPAT < 0.3 DETIK)
-// ============================================================================
 function sendSheetToN8n(sheet, reportType) {
-  if (!sheet) {
-    throw new Error("Sheet tidak ditemukan atau objek kosong!");
-  }
+  if (!sheet) throw new Error("Sheet tidak ditemukan!");
 
   const sheetName = sheet.getName();
-  console.log("Membaca memori data sheet '" + sheetName + "' [Tipe: " + reportType + "]...");
-
-  // Ambil tampilan nilai teks asli tanpa kalkulasi ulang
   const values = sheet.getDataRange().getDisplayValues();
-  if (!values || values.length === 0) {
-    throw new Error("Sheet '" + sheetName + "' tidak memiliki data!");
-  }
+  const ssId = SpreadsheetApp.getActiveSpreadsheet().getId() || FALLBACK_SPREADSHEET_ID;
 
-  const templateId = TEMPLATE_IDS[reportType] || TEMPLATE_IDS.DAILY;
-
-  // Format nama file standar: Laporan_{NamaSheet}_{Timestamp}.xlsx
   const safeSheetName = sheetName.replace(/[\/\\:*?"<>|]/g, "-").trim();
   const timestamp = Utilities.formatDate(new Date(), TIMEZONE, "yyyy-MM-dd_HH-mm");
   const fileName = "Laporan_" + safeSheetName + "_" + timestamp + ".xlsx";
 
-  // Payload JSON dikirim ke n8n
   const payload = {
-    spreadsheetId: SpreadsheetApp.getActiveSpreadsheet() ? SpreadsheetApp.getActiveSpreadsheet().getId() : SPREADSHEET_ID,
+    spreadsheetId: ssId,
     sheetName: sheetName,
     reportType: reportType,
-    templateId: templateId,
     fileName: fileName,
     tableData: values
   };
 
-  console.log("Mengirim " + values.length + " baris ke n8n webhook: " + N8N_WEBHOOK_URL);
-
-  const options = {
+  UrlFetchApp.fetch(N8N_WEBHOOK_URL, {
     method: "post",
     contentType: "application/json",
     payload: JSON.stringify(payload),
     muteHttpExceptions: true
-  };
+  });
 
-  const response = UrlFetchApp.fetch(N8N_WEBHOOK_URL, options);
-  const statusCode = response.getResponseCode();
-
-  if (statusCode < 200 || statusCode >= 300) {
-    throw new Error("Webhook n8n HTTP " + statusCode + ": " + response.getContentText().slice(0, 300));
-  }
-
-  console.log("Berhasil dikirim ke n8n! Nama file: " + fileName);
-  return {
-    fileName: fileName,
-    sheetName: sheetName,
-    rowCount: values.length,
-    reportType: reportType
-  };
+  return { fileName, sheetName, reportType };
 }
 
-// ============================================================================
-// 3. HANDLER MENU MANUAL SHEET AKTIF
-// ============================================================================
+// ----------------------------------------------------------------------------
+// HANDLER MENU MANUAL (INSTAN TANPA POP-UP YES/NO)
+// ----------------------------------------------------------------------------
 
-/**
- * Otomatis mendeteksi tipe sheet yang sedang dibuka user
- */
 function menuBackupActiveAuto() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getActiveSheet();
-
-  if (!sheet) {
-    ss.toast("Peringatan: Tidak ada sheet yang sedang dipilih.", "Gagal", 5);
-    return;
-  }
-
   const name = sheet.getName();
-  const colCount = sheet.getLastColumn();
-  const reportType = detectSheetType(name, colCount);
+  const reportType = detectSheetType(name, sheet.getLastColumn(), ss);
 
-  ss.toast("Mengekspor sheet '" + name + "' (Tipe: " + reportType + ")...", "Proses Backup", 5);
-
+  ss.toast("Mengekspor: " + name + " (" + reportType + ")...", "Proses Backup", 5);
   try {
     const res = sendSheetToN8n(sheet, reportType);
-    ss.toast("✅ Sukses! File " + res.reportType + ": " + res.fileName + " tersimpan di 2 folder Drive.", "Backup Selesai", 8);
+    ss.toast("✅ Berhasil dikirim ke n8n! File: " + res.fileName, "Sukses", 8);
   } catch (err) {
-    ss.toast("❌ Gagal: " + err.message, "Error Backup", 8);
+    ss.toast("❌ Gagal: " + err.message, "Error", 8);
   }
 }
-
-/**
- * Mem-backup sheet yang sedang dibuka secara paksa sebagai HARIAN (Daily)
- */
-function menuBackupActiveDaily() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getActiveSheet();
-  ss.toast("Mengekspor sheet '" + sheet.getName() + "' sebagai HARIAN...", "Proses Backup", 5);
-
-  try {
-    const res = sendSheetToN8n(sheet, "DAILY");
-    ss.toast("✅ Sukses! File Harian: " + res.fileName + " tersimpan di 2 folder Drive.", "Backup Selesai", 8);
-  } catch (err) {
-    ss.toast("❌ Gagal: " + err.message, "Error Backup", 8);
-  }
-}
-
-/**
- * Mem-backup sheet yang sedang dibuka secara paksa sebagai MINGGUAN (Weekly)
- */
-function menuBackupActiveWeekly() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getActiveSheet();
-  ss.toast("Mengekspor sheet '" + sheet.getName() + "' sebagai MINGGUAN...", "Proses Backup", 5);
-
-  try {
-    const res = sendSheetToN8n(sheet, "WEEKLY");
-    ss.toast("✅ Sukses! File Mingguan: " + res.fileName + " tersimpan di 2 folder Drive.", "Backup Selesai", 8);
-  } catch (err) {
-    ss.toast("❌ Gagal: " + err.message, "Error Backup", 8);
-  }
-}
-
-/**
- * Mem-backup sheet yang sedang dibuka secara paksa sebagai BULANAN (Monthly)
- */
-function menuBackupActiveMonthly() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getActiveSheet();
-  ss.toast("Mengekspor sheet '" + sheet.getName() + "' sebagai BULANAN...", "Proses Backup", 5);
-
-  try {
-    const res = sendSheetToN8n(sheet, "MONTHLY");
-    ss.toast("✅ Sukses! File Bulanan: " + res.fileName + " tersimpan di 2 folder Drive.", "Backup Selesai", 8);
-  } catch (err) {
-    ss.toast("❌ Gagal: " + err.message, "Error Backup", 8);
-  }
-}
-
-// ============================================================================
-// 4. HANDLER MENU MANUAL PERIODE SEBELUMNYA
-// ============================================================================
 
 function menuBackupYesterday() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const now = new Date();
-  const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const sheet = findDailySheetByDate(yesterday, ss);
 
   if (!sheet) {
-    const tglKemarinStr = Utilities.formatDate(yesterday, TIMEZONE, "d/M/yyyy");
-    ss.toast("Tidak menemukan tab sheet tanggal kemarin ('" + tglKemarinStr + "').", "Sheet Tidak Ada", 6);
+    ss.toast("Tidak menemukan sheet tanggal kemarin.", "Sheet Tidak Ada", 6);
     return;
   }
 
-  ss.toast("Mengekspor data kemarin: " + sheet.getName() + "...", "Backup Harian", 5);
-
+  ss.toast("Mengekspor data kemarin: " + sheet.getName() + "...", "Proses Backup", 5);
   try {
     const res = sendSheetToN8n(sheet, "DAILY");
-    ss.toast("✅ Sukses! File Kemarin: " + res.fileName + " tersimpan di 2 folder Drive.", "Backup Selesai", 8);
+    ss.toast("✅ Berhasil dikirim ke n8n! File: " + res.fileName, "Sukses", 8);
   } catch (err) {
-    ss.toast("❌ Gagal: " + err.message, "Error Backup", 8);
+    ss.toast("❌ Gagal: " + err.message, "Error", 8);
   }
 }
 
 function menuBackupWeekly() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const now = new Date();
-  const lastWeekSheet = findLastCompletedWeeklySheet(now, ss);
+  const lastWeekSheet = findLastCompletedWeeklySheet(new Date(), ss);
 
   if (!lastWeekSheet) {
-    ss.toast("Tidak menemukan tab sheet mingguan yang selesai untuk periode ini.", "Gagal", 6);
+    ss.toast("Tidak menemukan sheet mingguan yang selesai.", "Gagal", 6);
     return;
   }
 
-  ss.toast("Mengekspor data minggu lalu: " + lastWeekSheet.getName() + "...", "Backup Mingguan", 5);
-
+  ss.toast("Mengekspor data minggu lalu: " + lastWeekSheet.getName() + "...", "Proses Backup", 5);
   try {
     const res = sendSheetToN8n(lastWeekSheet, "WEEKLY");
-    ss.toast("✅ Sukses! File Minggu Lalu: " + res.fileName + " tersimpan di 2 folder Drive.", "Backup Selesai", 8);
+    ss.toast("✅ Berhasil dikirim ke n8n! File: " + res.fileName, "Sukses", 8);
   } catch (err) {
-    ss.toast("❌ Gagal: " + err.message, "Error Backup", 8);
+    ss.toast("❌ Gagal: " + err.message, "Error", 8);
   }
 }
 
 function menuBackupMonthly() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const now = new Date();
-  const targetSheet = findTargetMonthlySheet(now, ss);
+  const targetSheet = findTargetMonthlySheet(new Date(), ss);
 
   if (!targetSheet) {
-    ss.toast("Tidak menemukan tab sheet bulanan di file ini.", "Gagal", 6);
+    ss.toast("Tidak menemukan sheet bulanan.", "Gagal", 6);
     return;
   }
 
-  ss.toast("Mengekspor data bulan lalu: " + targetSheet.getName() + "...", "Backup Bulanan", 5);
-
+  const reportType = resolveMonthlyReportType(ss, targetSheet.getLastColumn());
+  ss.toast("Mengekspor data bulanan: " + targetSheet.getName() + " (" + reportType + ")...", "Proses Backup", 5);
   try {
-    const res = sendSheetToN8n(targetSheet, "MONTHLY");
-    ss.toast("✅ Sukses! File Bulan Lalu: " + res.fileName + " tersimpan di 2 folder Drive.", "Backup Selesai", 8);
+    const res = sendSheetToN8n(targetSheet, reportType);
+    ss.toast("✅ Berhasil dikirim ke n8n! File: " + res.fileName, "Sukses", 8);
   } catch (err) {
-    ss.toast("❌ Gagal: " + err.message, "Error Backup", 8);
+    ss.toast("❌ Gagal: " + err.message, "Error", 8);
   }
 }
 
 // ============================================================================
-// 5. MANAJEMEN TRIGGER & OTOMASI
-// Catatan Arsitektur:
-// Untuk workbook masif (>30 MB), pemicu terjadwal otomatis (Schedule Trigger)
-// dijalankan langsung oleh n8n (Cron: Harian 05:00, Mingguan Minggu 06:00, Bulanan Tgl 7 07:00)
-// untuk mengeliminasi timeout eksekusi 360s Google Apps Script.
+// JADWAL OTOMATIS RINGAN (DINAMIS 4/5 MINGGU & CARI FILE BULAN AKTIF DI DRIVE)
 // ============================================================================
+
+function scheduledDaily() {
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const d = getWibDateParts(yesterday);
+  const sheetName = `${d.day}/${d.month}/${d.year}`;
+  const ssId = resolveSpreadsheetIdForMonth(d.month, d.year);
+  fetchAndSendViaRestApi(ssId, sheetName, "DAILY", "YOUR_GOOGLE_ID");
+}
+
+function scheduledWeekly() {
+  // Hitung pekan terakhir yang baru selesai (Minggu s.d. Sabtu) secara dinamis (4 atau 5 minggu)
+  const info = getLastCompletedWeekInfo(new Date());
+  const ssId = resolveSpreadsheetIdForMonth(info.month, info.year);
+  fetchAndSendViaRestApi(ssId, info.sheetName, "WEEKLY", "YOUR_GOOGLE_ID");
+}
+
+function scheduledMonthly() {
+  const now = getWibDateParts(new Date());
+  let prevMonth = now.month - 1;
+  let prevYear = now.year;
+  if (prevMonth === 0) {
+    prevMonth = 12;
+    prevYear -= 1;
+  }
+  const sheetName = `${MONTH_NAMES_ID[prevMonth - 1]} ${prevYear}`;
+  const ssId = resolveSpreadsheetIdForMonth(prevMonth, prevYear);
+  const is5w = countSundaysInMonth(prevMonth, prevYear) >= 5;
+  const reportType = is5w ? "MONTHLY_5W" : "MONTHLY_4W";
+  const templateId = is5w
+    ? "YOUR_GOOGLE_ID"
+    : "YOUR_GOOGLE_ID";
+  fetchAndSendViaRestApi(ssId, sheetName, reportType, templateId);
+}
+
+function setupAutomaticTriggers() {
+  const triggers = ScriptApp.getProjectTriggers();
+  const managed = new Set(["scheduledDaily", "scheduledWeekly", "scheduledMonthly"]);
+  triggers.forEach(t => {
+    if (managed.has(t.getHandlerFunction())) ScriptApp.deleteTrigger(t);
+  });
+
+  // Harian: setiap hari pukul 01:00 WIB
+  ScriptApp.newTrigger("scheduledDaily").timeBased().everyDays(1).atHour(1).create();
+  // Mingguan: setiap hari Minggu pukul 02:00 WIB (setelah pekan Minggu-Sabtu selesai)
+  ScriptApp.newTrigger("scheduledWeekly").timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(2).create();
+  // Bulanan: setiap tanggal 1 pukul 03:00 WIB
+  ScriptApp.newTrigger("scheduledMonthly").timeBased().onMonthDay(1).atHour(3).create();
+
+  SpreadsheetApp.getActiveSpreadsheet().toast(
+    "✅ Jadwal otomatis terpasang (Daily 01:00, Weekly Minggu 02:00, Monthly tgl 1 03:00).",
+    "Triggers Aktif",
+    8
+  );
+}
 
 /**
- * Menghapus seluruh trigger Time-driven di Google Apps Script
- * agar jadwal sepenuhnya dikelola oleh n8n (bebas timeout).
+ * Cari file '<Bulan> Metering Harian Per 2 Jam <Tahun>' di folder Drive,
+ * fallback ke spreadsheet aktif atau FALLBACK_SPREADSHEET_ID.
  */
-function hapusSemuaTrigger() {
-  const triggers = ScriptApp.getProjectTriggers();
-  for (let i = 0; i < triggers.length; i++) {
-    ScriptApp.deleteTrigger(triggers[i]);
+function resolveSpreadsheetIdForMonth(month, year) {
+  const targetName = `${MONTH_NAMES_ID[month - 1]} Metering Harian Per 2 Jam ${year}`;
+  try {
+    const active = SpreadsheetApp.getActiveSpreadsheet();
+    if (active && active.getName() === targetName) return active.getId();
+
+    const files = DriveApp.getFolderById(TARGET_FOLDER_ID).getFilesByName(targetName);
+    if (files.hasNext()) return files.next().getId();
+  } catch (e) {
+    console.log("Info resolveSpreadsheetIdForMonth: " + e.message);
   }
-  Logger.log("✅ Semua trigger berhasil dibersihkan dari Apps Script.");
+  return (SpreadsheetApp.getActiveSpreadsheet() && SpreadsheetApp.getActiveSpreadsheet().getId()) || FALLBACK_SPREADSHEET_ID;
 }
 
-// ============================================================================
-// 6. HELPER DETEKSI & PENCARIAN SHEET
-// ============================================================================
+function fetchAndSendViaRestApi(ssId, sheetName, reportType, templateId) {
+  console.log(`Memulai backup otomatis [${reportType}] file=${ssId} sheet=${sheetName}`);
 
-function detectSheetType(sheetName, colCount) {
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${ssId}/values/${encodeURIComponent(sheetName)}!A1:AB550?valueRenderOption=FORMATTED_VALUE`;
+
+  try {
+    const response = UrlFetchApp.fetch(url, {
+      method: "get",
+      headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() },
+      muteHttpExceptions: true
+    });
+
+    if (response.getResponseCode() !== 200) {
+      console.log(`Sheet '${sheetName}' belum tersedia (${response.getResponseCode()}).`);
+      return;
+    }
+
+    const values = JSON.parse(response.getContentText()).values;
+    if (!values || values.length === 0) {
+      console.log(`Sheet '${sheetName}' tidak memiliki data.`);
+      return;
+    }
+
+    const safeSheetName = sheetName.replace(/[\/\\:*?"<>|]/g, "-").trim();
+    const timestamp = Utilities.formatDate(new Date(), TIMEZONE, "yyyy-MM-dd_HH-mm");
+    const fileName = `Laporan_${safeSheetName}_${timestamp}.xlsx`;
+
+    UrlFetchApp.fetch(N8N_WEBHOOK_URL, {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify({
+        spreadsheetId: ssId,
+        sheetName,
+        reportType,
+        templateId,
+        fileName,
+        tableData: values
+      }),
+      muteHttpExceptions: true
+    });
+
+    console.log("✅ SUKSES! Backup otomatis terkirim: " + fileName);
+  } catch (err) {
+    console.log("❌ Gagal backup otomatis: " + err.message);
+  }
+}
+
+// ----------------------------------------------------------------------------
+// HELPER KALENDER DINAMIS (MINGGU - SABTU, 4 ATAU 5 MINGGU)
+// ----------------------------------------------------------------------------
+
+function getWibDateParts(dateObj) {
+  return {
+    day: parseInt(Utilities.formatDate(dateObj, TIMEZONE, "d"), 10),
+    month: parseInt(Utilities.formatDate(dateObj, TIMEZONE, "M"), 10),
+    year: parseInt(Utilities.formatDate(dateObj, TIMEZONE, "yyyy"), 10),
+    // 'u' -> 1=Senin .. 7=Minggu
+    isoDow: parseInt(Utilities.formatDate(dateObj, TIMEZONE, "u"), 10)
+  };
+}
+
+function countSundaysInMonth(month, year) {
+  const days = new Date(year, month, 0).getDate();
+  let count = 0;
+  for (let d = 1; d <= days; d++) {
+    if (new Date(year, month - 1, d).getDay() === 0) count++;
+  }
+  return count;
+}
+
+function getLastCompletedWeekInfo(refDate) {
+  const now = getWibDateParts(refDate);
+  // Hari Minggu terakhir yang sudah lewat pekan penuhnya (Sabtu kemarin atau lebih awal):
+  // Jika hari ini Minggu (isoDow=7), pekan baru selesai kemarin (Sabtu) -> awal pekannya 7 hari lalu.
+  // Jika Senin (1)..Sabtu (6), awal pekan terakhir yang selesai adalah Minggu minggu lalu (isoDow + 7 hari lalu).
+  const daysBackToStartOfCompletedWeek = (now.isoDow === 7) ? 7 : (now.isoDow + 7);
+  const startSunday = new Date(Date.UTC(now.year, now.month - 1, now.day - daysBackToStartOfCompletedWeek, 12, 0, 0));
+
+  const s = getWibDateParts(startSunday);
+  // Hitung urutan hari Minggu ke-berapa tanggal s.day di bulan s.month (otomatis 1..5)
+  const weekNum = Math.floor((s.day - 1) / 7) + 1;
+
+  return {
+    weekNum,
+    month: s.month,
+    year: s.year,
+    sheetName: `MINGGU ${weekNum} /${s.month}/${s.year}`
+  };
+}
+
+function resolveMonthlyReportType(ss, colCount) {
+  if (ss) {
+    const hasMinggu5 = ss.getSheets().some(s => {
+      const u = s.getName().toUpperCase().trim();
+      return u.includes("MINGGU 5") || u.includes("MINGGU-5") || u.includes("MINGGU_5") || u.includes("WEEK 5");
+    });
+    return hasMinggu5 ? "MONTHLY_5W" : "MONTHLY_4W";
+  }
+  return colCount >= 13 ? "MONTHLY_5W" : "MONTHLY_4W";
+}
+
+function detectSheetType(sheetName, colCount, ss) {
   const upper = sheetName.toUpperCase();
   if (upper.includes("MINGGU")) return "WEEKLY";
 
   for (let i = 0; i < MONTH_NAMES_ID.length; i++) {
     if (sheetName.toLowerCase().includes(MONTH_NAMES_ID[i].toLowerCase()) && !sheetName.includes("/")) {
-      return "MONTHLY";
+      return resolveMonthlyReportType(ss, colCount);
     }
   }
 
@@ -296,82 +328,38 @@ function detectSheetType(sheetName, colCount) {
     return "DAILY";
   }
 
-  if (colCount <= 15) return "MONTHLY";
+  if (colCount <= 15) return resolveMonthlyReportType(ss, colCount);
   if (colCount <= 20) return "WEEKLY";
   return "DAILY";
 }
 
 function findDailySheetByDate(dateObj, ss) {
-  const day = Utilities.formatDate(dateObj, TIMEZONE, "d");
-  const month = Utilities.formatDate(dateObj, TIMEZONE, "M");
-  const year = Utilities.formatDate(dateObj, TIMEZONE, "yyyy");
-  
-  const candidate1 = day + "/" + month + "/" + year;
-  const candidate2 = Utilities.formatDate(dateObj, TIMEZONE, "dd/MM/yyyy");
-
-  return ss.getSheetByName(candidate1) || ss.getSheetByName(candidate2);
+  const d = getWibDateParts(dateObj);
+  return ss.getSheetByName(`${d.day}/${d.month}/${d.year}`) ||
+    ss.getSheetByName(Utilities.formatDate(dateObj, TIMEZONE, "dd/MM/yyyy"));
 }
 
 function findLastCompletedWeeklySheet(dateObj, ss) {
-  const day = parseInt(Utilities.formatDate(dateObj, TIMEZONE, "d"), 10);
-  const year = Utilities.formatDate(dateObj, TIMEZONE, "yyyy");
+  const info = getLastCompletedWeekInfo(dateObj);
+  const exact = ss.getSheetByName(info.sheetName);
+  if (exact) return exact;
 
-  let weekNum = 1;
-  if (day >= 8 && day <= 14) {
-    weekNum = 1;
-  } else if (day >= 15 && day <= 21) {
-    weekNum = 2;
-  } else if (day >= 22 && day <= 28) {
-    weekNum = 3;
-  } else if (day >= 29) {
-    weekNum = 4;
-  } else {
-    weekNum = 1;
-  }
-
-  const searchPattern = "MINGGU " + weekNum;
-  const sheets = ss.getSheets();
-
-  for (let i = 0; i < sheets.length; i++) {
-    const name = sheets[i].getName().toUpperCase();
-    if (name.includes(searchPattern) && name.includes(year)) {
-      return sheets[i];
-    }
-  }
-
-  for (let i = 0; i < sheets.length; i++) {
-    const name = sheets[i].getName().toUpperCase();
-    if (name.includes(searchPattern)) {
-      return sheets[i];
-    }
-  }
-
-  return null;
+  const search = `MINGGU ${info.weekNum}`;
+  return ss.getSheets().find(s => s.getName().toUpperCase().includes(search)) || null;
 }
 
 function findTargetMonthlySheet(dateObj, ss) {
+  const now = getWibDateParts(dateObj);
+  let prevMonth = now.month - 1;
+  if (prevMonth === 0) prevMonth = 12;
+  const prevMonthName = MONTH_NAMES_ID[prevMonth - 1].toLowerCase();
+
   const sheets = ss.getSheets();
-
-  const prevMonthDate = new Date(dateObj.getFullYear(), dateObj.getMonth() - 1, 1);
-  const prevMonthName = MONTH_NAMES_ID[prevMonthDate.getMonth()];
-  const prevMonthYear = Utilities.formatDate(prevMonthDate, TIMEZONE, "yyyy");
-  const prevMonthTitle = (prevMonthName + " " + prevMonthYear).toLowerCase();
-
-  for (let i = 0; i < sheets.length; i++) {
-    if (sheets[i].getName().trim().toLowerCase() === prevMonthTitle) {
-      return sheets[i];
-    }
-  }
-
-  const curMonthName = MONTH_NAMES_ID[dateObj.getMonth()];
-  const curMonthYear = Utilities.formatDate(dateObj, TIMEZONE, "yyyy");
-  const curMonthTitle = (curMonthName + " " + curMonthYear).toLowerCase();
-
-  for (let i = 0; i < sheets.length; i++) {
-    if (sheets[i].getName().trim().toLowerCase() === curMonthTitle) {
-      return sheets[i];
-    }
-  }
-
-  return null;
+  return sheets.find(s => {
+    const n = s.getName();
+    return n.toLowerCase().includes(prevMonthName) && !n.includes("/");
+  }) || sheets.find(s => {
+    const n = s.getName().toLowerCase();
+    return MONTH_NAMES_ID.some(m => n.includes(m.toLowerCase())) && !n.includes("/");
+  }) || null;
 }

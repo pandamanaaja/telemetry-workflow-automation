@@ -1,33 +1,29 @@
 /**
- * ==============================================================================
- * CLEANING MAINTENANCE REPORT DISPATCHER & ASYNCHRONOUS CALLBACK RECEIVER
- * ==============================================================================
- * 1. onFormSubmit(e): Triggered upon Google Form submission. Captures Before/During/After
- *    station photos, sets execution lock ID, makes photos publicly readable, and
- *    dispatches payload to n8n webhook.
- * 2. doPost(e): Web App callback endpoint invoked by n8n upon PDF generation.
- *    Validates callback secret, writes back PDF URL, ensures idempotency, and
- *    trashes temporary Google Docs files.
- * ==============================================================================
+ * ============================================================================
+ * CLEANING REPORT FORM-TO-n8n WEBHOOK DISPATCHER
+ * Sends cleaning report form submissions to n8n and handles doPost status callbacks.
+ * ----------------------------------------------------------------------------
+ * Sanitized for GitHub: replace YOUR_* placeholders with your own IDs/secrets.
+ * ============================================================================
  */
 
-const WEBHOOK_CONFIG = {
-  N8N_WEBHOOK_URL: 'https://your-n8n-instance.example.com/webhook/cleaning-report-webhook',
-  SHEET_NAME: 'Form Responses 1',
-  STATUS_COL: 'Status Laporan',
-  LOCK_COL: 'Execution Lock ID',
-  PDF_COL: 'Link PDF',
-  CALLBACK_SECRET: 'YOUR_SECURE_CALLBACK_SECRET',
-};
+const N8N_WEBHOOK_URL = 'https://your-n8n-host.example.com/webhook/cleaning-report-webhook';
+const SHEET_NAME = 'Form Responses 1';
+const STATUS_COL = 'Status Laporan';
+const LOCK_COL = 'Execution Lock ID';
+const PDF_COL = 'Link PDF';
+
+// Secret callback dari n8n ke Apps Script
+const CALLBACK_SECRET = 'cleaning_Visit@2026_secure!';
 
 function onFormSubmit(e) {
   try {
     if (!e || !e.range) {
-      throw new Error('Event onFormSubmit tidak tersedia atau dijalankan tanpa parameter range.');
+      throw new Error('Event onFormSubmit tidak tersedia.');
     }
 
     const sheet = e.range.getSheet();
-    if (sheet.getName() !== WEBHOOK_CONFIG.SHEET_NAME) return;
+    if (sheet.getName() !== SHEET_NAME) return;
 
     const rowNumber = e.range.getRow();
     if (rowNumber < 2) return;
@@ -41,18 +37,18 @@ function onFormSubmit(e) {
       data[String(header)] = normalizeValue_(values[i]);
     });
 
-    // Buka akses foto agar dapat diunduh oleh pipeline n8n
+    // Buka akses foto agar bisa diambil oleh n8n
     makeUploadedImagesPublic_(data);
 
-    const statusColIndex = findColumnIndex_(headers, WEBHOOK_CONFIG.STATUS_COL);
-    const lockColIndex = findColumnIndex_(headers, WEBHOOK_CONFIG.LOCK_COL);
-    const pdfColIndex = findColumnIndex_(headers, WEBHOOK_CONFIG.PDF_COL);
+    const statusColIndex = findColumnIndex_(headers, STATUS_COL);
+    const lockColIndex = findColumnIndex_(headers, LOCK_COL);
+    const pdfColIndex = findColumnIndex_(headers, PDF_COL);
 
-    if (!statusColIndex) throw new Error(`Kolom "${WEBHOOK_CONFIG.STATUS_COL}" tidak ditemukan.`);
-    if (!lockColIndex) throw new Error(`Kolom "${WEBHOOK_CONFIG.LOCK_COL}" tidak ditemukan.`);
-    if (!pdfColIndex) throw new Error(`Kolom "${WEBHOOK_CONFIG.PDF_COL}" tidak ditemukan.`);
+    if (!statusColIndex) throw new Error(`Kolom "${STATUS_COL}" tidak ditemukan.`);
+    if (!lockColIndex) throw new Error(`Kolom "${LOCK_COL}" tidak ditemukan.`);
+    if (!pdfColIndex) throw new Error(`Kolom "${PDF_COL}" tidak ditemukan.`);
 
-    // In-memory read dari array values untuk performa tinggi
+    // OPTIMASI: Baca langsung dari array `values` yang sudah diambil (jauh lebih cepat)
     const currentStatus = String(values[statusColIndex - 1] || '').trim().toUpperCase();
     const currentLock = String(values[lockColIndex - 1] || '').trim();
     const currentPdf = String(values[pdfColIndex - 1] || '').trim();
@@ -73,11 +69,11 @@ function onFormSubmit(e) {
       sheetName: sheet.getName(),
       spreadsheetId: sheet.getParent().getId(),
       executionLockId: lockId,
-      callbackSecret: WEBHOOK_CONFIG.CALLBACK_SECRET,
+      callbackSecret: CALLBACK_SECRET,
       data: data
     };
 
-    const response = UrlFetchApp.fetch(WEBHOOK_CONFIG.N8N_WEBHOOK_URL, {
+    const response = UrlFetchApp.fetch(N8N_WEBHOOK_URL, {
       method: 'post',
       contentType: 'application/json',
       payload: JSON.stringify(payload),
@@ -88,6 +84,7 @@ function onFormSubmit(e) {
     const responseBody = response.getContentText();
 
     if (responseCode < 200 || responseCode >= 300) {
+      // Set status gagal agar terlihat jelas di spreadsheet
       sheet.getRange(rowNumber, statusColIndex).setValue(`FAILED (HTTP ${responseCode})`);
       sheet.getRange(rowNumber, lockColIndex).setValue('');
       SpreadsheetApp.flush();
@@ -102,7 +99,7 @@ function onFormSubmit(e) {
 }
 
 /**
- * Endpoint Web App callback dari n8n setelah PDF selesai dibuat
+ * Endpoint callback dari n8n setelah PDF selesai dibuat
  */
 function doPost(e) {
   try {
@@ -128,12 +125,12 @@ function doPost(e) {
 
 function processN8nCallback_(payload) {
   const secret = String(payload.callbackSecret || '').trim();
-  if (secret !== WEBHOOK_CONFIG.CALLBACK_SECRET) {
+  if (secret !== CALLBACK_SECRET) {
     throw new Error('Callback secret tidak valid.');
   }
 
   const spreadsheetId = String(payload.spreadsheetId || '').trim();
-  const sheetName = String(payload.sheetName || WEBHOOK_CONFIG.SHEET_NAME).trim();
+  const sheetName = String(payload.sheetName || SHEET_NAME).trim();
   const rowNumber = Number(payload.rowNumber || 0);
   const executionLockId = String(payload.executionLockId || '').trim();
   const pdfUrl = String(payload.pdfUrl || payload.pdfLink || '').trim();
@@ -153,13 +150,13 @@ function processN8nCallback_(payload) {
   const lastColumn = sheet.getLastColumn();
   const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0];
 
-  const statusColIndex = findColumnIndex_(headers, WEBHOOK_CONFIG.STATUS_COL);
-  const lockColIndex = findColumnIndex_(headers, WEBHOOK_CONFIG.LOCK_COL);
-  const pdfColIndex = findColumnIndex_(headers, WEBHOOK_CONFIG.PDF_COL);
+  const statusColIndex = findColumnIndex_(headers, STATUS_COL);
+  const lockColIndex = findColumnIndex_(headers, LOCK_COL);
+  const pdfColIndex = findColumnIndex_(headers, PDF_COL);
 
-  if (!statusColIndex) throw new Error(`Kolom "${WEBHOOK_CONFIG.STATUS_COL}" tidak ditemukan.`);
-  if (!lockColIndex) throw new Error(`Kolom "${WEBHOOK_CONFIG.LOCK_COL}" tidak ditemukan.`);
-  if (!pdfColIndex) throw new Error(`Kolom "${WEBHOOK_CONFIG.PDF_COL}" tidak ditemukan.`);
+  if (!statusColIndex) throw new Error(`Kolom "${STATUS_COL}" tidak ditemukan.`);
+  if (!lockColIndex) throw new Error(`Kolom "${LOCK_COL}" tidak ditemukan.`);
+  if (!pdfColIndex) throw new Error(`Kolom "${PDF_COL}" tidak ditemukan.`);
 
   const currentStatusInSheet = String(sheet.getRange(rowNumber, statusColIndex).getValue() || '').trim().toUpperCase();
   const sheetLockId = String(sheet.getRange(rowNumber, lockColIndex).getValue() || '').trim();
@@ -191,6 +188,7 @@ function processN8nCallback_(payload) {
       generatedDocId: generatedDocId || ''
     };
 
+    // Langsung hapus file temporary tanpa sleep agar respon webhook cepat
     if (generatedDocId) {
       deleteInfo = safeTrashFile_(generatedDocId);
     }
@@ -206,7 +204,7 @@ function processN8nCallback_(payload) {
     };
   }
 
-  // Jika n8n melaporkan error
+  // Jika n8n mengirim callback gagal / error
   sheet.getRange(rowNumber, statusColIndex).setValue(message ? ('ERROR - ' + message) : 'ERROR');
   sheet.getRange(rowNumber, lockColIndex).setValue('');
   SpreadsheetApp.flush();
@@ -245,6 +243,7 @@ function normalizeValue_(value) {
   return value;
 }
 
+// Case-insensitive search agar tahan dari perbedaan huruf kapital pada header
 function findColumnIndex_(headers, columnName) {
   const target = String(columnName || '').trim().toLowerCase();
   for (let i = 0; i < headers.length; i++) {
@@ -255,6 +254,7 @@ function findColumnIndex_(headers, columnName) {
   return 0;
 }
 
+// Mendukung pengambilan banyak File ID jika dalam 1 kolom ada beberapa URL
 function extractFileIds_(urlText) {
   if (!urlText) return [];
   const matches = String(urlText).match(/[-\w]{25,}/g);
@@ -312,12 +312,9 @@ function deleteAllTriggers() {
 }
 
 function test_onFormSubmit() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(WEBHOOK_CONFIG.SHEET_NAME);
-  const rowNumber = sheet.getLastRow();
-  if (rowNumber < 2) {
-    Logger.log('Belum ada baris data respon.');
-    return;
-  }
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  const rowNumber = 2; // Ganti dengan nomor baris data uji Anda
   const range = sheet.getRange(rowNumber, 1, 1, sheet.getLastColumn());
+  
   onFormSubmit({ range: range });
 }

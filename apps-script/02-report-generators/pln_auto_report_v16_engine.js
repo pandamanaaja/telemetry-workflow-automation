@@ -1,15 +1,24 @@
 /**
+ * ============================================================================
+ * UTILITY BILLING AUTO REPORT ENGINE v16.7
+ * Multi-customer utility billing report generator with meter continuity scan, approval guards, and PDF export orchestration.
+ * ----------------------------------------------------------------------------
+ * Sanitized for GitHub: replace YOUR_* placeholders with your own IDs/secrets.
+ * ============================================================================
+ */
+
+/**
  * ============================================================
- * PLN AUTO REPORT v16.7 (EXACT PDF MATCH & CONTINUITY SCAN)
+ * Utility AUTO REPORT v16.7 (NO SURAT ANGKA BIASA + CONTINUITY SCAN)
  * COMPLETE MULTI-CUSTOMER GOOGLE APPS SCRIPT
  * ============================================================
  *
- * UPDATE v16.7:
- * - Menjamin Total Permohonan Pembayaran SAMA PERSIS dengan struk PDF PLN.
- * - Mengoreksi duplikasi hitung Materai:
- *   Jumlah Tagihan PLN = Total Harus Dibayar - Rp 10.000 (Tagihan murni PLN)
- *   Materai            = Rp 10.000
- *   Total              = Jumlah Tagihan PLN + Materai (Pas 100% sama dengan PDF)
+ * FORMAT NO SURAT RESMI:
+ * 10/SITE-A-Utility-IVM/X/2026 (atau 10/SITE-B-Utility-IVM/X/2026, dll.)
+ * - Bagian awal (<<Bulan Jatuh Tempo dalam angka>>) otomatis menjadi angka biasa (contoh: '10' untuk Oktober, '11' untuk November).
+ * - Bagian tengah adalah Kode Dokumen/Stasiun (SITE-A-Utility-IVM, SITE-B-Utility-IVM, dll.).
+ * - Bagian ketiga (<<Bulan Jatuh Tempo>> "dalam angka romawi") otomatis menjadi angka romawi (contoh: 'X' untuk Oktober, 'XI' untuk November).
+ * - Bagian akhir adalah Tahun Jatuh Tempo (contoh: 2026).
  * ============================================================
  */
 
@@ -23,21 +32,21 @@ const PLN_CONFIG = {
   VERSION: '16.7',
 
   MASTER_ID:
-    'YOUR_PLN_MASTER_SPREADSHEET_ID',
+    'YOUR_GOOGLE_ID',
 
   // Folder Pusat Penyimpanan Semua PDF
   ALL_PDFS_FOLDER_ID:
-    'YOUR_PLN_MASTER_ALL_PDFS_FOLDER_ID',
+    'YOUR_GOOGLE_ID',
 
-  // Folder Database Tanda Tangan Teknisi
+  // Folder Database Tanda Tangan Teknisi (Drive Link: 1e6Focg9uJb6iriC0SyPTtXRk3J6UlHxT)
   SIGNATURE_FOLDER_ID:
-    'YOUR_PLN_SIGNATURE_FOLDER_ID',
+    'YOUR_GOOGLE_ID',
 
   BANK_SHEET:
-    'PLN OCR Results',
+    'Utility OCR Results',
 
   ARCHIVE_SHEET:
-    'PLN OCR Archive',
+    'Utility OCR Archive',
 
   LOG_SHEET:
     'PLN_REPORT_LOG',
@@ -52,13 +61,13 @@ const PLN_CONFIG = {
     10000,
 
   REPORT_SECRET:
-    'YOUR_PLN_REPORT_WEBHOOK_SECRET',
+    'YOUR_GOOGLE_ID',
 
   FINALIZE_TOKEN:
-    'YOUR_PLN_FINALIZE_TRIGGER_TOKEN',
+    'YOUR_GOOGLE_ID',
 
   FINALIZE_WEBHOOK:
-    'https://your-n8n-instance.example.com/webhook/pln-finalize-pdf-webhook',
+    'https://your-n8n-host.example.com/webhook/utility-site-b-finalize-v133',
 
   MONTHS: [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -71,27 +80,27 @@ const PLN_CONFIG = {
   ],
 
   AUTHORIZED_TECHNICIANS: [
-    'Yuda Setiawan',
-    'Asep Saepuloh',
-    'Agus Triyono',
-    'Imam Baihaqi',
-    'Waryo',
-    'Lead Field Engineer',
-    'Lead Field Engineer',
-    'Bambang W',
-    'Dwi Widyanto',
-    'Satrio P',
-    'Janter S',
-    'Rivayanto',
-    'Zulkifli D',
-    'Sadam F',
-    'Reyzi A',
-    'Alvi H',
-    'Ari K',
-    'Abdilla',
-    'Iyan S',
-    'Iyan',
-    'Maya Desiana'
+    'Technician 01',
+    'Technician 02',
+    'Technician 03',
+    'Technician 04',
+    'Technician 05',
+    'Technician 06',
+    'Technician 07',
+    'Technician 08',
+    'Technician 09',
+    'Technician 10',
+    'Technician 11',
+    'Technician 12',
+    'Technician 13',
+    'Technician 14',
+    'Technician 15',
+    'Technician 16',
+    'Technician 17',
+    'Technician 18',
+    'Technician 19',
+    'Technician 20',
+    'Technician 21'
   ]
 
 };
@@ -103,55 +112,55 @@ const PLN_CONFIG = {
 
 const PLN_CUSTOMERS = {
 
-  '543100000001': {
-    key: 'JOGLO',
-    name: 'Broadcaster Client A (TV Network)',
-    folderId: 'YOUR_CUSTOMER_JOGLO_FOLDER_ID',
-    paymentTemplate: 'TN-Joglo',
-    comparisonTemplate: 'TN-Joglo A',
-    filePrefix: 'IVM_JOGLO_PEMBAYARAN_PLN',
-    documentCode: 'ST.JOGLO-PLN-IVM'
+  'YOUR_CUSTOMER_ID_01': {
+    key: 'SITE_B',
+    name: 'Customer A (Site B)',
+    folderId: 'YOUR_GOOGLE_ID',
+    paymentTemplate: 'TN-Site B',
+    comparisonTemplate: 'TN-Site B A',
+    filePrefix: 'CustomerA_SiteB_Utility_Payment',
+    documentCode: 'SITE-B-Utility-CUSTA'
   },
 
-  '543100000003': {
-    key: 'MUSTOFA',
-    name: 'Commercial Partner C',
-    folderId: 'YOUR_CUSTOMER_MUSTOFA_FOLDER_ID',
+  'YOUR_CUSTOMER_ID_02': {
+    key: 'SITE_A_ALT',
+    name: 'Customer A (Site A Alt)',
+    folderId: 'YOUR_GOOGLE_ID',
     paymentTemplate: 'TN-1',
     comparisonTemplate: 'TN-1 A',
-    filePrefix: 'IVM_Panjang_Permohonan Pembayaran_PLN H.Mustofa',
-    documentCode: 'ST PANJANG-PLN-IVM'
+    filePrefix: 'CustomerA_SiteA_Utility_Payment',
+    documentCode: 'SITE-A-Utility-CUSTA'
   },
 
-  '543100000002': {
+  'YOUR_CUSTOMER_ID_03': {
     key: 'SCTV',
-    name: 'Broadcaster Client B (National Broadcast)',
-    folderId: 'YOUR_CUSTOMER_SCTV_FOLDER_ID',
+    name: 'Customer B',
+    folderId: 'YOUR_GOOGLE_ID',
     paymentTemplate: 'TN-SCTV',
     comparisonTemplate: 'TN-SCTV A',
     calculationTemplate: 'SCTV Hitung',
-    filePrefix: 'SCTV_Panjang_Permohonan Pembayaran_PLN',
-    documentCode: 'ST PANJANG-PLN-SCTV'
+    filePrefix: 'CustomerB_SiteA_Utility_Payment',
+    documentCode: 'SITE-A-Utility-CUSTB'
   },
 
-  '537400000004': {
+  'YOUR_CUSTOMER_ID_04': {
     key: 'BEKASI',
-    name: 'PT ELANG MAHKOTA TEKNOLOG',
-    folderId: 'YOUR_CUSTOMER_BEKASI_HAMBALANG_FOLDER_ID',
-    paymentTemplate: 'TN-Bekasi',
-    comparisonTemplate: 'TN-Bekasi A',
-    filePrefix: 'EMTEK_Bekasi_Permohonan Pembayaran PLN',
-    documentCode: 'BEKASI-PLN-IVM'
+    name: 'Customer C (Site C)',
+    folderId: 'YOUR_GOOGLE_ID',
+    paymentTemplate: 'TN-Site C',
+    comparisonTemplate: 'TN-Site C A',
+    filePrefix: 'CustomerC_SiteC_Utility_Payment',
+    documentCode: 'SITE-C-Utility-CUSTC'
   },
 
-  '538600000005': {
+  '538613957435': {
     key: 'HAMBALANG',
     name: 'PT ELANG MAHKOTA TEKNOLOG',
-    folderId: 'YOUR_CUSTOMER_BEKASI_HAMBALANG_FOLDER_ID',
-    paymentTemplate: 'TN-Hambalang',
-    comparisonTemplate: 'TN-Hambalang A',
-    filePrefix: 'EMTEK_Hambalang_Permohonan Pembayaran PLN',
-    documentCode: 'HAMBALANG-PLN-IVM'
+    folderId: 'YOUR_GOOGLE_ID',
+    paymentTemplate: 'TN-Site D',
+    comparisonTemplate: 'TN-Site D A',
+    filePrefix: 'EMTEK_Hambalang_Permohonan Pembayaran Utility',
+    documentCode: 'HAMBALANG-Utility-IVM'
   }
 
 };
@@ -356,7 +365,7 @@ function plnGetTechnician_(payload, sourceFileId) {
   }
 
   if (!technician) {
-    technician = 'Lead Field Engineer';
+    technician = 'Technician';
   }
 
   return technician;
@@ -390,7 +399,9 @@ function plnRemoveInstructionRows_(sheet) {
 
 /**
  * Universal In-Memory Cleaner:
- * Menjamin No Surat berformat: 10/ST PANJANG-PLN-IVM/X/2026
+ * Menjamin No Surat berformat: 10/SITE-A-Utility-IVM/X/2026
+ * - Bagian awal: Bulan Jatuh Tempo dalam angka biasa (contoh: 10)
+ * - Bagian romawi: Bulan Jatuh Tempo dalam angka romawi (contoh: X)
  */
 function plnCleanAllPlaceholders_(sheet, customer, duePeriod, technician, optionalAmount) {
   if (!sheet) return;
@@ -418,7 +429,7 @@ function plnCleanAllPlaceholders_(sheet, customer, duePeriod, technician, option
       }
     } catch (_) {}
   }
-  if (!billAmount && customer.customerId === '543100000002') billAmount = 143281261;
+  if (!billAmount && customer.customerId === '548400528183') billAmount = 134467141;
 
   // 1. TextFinder replacements utama
   const replacements = [
@@ -437,9 +448,9 @@ function plnCleanAllPlaceholders_(sheet, customer, duePeriod, technician, option
   if (billAmount > 0) {
     replacements.push({ search: '<<Total Harus Dibayar>>', replace: billAmount });
     replacements.push({ search: '<<Total Bayar>>', replace: billAmount });
-    replacements.push({ search: '<<Jumlah Tagihan PLN>>', replace: billAmount });
+    replacements.push({ search: '<<Jumlah Tagihan Utility>>', replace: billAmount });
     replacements.push({ search: '<<Jumlah Tagihan>>', replace: billAmount });
-    replacements.push({ search: '<<Tagihan PLN>>', replace: billAmount });
+    replacements.push({ search: '<<Tagihan Utility>>', replace: billAmount });
   }
 
   // 2. Format No Surat TextFinder replacements
@@ -483,6 +494,7 @@ function plnCleanAllPlaceholders_(sheet, customer, duePeriod, technician, option
           s = s.replace(/<<\s*Nama Pelanggan\s*>>/gi, customer.name);
           s = s.replace(/<<\s*ID Pelanggan\s*>>/gi, customer.customerId);
 
+          // Format No Surat: awal angka biasa (10), bagian romawi tetap angka romawi (X)
           s = s.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*dalam\s*angka\s*>>/gi, dueMonthNum);
           s = s.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*>>\s*["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
           s = s.replace(/[A-Za-z]+\s*["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
@@ -503,9 +515,9 @@ function plnCleanAllPlaceholders_(sheet, customer, duePeriod, technician, option
           if (billAmount > 0) {
             s = s.replace(/<<\s*Total\s*Harus\s*Dibayar\s*>>/gi, billAmount);
             s = s.replace(/<<\s*Total\s*Bayar\s*>>/gi, billAmount);
-            s = s.replace(/<<\s*Jumlah\s*Tagihan\s*PLN\s*>>/gi, billAmount);
+            s = s.replace(/<<\s*Jumlah\s*Tagihan\s*Utility\s*>>/gi, billAmount);
             s = s.replace(/<<\s*Jumlah\s*Tagihan\s*>>/gi, billAmount);
-            s = s.replace(/<<\s*Tagihan\s*PLN\s*>>/gi, billAmount);
+            s = s.replace(/<<\s*Tagihan\s*Utility\s*>>/gi, billAmount);
           }
 
           if (s !== cellVal) {
@@ -687,23 +699,25 @@ function plnFillDocumentMetadata_(sheet, customer, duePeriod, technician) {
       let val = String(values[r][c] || '');
       if (!val) continue;
 
-      const isNoSurat = /no\.?|surat|pln-|st[\.\s]|stasiu?n/i.test(val) ||
+      // 1. Deteksi spesifik baris Nomor Surat (No. : ...)
+      const isNoSurat = /no\.?|surat|utility-|st[\.\s]|stasiu?n/i.test(val) ||
         (customer.documentCode && val.toUpperCase().includes(customer.documentCode.toUpperCase()));
 
       if (isNoSurat) {
         let origVal = val;
 
-        val = val.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*dalam\s*angka\s*>>/gi, dueMonthNum);
+        // 1. Ganti placeholder angka biasa atau angka bulan lama di awal nomor surat (contoh : 11/ -> : 10/ atau <<...>>)
+        val = val.replace(/(^:?\s*)(?:<{1,2}\s*Bulan\s*Jatuh\s*Tempo\s*dalam\s*angka\s*>{1,2}|<{1,2}\s*Bulan\s*Jatuh\s*Tempo\s*>{1,2}|\d{1,2})(\/)/i, '$1' + dueMonthNum + '$2');
+
+        // 2. Ganti placeholder romawi (baik placeholder maupun angka romawi/nama bulan lama)
         val = val.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*>>\s*["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
         val = val.replace(/[A-Za-z]+\s*["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
         val = val.replace(/["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
+        val = val.replace(/(\/)(?:[IVXLCDM]+|[A-Za-z]+)(\/\d{4})/i, '$1' + roman + '$2');
 
         PLN_CONFIG.MONTHS.forEach(m => {
-          // Ganti nama bulan di awal nomor surat menjadi angka biasa (contoh: 'November/ST PANJANG...' -> '11/ST PANJANG...')
-          val = val.replace(new RegExp('(:?\\s*)' + m + '(?=\\s*/)', 'gi'), '$1' + dueMonthNum);
-          val = val.replace(new RegExp('(:?\\s*)' + m.toUpperCase() + '(?=\\s*/)', 'gi'), '$1' + dueMonthNum);
-          val = val.replace(new RegExp('/' + m + '\\s*[/\\s]+\\s*' + roman + '(?=/)', 'gi'), '/' + roman);
-          val = val.replace(new RegExp('/' + m.toUpperCase() + '\\s*[/\\s]+\\s*' + roman + '(?=/)', 'gi'), '/' + roman);
+          val = val.replace(new RegExp('/' + m + '\s*[/\s]+\s*' + roman + '(?=/)', 'gi'), '/' + roman);
+          val = val.replace(new RegExp('/' + m.toUpperCase() + '\s*[/\s]+\s*' + roman + '(?=/)', 'gi'), '/' + roman);
           val = val.replace(new RegExp('/' + m.toUpperCase() + '(?=/)', 'gi'), '/' + roman);
           val = val.replace(new RegExp('/' + m + '(?=/)', 'gi'), '/' + roman);
         });
@@ -719,6 +733,7 @@ function plnFillDocumentMetadata_(sheet, customer, duePeriod, technician) {
         }
       }
 
+      // 2. Untuk sel non-Nomor Surat (misal baris PERIODE, judul, dll.)
       if (/dalam angka/i.test(val) || /<<\s*Bulan\s*Jatuh\s*Tempo/i.test(val)) {
         val = val.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*dalam\s*angka\s*>>/gi, dueMonthNum);
         val = val.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*>>\s*["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
@@ -825,7 +840,7 @@ function plnFindPaymentRows_(sheet) {
         }
       }
     }
-    if (!billRow && (colB.includes('tagihan') || rowStr.includes('jumlah tagihan') || rowStr.includes('tagihan pln') || rowStr.includes('total harus dibayar'))) {
+    if (!billRow && (colB.includes('tagihan') || rowStr.includes('jumlah tagihan') || rowStr.includes('tagihan utility') || rowStr.includes('total harus dibayar'))) {
       billRow = rowNum;
     }
     if (!stampRow && (colB.includes('materai') || colB.includes('meterai') || rowStr.includes('materai') || rowStr.includes('meterai'))) {
@@ -837,7 +852,7 @@ function plnFindPaymentRows_(sheet) {
   }
 
   const sheetName = sheet.getName();
-  const isJoglo = sheetName.includes('Joglo') || sheetName === 'TN-Joglo';
+  const isJoglo = sheetName.includes('Site B') || sheetName === 'TN-Site B';
 
   if (!periodRow || !billRow || !stampRow || !totalRow) {
     if (isJoglo) {
@@ -856,47 +871,38 @@ function plnFindPaymentRows_(sheet) {
   return { period: periodRow, bill: billRow, stamp: stampRow, total: totalRow, colonCol: colonCol };
 }
 
-/**
- * REVISI UTAMA v16.7:
- * Menghitung Jumlah Tagihan PLN = Total Harus Dibayar - Materai (10.000)
- * sehingga hasil akhir Total permohonan pembayaran PERSIS SAMA dengan nilai di PDF.
- */
 function plnFillTN_(sheet, customer, duePeriod, record, technician) {
   record = record || {};
   const rows = plnFindPaymentRows_(sheet);
-
-  // 1. Total Yang Harus Dibayar sesuai struk PDF PLN (contoh: 143.291.261)
+    // 1. Total Yang Harus Dibayar sesuai struk PDF Utility (contoh: 143.291.261)
   let totalHarusDibayar = plnNumber_(record.total || record.amount || record.tagihan || record['Total Harus Dibayar']);
-  if (!totalHarusDibayar && customer.customerId === '543100000002') {
+  if (!totalHarusDibayar && customer.customerId === '548400528183') {
     totalHarusDibayar = 143291261;
   }
 
   const stampAmount = PLN_CONFIG.DEFAULT_STAMP; // Rp 10.000
 
-  // 2. Tagihan Murni PLN = Total Harus Dibayar dikurangi Bea Meterai
-  // Contoh: 143.291.261 - 10.000 = 143.281.261
+  // 2. Tagihan Murni Utility = Total Harus Dibayar dikurangi Bea Meterai (143.291.261 - 10.000 = 143.281.261)
   // Saat rumus dijumlahkan (143.281.261 + 10.000), Total akhir PAS 143.291.261 (Sama persis dengan PDF!)
   let billAmount = totalHarusDibayar >= stampAmount ? (totalHarusDibayar - stampAmount) : totalHarusDibayar;
-
-  const periodLabel = plnMonthLabel_(duePeriod);
   const colonCol = rows.colonCol || 6; // Kolom F
   const valCol = colonCol + 1;         // Kolom G
   const valColLetter = plnColLetter_(valCol);
 
-  // 3. Bersihkan sel stray di antara Kolom B dan Kolom titik dua
+  // 1. Bersihkan sel stray di antara Kolom B dan Kolom titik dua (Kolom C, D, E)
   for (let r = Math.max(1, rows.period - 1); r <= rows.total + 1; r++) {
     for (let c = 3; c < colonCol; c++) {
       sheet.getRange(r, c).clearContent();
     }
   }
 
-  // 4. Tulis data resmi ke Kolom Titik Dua & Kolom Nilai (Kolom F & G)
+  // 2. Tulis data resmi ke Kolom Titik Dua & Kolom Nilai (Kolom F & G)
   sheet.getRange(rows.period, colonCol, 1, 2).setValues([[':', periodLabel]]);
-  sheet.getRange(rows.bill, colonCol, 1, 2).setValues([[':', billAmount]]);   // 143.281.261
-  sheet.getRange(rows.stamp, colonCol, 1, 2).setValues([[':', stampAmount]]); // 10.000
-  sheet.getRange(rows.total, colonCol, 1, 2).setValues([[':', '=' + valColLetter + rows.bill + '+' + valColLetter + rows.stamp]]); // Total: 143.291.261
+  sheet.getRange(rows.bill, colonCol, 1, 2).setValues([[':', billAmount]]);
+  sheet.getRange(rows.stamp, colonCol, 1, 2).setValues([[':', stampAmount]]);
+  sheet.getRange(rows.total, colonCol, 1, 2).setValues([[':', '=' + valColLetter + rows.bill + '+' + valColLetter + rows.stamp]]);
 
-  // 5. Format dan perataan teks
+  // 3. Format dan perataan teks
   sheet.getRange(rows.period, valCol).setHorizontalAlignment('left');
   sheet.getRangeList([
     valColLetter + rows.bill,
@@ -906,13 +912,13 @@ function plnFillTN_(sheet, customer, duePeriod, record, technician) {
   .setHorizontalAlignment('left')
   .setNumberFormat('"Rp" #,##0');
 
-  // 6. Bersihkan metadata, instruction rows, dan placeholder (No Surat: 10/KODE/X/2026)
+  // 4. Bersihkan metadata, instruction rows, dan placeholder (No Surat: 10/KODE/X/2026)
   plnFillDocumentMetadata_(sheet, customer, duePeriod, technician);
   plnRemoveInstructionRows_(sheet);
   plnCleanAllPlaceholders_(sheet, customer, duePeriod, technician, billAmount);
   plnVerifyTechnician_(sheet);
 
-  // 7. Auto Signature Teknisi di TN
+  // 5. Auto Signature Teknisi di TN
   plnInsertTechnicianSignature_(sheet, technician);
 
   return { rows, amount: billAmount, stamp: stampAmount, total: billAmount + stampAmount };
@@ -1223,7 +1229,7 @@ function plnExtractMetersFromSSFile_(file) {
 }
 
 function plnFindPreviousSCTVMeters_(folderId, currentDuePeriod) {
-  const targetFolderId = folderId || (PLN_CUSTOMERS['543100000002'] && PLN_CUSTOMERS['543100000002'].folderId) || 'YOUR_CUSTOMER_SCTV_FOLDER_ID';
+  const targetFolderId = folderId || (PLN_CUSTOMERS['548400528183'] && PLN_CUSTOMERS['548400528183'].folderId) || 'YOUR_GOOGLE_ID';
   const prevPeriod = plnShiftMonth_(currentDuePeriod, -1);
   const prevMonthName = PLN_CONFIG.MONTHS[prevPeriod.getMonth()].toLowerCase();
   const prevMonthNum = String(prevPeriod.getMonth() + 1).padStart(2, '0');
@@ -1307,7 +1313,7 @@ function plnFetchAirconReadings_(duePeriod) {
     'AIRCON',
     'Aircon',
     'Form Responses 1',
-    'PLN OCR Results'
+    'Utility OCR Results'
   ];
 
   const master = plnMaster_();
@@ -1448,7 +1454,7 @@ function plnPredictAndReconcileSCTVHitung_(sheet, customer, duePeriod, latest, a
     tagihanPln = plnNumber_(sheet.getRange(38, 10).getValue());
   }
   if (!tagihanPln || tagihanPln <= 0) {
-    tagihanPln = 143291261;
+    tagihanPln = 134467141; // Default Utility SCTV
   }
 
   sheet.getRange(38, 10).setValue(tagihanPln);
@@ -1526,7 +1532,7 @@ function plnCreateControl_(report, customer, sourceFileId, pdfName, folderId) {
   }
 
   const values = [
-    ['PLN AUTO REPORT', PLN_CONFIG.VERSION],
+    ['Utility AUTO REPORT', PLN_CONFIG.VERSION],
     ['Customer ID', customer.customerId],
     ['Customer', customer.name],
     ['Source PDF ID', sourceFileId],
@@ -1600,9 +1606,9 @@ function perbaikiTabControl(targetSpreadsheetId) {
 
   if (!matchedCustomer) {
     matchedCustomer = {
-      customerId: '543100000002',
-      name: 'Broadcaster Client B (National Broadcast)',
-      folderId: 'YOUR_CUSTOMER_SCTV_FOLDER_ID'
+      customerId: '548400528183',
+      name: 'PT. SCTV',
+      folderId: 'YOUR_GOOGLE_ID'
     };
   }
 
@@ -1644,9 +1650,9 @@ function perbaikiTabControl(targetSpreadsheetId) {
     technician = String(tn.getRange(45, 2).getValue() || tn.getRange(39, 4).getValue() || '').trim();
     if (technician.includes('<<') || technician.toLowerCase().includes('teknisi')) technician = '';
   }
-  if (!technician) technician = 'Lead Field Engineer';
+  if (!technician) technician = 'Technician';
 
-  // 3. Perbaiki & Rekonfigurasi Sheet TN
+  // 3. Perbaiki & Rekonfigurasi Sheet TN (No Surat format resmi)
   if (tn) {
     plnFillTN_(tn, matchedCustomer, duePeriod, latest, technician);
   }
@@ -1834,16 +1840,6 @@ function plnCreateReportV138(payload) {
   const duePeriod = plnPeriod_(rawYear, rawMonth);
 
   const latest = currentRecord || plnSelectPeriodRecord_(customerId, duePeriod, bankRows);
-
-  // Jika payload mengirimkan amount custom, prioritaskan nilai tersebut
-  if (payload.amount) {
-    const customAmt = plnNumber_(payload.amount);
-    if (customAmt > 0 && latest) {
-      latest.total = customAmt;
-      latest.amount = customAmt;
-    }
-  }
-
   const months = [];
   const missingPeriods = [];
 
@@ -1924,7 +1920,7 @@ function plnCreateReportV138(payload) {
   report.setActiveSheet(control);
   report.moveActiveSheet(nextPos);
 
-  // Isi Data TN (No Surat: 10/KODE/X/2026, Tagihan Pas Sesuai PDF)
+  // Isi Data TN (No Surat: 10/KODE/X/2026)
   const payment = plnFillTN_(tn, customer, duePeriod, latest, technician);
 
   // Isi Data PERBANDINGAN
@@ -2131,7 +2127,7 @@ function plnReportPrintRangeV143_(sheet, landscape) {
   let footerRow = 0;
 
   rows.forEach((cells, idx) => {
-    if (/\bForm\s*:\s*FPP\s*PLN/i.test(cells.join(' '))) footerRow = idx + 1;
+    if (/\bForm\s*:\s*FPP\s*Utility/i.test(cells.join(' '))) footerRow = idx + 1;
   });
 
   const sName = sheet.getName().toUpperCase();
@@ -2337,7 +2333,7 @@ function doPost(e) {
 function doGet() {
   return plnJson_({
     ok: true,
-    application: 'PLN AUTO REPORT',
+    application: 'Utility AUTO REPORT',
     version: PLN_CONFIG.VERSION,
     status: 'WEB_APP_RUNNING',
     customers: Object.keys(PLN_CUSTOMERS).length
@@ -2346,7 +2342,7 @@ function doGet() {
 
 function testFindPreviousMonthMeters() {
   const targetDuePeriod = new Date(2026, 10, 1);
-  const result = plnFindPreviousSCTVMeters_('YOUR_CUSTOMER_SCTV_FOLDER_ID', targetDuePeriod);
+  const result = plnFindPreviousSCTVMeters_('YOUR_GOOGLE_ID', targetDuePeriod);
   console.log('HASIL PENCARIAN BULAN LALU:', JSON.stringify(result, null, 2));
 }
 
@@ -2364,4 +2360,46 @@ function testSyncTechnicianSignatures() {
   if (count === 0) {
     console.log('Folder kosong atau belum ada file gambar.');
   }
+}
+
+
+/**
+ * FUNGSI INSTAN PERBAIKI NOMOR SURAT DI SHEET AKTIF:
+ * Jalankan fungsi ini langsung dari editor Apps Script untuk mengubah ':<<Bulan Jatuh Tempo dalam angka>>/...'
+ * menjadi ': 11/SITE-A-Utility-SCTV/XI/2026' pada sheet yang sedang Anda buka.
+ */
+function perbaikiNomorSuratSheetAktif() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheets = ss.getSheets();
+  let count = 0;
+  sheets.forEach(sh => {
+    // 1. Ganti variasi placeholder angka biasa menjadi 11
+    count += sh.createTextFinder('<<Bulan Jatuh Tempo dalam angka>>').replaceAllWith('11');
+    count += sh.createTextFinder('<Bulan Jatuh Tempo dalam angka>>').replaceAllWith('11');
+    count += sh.createTextFinder('<<Bulan Jatuh Tempo dalam angka>').replaceAllWith('11');
+    // 2. Rapikan format spasi setelah titik dua
+    sh.createTextFinder(':11/').replaceAllWith(': 11/');
+  });
+  const msg = 'Berhasil memperbaiki nomor surat pada ' + count + ' sel di spreadsheet aktif!';
+  console.log(msg);
+  return msg;
+}
+function tempelTtdDiSheetAktif() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const tn = ss.getSheetByName('TN') || ss.getSheets()[0];
+  const comparison = ss.getSheetByName('PERBANDINGAN');
+  const hitung = ss.getSheetByName('HITUNG');
+
+  let technician = '';
+  if (tn) {
+    technician = String(tn.getRange(45, 2).getValue() || tn.getRange(39, 4).getValue() || '').trim();
+    if (technician.includes('<<') || technician.toLowerCase().includes('teknisi')) technician = '';
+  }
+  if (!technician) technician = 'Technician';
+
+  if (tn) plnInsertTechnicianSignature_(tn, technician);
+  if (comparison) plnInsertTechnicianSignature_(comparison, technician);
+  if (hitung) plnInsertTechnicianSignature_(hitung, technician);
+
+  SpreadsheetApp.flush();
 }

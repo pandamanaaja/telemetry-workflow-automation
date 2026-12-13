@@ -1,41 +1,31 @@
 /**
  * ============================================================================
- * ATTENDANCE & WORK SCHEDULE DUAL-REPORT AUTOMATION ENGINE
+ * ATTENDANCE & WORK SCHEDULE REPORT ENGINE v5.2
+ * Generates bi-monthly attendance reports (1-15, 16-end) and standalone work schedule workbooks using GID tab isolation.
+ * ----------------------------------------------------------------------------
+ * Sanitized for GitHub: replace YOUR_* placeholders with your own IDs/secrets.
  * ============================================================================
- * Generates automated bi-monthly employee attendance reports and standalone work
- * schedule spreadsheets for transmission stations and telemetry operations.
+ */
+
+/**
+ * ABSENSI IVM TRANSMISSION STATION — V5.2 SAFE / CONTROLLED TEST CANDIDATE
+ * FITUR DUAL-TAB OTOMATIS BERDASARKAN GID RESMI:
+ *   - Periode 1 (1 - 15)  -> GID: 1811891430 (Memperbarui tab ini, menghapus GID 89720944)
+ *   - Periode 2 (16 - 31) -> GID: 89720944   (Memperbarui tab ini, menghapus GID 1811891430)
+ *   - Tab pendukung disembunyikan/dibersihkan sehingga file hasil HANYA menampilkan 1 tab aktif
  *
- * KEY CAPABILITIES:
- * 1. Dual-Tab Isolation via Official GID:
- *    - Period 1 (1 - 15)  -> GID: 1811891430 (Keeps Period 1, isolates from Period 2)
- *    - Period 2 (16 - 31) -> GID: 89720944   (Keeps Period 2, isolates from Period 1)
- *    - Work Schedule      -> GID: 1975171563 (Creates standalone work schedule file)
- * 2. Realtime Master Synchronization (Auto-Sync):
- *    - Automatically detects the active month and year currently displayed in
- *      the Master Template Spreadsheet ('Rumus Warna' or 'Draft Jadwal').
- *    - When n8n triggers, it seamlessly processes whichever month is active.
- * 3. Idempotent & Test-Safe:
- *    - Prevents accidental duplicates in production while supporting on-demand
- *      recreation during manual test runs.
- *
- * SCRIPT PROPERTIES REQUIRED:
- * - ABSENSI_API_TOKEN: Shared secret token for webhook verification (>= 32 chars).
- * - IVM_V5_TEMPLATE_ID: Google Sheets template ID.
- * - IVM_V5_TEMPLATE_APPROVED: Set to 'YES' after template review.
- * - IVM_V5_MODE: 'TEST' or 'PRODUCTION'.
- * - IVM_V5_TEST_FOLDER_ID: Google Drive folder ID for test output.
- * - IVM_V5_PRODUCTION_APPROVED: Set to 'YES' for production mode.
+ * MENDUKUNG PROPERTY KEY DENGAN PREFIX 'IVM_V5_' MAUPUN 'IVM_V52_'
  */
 
 const IVM_V5_CFG = Object.freeze({
-  LEGACY_TEMPLATE_ID: 'YOUR_TEMPLATE_SPREADSHEET_ID',
-  PRODUCTION_OUTPUT_FOLDER_ID: 'YOUR_PRODUCTION_OUTPUT_FOLDER_ID',
+  LEGACY_TEMPLATE_ID: 'YOUR_GOOGLE_ID',
+  PRODUCTION_OUTPUT_FOLDER_ID: 'YOUR_GOOGLE_ID',
   TIME_ZONE: 'Asia/Jakarta',
   FIRST_DATA_ROW: 5,
-  REPORT_LABEL: 'STATION ATTENDANCE',
-  GID_PERIODE_1: 1811891430, // Official Template Tab 1 - 15
-  GID_PERIODE_2: 89720944,   // Official Template Tab 16 - 28/29/30/31
-  GID_JADWAL_KERJA: 1975171563 // Official Template Tab Work Schedule
+  REPORT_LABEL: 'IVM TRANSMISSION STATION',
+  GID_PERIODE_1: 1811891430, // Tab Template 1 - 15
+  GID_PERIODE_2: 89720944,   // Tab Template 16 - 28/29/30/31
+  GID_JADWAL_KERJA: 1975171563 // Tab Template Jadwal Kerja TRANSMISSION STATION
 });
 
 const IVM_V5_MONTHS = Object.freeze([
@@ -47,7 +37,7 @@ function ivmV5Props_() { return PropertiesService.getScriptProperties(); }
 
 /**
  * ============================================================================
- * 1. TAB LOCATOR BY GID & SHEET ISOLATION
+ * 1. PENDETEKSI TAB BERDASARKAN GID & ISOLASI TAB HASIL
  * ============================================================================
  */
 function ivmV5FindPeriodTab_(book, period) {
@@ -82,9 +72,11 @@ function ivmV5IsolatePeriodTab_(book, activeSheet, period) {
   for (const s of allSheets) {
     if (s.getSheetId() === activeSheet.getSheetId()) continue;
     
+    // Tab periode lawannya SELALU dihapus dari file salinan
     if (s.getSheetId() === otherGid) {
       try { book.deleteSheet(s); } catch (e) { console.warn('Hapus tab lawan:', e); }
     } else {
+      // Tab pendukung: jika ada formula yang merujuk, sembunyikan; jika tidak, hapus
       if (ivmSheetIsReferenced_(activeSheet, s.getName())) {
         s.hideSheet();
       } else {
@@ -97,7 +89,7 @@ function ivmV5IsolatePeriodTab_(book, activeSheet, period) {
 
 /**
  * ============================================================================
- * 2. PREFLIGHT DIAGNOSTICS & TEST RUNNERS
+ * 2. PREFLIGHT & DIAGNOSTIK
  * ============================================================================
  */
 function cekKonfigurasiV5() {
@@ -130,7 +122,7 @@ function cekKonfigurasiV5() {
     tab_jadwal_kerja: sheetJadwal ? `${sheetJadwal.getName()} (GID: ${sheetJadwal.getSheetId()})` : 'TIDAK DITEMUKAN',
     example_first: ivmV5Period_(now.year, now.month, 'FIRST').title,
     example_second: ivmV5Period_(now.year, now.month, 'SECOND').title,
-    example_jadwal: `Template Jadwal Kerja ${IVM_V5_MONTHS[now.month - 1]} ${now.year}`,
+    example_jadwal: `Template Jadwal Kerja TRANSMISSION STATION ${IVM_V5_MONTHS[now.month - 1]} ${now.year}`,
     token_configured: String(props.getProperty('ABSENSI_API_TOKEN') || '').length >= 32,
     fitur: 'Tab otomatis: Laporan Periode 1 (GID 1811891430), Periode 2 (GID 89720944), dan Jadwal Kerja (GID 1975171563).'
   };
@@ -138,19 +130,21 @@ function cekKonfigurasiV5() {
   return result;
 }
 
+/** Uji pembuatan file Periode 1 (Hanya tab GID 1811891430) */
 function testBuatAbsensiPeriode1() {
   const now = ivmV5Now_();
-  return ivmV5Create_(now.year, now.month, 'FIRST', true);
+  return ivmV5Create_(now.year, now.month, 'FIRST');
 }
 
+/** Uji pembuatan file Periode 2 (Hanya tab GID 89720944) */
 function testBuatAbsensiPeriode2() {
   const now = ivmV5Now_();
-  return ivmV5Create_(now.year, now.month, 'SECOND', true);
+  return ivmV5Create_(now.year, now.month, 'SECOND');
 }
 
 /**
  * ============================================================================
- * 3. WEBHOOK ENDPOINT FOR N8N (doPost)
+ * 3. ENDPOINT N8N (doPost)
  * ============================================================================
  */
 function doPost(e) {
@@ -167,26 +161,32 @@ function doPost(e) {
 
     const now = ivmV5Now_();
     const mode = ivmV52Mode_();
-    const isManualTest = (body.mode === 'MANUAL_TEST' || body.mode === 'MANUAL_PILIHAN');
+
+    const isManualTest = (body.mode === 'MANUAL_TEST');
 
     // ============================================================================
-    // REALTIME AUTO-SYNC DENGAN BULAN AKTIF DI MASTER SPREADSHEET
+    // FITUR UTAMA: SINKRONISASI OTOMATIS DENGAN BULAN AKTIF DI MASTER SPREADSHEET
     // ============================================================================
+    // Prioritas #1: Baca bulan & tahun yang sedang tampil di Master Spreadsheet!
     const detected = ivmV5DetectMonthFromTemplate_();
     let yearToRun, monthToRun;
 
     if (body.force_explicit_date === true && body.month && body.year) {
+      // Hanya jika n8n secara khusus memaksakan tanggal tertentu
       yearToRun = Number(body.year);
       monthToRun = Number(body.month);
     } else if (detected) {
+      // DEFAULT: Selalu mengikuti bulan aktif di Master Spreadsheet!
       yearToRun = detected.year;
       monthToRun = detected.month;
-      console.log(`[SYNC MASTER] Mengikuti bulan aktif: ${IVM_V5_MONTHS[monthToRun - 1]} ${yearToRun} (sumber: ${detected.source})`);
+      console.log(`[SYNC MASTER] Otomatis memproses '${IVM_V5_MONTHS[monthToRun - 1]} ${yearToRun}' (sumber: ${detected.source})`);
     } else {
+      // Fallback jika spreadsheet kosong atau belum diisi
       yearToRun = (Number(body.year) >= 2000 && Number(body.year) <= 2100) ? Number(body.year) : now.year;
       monthToRun = (Number(body.month) >= 1 && Number(body.month) <= 12) ? Number(body.month) : now.month;
     }
 
+    // Pada mode PRODUCTION: Validasi tanggal 16 & 28/akhir bulan (dilewati bila mode MANUAL_TEST)
     if (mode === 'PRODUCTION' && !isManualTest) {
       const isSecondPeriodDay = (now.day === 28) || (now.day === Math.min(30, ivmV5DaysInMonth_(yearToRun, monthToRun)));
       if (now.day !== 16 && !isSecondPeriodDay) {
@@ -200,7 +200,7 @@ function doPost(e) {
     // 1. Buat Laporan Absensi Utama
     const absensiResult = ivmV5Create_(yearToRun, monthToRun, periodToRun, forceRecreate);
 
-    // 2. Buat File Template Jadwal Kerja (Tab GID 1975171563)
+    // 2. Buat File Template Jadwal Kerja TRANSMISSION STATION (Tab GID 1975171563)
     let jadwalResult = null;
     try {
       jadwalResult = ivmV5CreateJadwalKerja_(yearToRun, monthToRun, forceRecreate);
@@ -217,14 +217,14 @@ function doPost(e) {
     };
     return ivmV5Json_(absensiResult);
   } catch (err) {
-    console.error('Absensi Engine error:', String(err && err.message || err));
+    console.error('Absensi V5 error:', String(err && err.message || err));
     return ivmV5Json_({ok: false, status: 'error', error: String(err && err.message || err)});
   }
 }
 
 /**
  * ============================================================================
- * 4. CONFIGURATION GETTERS & UTILITIES
+ * 4. GETTER PROPERTI & UTILITAS
  * ============================================================================
  */
 function ivmV52Mode_() {
@@ -406,6 +406,7 @@ function ivmV5ReadBlocks_(sheet) {
       sequences.push(Number(String(vals[i][0]).trim()));
       i++;
     }
+    // Mendukung tepat 15 baris (tab Periode 1) maupun 16 baris (tab Periode 2)
     if (sequences.length !== 15 && sequences.length !== 16) {
       throw Error('NO-GO: ' + name + ' (' + nik + ') memiliki ' + sequences.length +
         ' baris. Tab absensi harus memuat tepat 15 atau 16 baris tetap per pegawai.');
@@ -530,7 +531,7 @@ function ivmV5VerifyDates_(sheet, blocks, p) {
 
 /**
  * ============================================================================
- * 5. ATTENDANCE REPORT GENERATOR
+ * 5. FUNGSI PEMBUATAN FILE LAPORAN UTAMA
  * ============================================================================
  */
 function ivmV5Create_(year, month, period, forceRecreate) {
@@ -576,15 +577,18 @@ function ivmV5Create_(year, month, period, forceRecreate) {
     const sourceTab = ivmV5FindPeriodTab_(original, period);
     const sourceBlocks = ivmV5ReadBlocks_(sourceTab);
 
+    // Buat salinan sementara
     const temporaryName = `__BUILDING_V5__ ${p.title}`;
     copy = DriveApp.getFileById(templateId).makeCopy(temporaryName, folder);
     const book = SpreadsheetApp.openById(copy.getId());
     book.setSpreadsheetTimeZone(IVM_V5_CFG.TIME_ZONE);
 
+    // 1. Pilih tab yang tepat sesuai GID resmi periode
     const sheet = ivmV5FindPeriodTab_(book, period);
     const blocks = ivmV5ReadBlocks_(sheet);
     if (blocks.length !== sourceBlocks.length) throw Error('Jumlah pegawai berubah saat copy.');
 
+    // 2. Terapkan tanggal, periode, dan validasi
     const before = ivmV5Snapshot_(sheet, blocks);
     ivmV5Apply_(sheet, blocks, p);
     SpreadsheetApp.flush();
@@ -592,6 +596,7 @@ function ivmV5Create_(year, month, period, forceRecreate) {
     ivmV5VerifySnapshot_(sheet, blocks, before);
     ivmV52ValidateActiveFormulas_(sheet, blocks, p);
 
+    // 3. ISOLASI TAB: Hapus tab periode lain (berdasarkan GID) & bersihkan tab pendukung
     ivmV5IsolatePeriodTab_(book, sheet, period);
     SpreadsheetApp.flush();
 
@@ -619,15 +624,16 @@ function ivmV5Create_(year, month, period, forceRecreate) {
 
 /**
  * ============================================================================
- * 6. WORK SCHEDULE REPORT GENERATOR
+ * 6. FUNGSI PEMBUATAN FILE TEMPLATE JADWAL KERJA TRANSMISSION STATION (GID 1975171563)
  * ============================================================================
  */
 function ivmV5CreateJadwalKerja_(year, month, forceRecreate) {
   const monthName = IVM_V5_MONTHS[month - 1];
-  const title = `Template Jadwal Kerja ${monthName} ${year}`;
+  const title = `Template Jadwal Kerja TRANSMISSION STATION ${monthName} ${year}`;
   const targetGid = IVM_V5_CFG.GID_JADWAL_KERJA;
   const folder = ivmV52OutputFolder_();
 
+  // 1. Cek idempotensi: jangan membuat file ganda jika file sudah ada
   const matches = folder.getFilesByName(title);
   let existing = null;
   while (matches.hasNext()) {
@@ -650,6 +656,7 @@ function ivmV5CreateJadwalKerja_(year, month, forceRecreate) {
     }
   }
 
+  // 2. Salin template dan isolasi tab GID 1975171563
   let copy = null;
   try {
     const templateId = ivmV5GetApprovedTemplateId_();
@@ -664,9 +671,12 @@ function ivmV5CreateJadwalKerja_(year, month, forceRecreate) {
       throw Error('Tab Jadwal Kerja (GID ' + targetGid + ') tidak ditemukan pada template.');
     }
 
+    // Terapkan C2: Bulan Otomatis (hanya nama bulan) & C3: Tahun Otomatis
     jadwalSheet.getRange('C2').setValue(monthName);
     jadwalSheet.getRange('C3').setValue(year);
 
+    // Sembunyikan seluruh tab lain agar tampilan bersih hanya 1 tab Jadwal Kerja yang terlihat.
+    // PENTING: JANGAN PERNAH hapus tab lain (deleteSheet) agar formula referensi tidak rusak menjadi #REF!
     for (const s of allSheets) {
       if (s.getSheetId() !== targetGid) {
         try { s.hideSheet(); } catch (err) {}
@@ -690,4 +700,9 @@ function ivmV5CreateJadwalKerja_(year, month, forceRecreate) {
     }
     throw err;
   }
+}
+
+/** Uji Coba Langsung Pembuatan File Jadwal Kerja Desember */
+function testBuatJadwalKerjaDesember() {
+  return ivmV5CreateJadwalKerja_(2026, 12);
 }

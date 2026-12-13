@@ -1,19 +1,26 @@
 /**
- * ==============================================================================
- * MASTER METERING SUITE (EDISI v19.0 - TARIFF-AWARE TRIPLET + n8n 3-AI BRIDGE)
- * ==============================================================================
- * Upgrade dari v18.0:
- *  1. pindaiSemuaAnomali() KINI memindai KWH, WBP, LWBP (AP=AQ+AR <= 0.02,
- *     counter mundur, serta kepatuhan jam tarif PLN: 18:00-22:00 WBP, 22:00-18:00 LWBP).
- *  2. perbaikiKwhDanWbpLwbp() v19 kini TARIFF-AWARE (tidak lagi membagi 50:50 LWBP
- *     ke jam 21:00 atau men-drift WBP di siang hari; toleransi 0.02; threshold ketat).
- *  3. Whitelist otomatis untuk meter mati (PLN SCTV KWH-1) tanpa false alarm.
- *  4. Deteksi typo Non-KWH & HOURS diperketat (menangkap 300 vs 380V, 13007.8 vs 13307.8,
- *     38.76 vs 30.7, 23.23 vs 32.2, 1.7 vs 2.7, dll.).
- *  5. Integrasi 2 arah dengan n8n 3-AI Agent (1 Primary + 2 Backup Free AI):
- *     - Menu "Kirim ke n8n 3-AI Agent" -> memicu Webhook n8n dari Google Sheets.
- *     - Web App doPost(e) -> menerima patch tervalidasi dari n8n + menulis AUDIT_LOG.
- * ==============================================================================
+ * ============================================================================
+ * MASTER METERING SUITE v19.2 — TARIFF-AWARE TRIPLET & n8n 3-AI BRIDGE
+ * Audits master metering sheets, validates kWh/WBP/LWBP triplets, and bridges to the n8n 3-AI audit pipeline.
+ * ----------------------------------------------------------------------------
+ * Sanitized for GitHub: replace YOUR_* placeholders with your own IDs/secrets.
+ * ============================================================================
+ */
+
+/**
+- ==============================================================================
+- MASTER METERING SUITE (EDISI v19.2 - TARIFF-AWARE TRIPLET + n8n 3-AI BRIDGE)
+- ==============================================================================
+- Upgrade dari v19.1:
+-  - Menghentikan sementara pengecekan & perbaikan (manual maupun auto-fix/n8n)
+-    untuk 4 kolom KWH:
+-    • Utility IVM KWH-1 (M)
+-    • PANEL AIR CONDITIONING KWH (AP)
+-    • PANEL AIR CONDITIONING WBP (AQ)
+-    • PANEL AIR CONDITIONING LWBP (AR)
+-  - Memperkuat guard di CONFIG.WHITELIST_STATIC_COLS, CONFIG.WHITELIST_COL_LETTERS,
+-    pindaiSemuaAnomali(), perbaikiKwhDanWbpLwbp(), perbaikiNonKwh(), dan doPost().
+- ==============================================================================
  */
 
 var CONFIG = {
@@ -21,15 +28,29 @@ var CONFIG = {
   SHEET_ALT_NAME: "MASTER-RESPONSE-MET",
   AUDIT_LOG_SHEET: "AUDIT_LOG",
 
-  BACKUP_SPREADSHEET_ID: "YOUR_BACKUP_SPREADSHEET_ID",
+  BACKUP_SPREADSHEET_ID: "YOUR_GOOGLE_ID",
   BACKUP_FOLDER_ID: "",
 
   // Integrasi n8n (bisa juga diatur lewat Menu Sheets -> Atur URL Webhook n8n)
   N8N_WEBHOOK_URL: "",
-  WEBHOOK_SECRET: "YOUR_WEBHOOK_SECRET",
+  WEBHOOK_SECRET: "YOUR_SECRET",
 
-  // Kolom yang memang mati/konstan secara fisik (diabaikan agar tidak false alarm; spasi ganda dinormalisasi otomatis)
-  WHITELIST_STATIC_COLS: ["PLN SCTV KWH-1"],
+  // Kolom yang diabaikan total (mati/konstan atau dihentikan sementara pengecekan & perbaikannya)
+  WHITELIST_STATIC_COLS: [
+    "Utility SCTV KWH-1",
+    "Utility SCTV  KWH-1",
+    "Utility IVM KWH-1",
+    "Utility IVM  KWH-1",
+    "PANEL AIR CONDITIONING KWH",
+    "PANEL AIR CONDITIONING  KWH",
+    "PANEL AIR CONDITIONING WBP",
+    "PANEL AIR CONDITIONING  WBP",
+    "PANEL AIR CONDITIONING LWBP",
+    "PANEL AIR CONDITIONING  LWBP"
+  ],
+
+  // Huruf kolom yang diblokir dari patch/eskalasi/verifikasi di doPost()
+  WHITELIST_COL_LETTERS: ["M", "W", "AP", "AQ", "AR"],
 
   COLORS: {
     ANOMALY:   "#FF4D4D", // Merah terang: anomali nyata / butuh cek fisik
@@ -41,21 +62,21 @@ var CONFIG = {
     TOLERANCE_KWH_SUM: 0.02,     // v19: Ketat 0.02 (sebelumnya 1.0 di v18)
     TOLERANCE_KWH_ROUNDING: 1.0, // Penurunan <= 1.0 kWh karena pembulatan angka bulat
     SPIKE_RATIO_TYPO: 3.5,       // Rasio lonjakan typo 10x
-    DROP_RATIO_TYPO: 0.25        // Rasio drop typo 0.1x
+    DROP_RATIO_TYPO: 0.25        // Rasio drop typo 0.1x / spike down ekstrem
   }
 };
 
 /**
- * ------------------------------------------------------------------------------
- * TOOLBAR MENU GOOGLE SHEETS
- * ------------------------------------------------------------------------------
+- ------------------------------------------------------------------------------
+- TOOLBAR MENU GOOGLE SHEETS
+- ------------------------------------------------------------------------------
  */
 function onOpen() {
   var ui = getSafeUi();
   if (!ui) return;
 
   ui.createMenu('⚡ Master Metering Suite v19')
-    .addItem('🔍 1. Pindai SEMUA Data (v19: KWH/WBP/LWBP + Tarif PLN + Non-KWH)', 'pindaiSemuaAnomali')
+    .addItem('🔍 1. Pindai SEMUA Data (v19: KWH/WBP/LWBP + Tarif Utility + Non-KWH)', 'pindaiSemuaAnomali')
     .addItem('📅 2. Urutkan Waktu Riil Shift (Aman, Format Terjaga 100%)', 'sortRowsChronologicallyByDateTime')
     .addSeparator()
     .addItem('⚡ 3. Perbaikan KWH & WBP/LWBP v19 (Tariff-Aware + KWH=WBP+LWBP)', 'perbaikiKwhDanWbpLwbp')
@@ -65,6 +86,8 @@ function onOpen() {
     .addSeparator()
     .addSubMenu(ui.createMenu('🤖 Integrasi n8n 3-AI Agent (Free Tier)')
       .addItem('🚀 Kirim ke n8n 3-AI Agent Sekarang', 'kirimKeN8nAiAgent')
+      .addItem('⚡ Aktifkan Auto-Proses saat Teknisi Submit Form', 'aktifkanAutoKirimFormSubmit')
+      .addItem('⛔ Matikan Auto-Proses saat Submit Form', 'matikanAutoKirimFormSubmit')
       .addItem('✅ Tandai Sel Merah Aktif Sudah Dicek Teknisi', 'tandaiSudahDicekManual')
       .addItem('⚙️ Atur URL Webhook n8n', 'aturUrlWebhookN8n')
       .addItem('🔐 Atur Secret Token Webhook', 'aturWebhookSecret'))
@@ -82,16 +105,16 @@ function onOpen() {
 }
 
 /**
- * ------------------------------------------------------------------------------
- * INTEGRASI 2 ARAH DENGAN n8n 3-AI AGENT
- * ------------------------------------------------------------------------------
+- ------------------------------------------------------------------------------
+- INTEGRASI 2 ARAH DENGAN n8n 3-AI AGENT
+- ------------------------------------------------------------------------------
  */
 function aturUrlWebhookN8n() {
   var ui = getSafeUi();
   if (!ui) return;
   var cur = PropertiesService.getScriptProperties().getProperty('N8N_WEBHOOK_URL') || CONFIG.N8N_WEBHOOK_URL || '(Belum diatur)';
   var resp = ui.prompt('⚙️ Atur URL Webhook n8n',
-    'URL saat ini: ' + cur + '\n\nMasukkan Production Webhook URL dari node "Webhook Trigger" di n8n:\nContoh: https://your-n8n-instance.example.com/webhook/master-metering-audit',
+    'URL saat ini: ' + cur + '\n\nMasukkan Production Webhook URL dari node "Webhook Trigger" di n8n:\nContoh: https://n8n.domainanda.com/webhook/master-metering-audit',
     ui.ButtonSet.OK_CANCEL);
   if (resp.getSelectedButton() !== ui.Button.OK) return;
   var val = resp.getResponseText().trim();
@@ -142,6 +165,57 @@ function kirimKeN8nAiAgent() {
   } catch (e) {
     showAlert('❌ Gagal menghubungi Webhook n8n:\n' + e.message);
   }
+}
+
+/**
+- Dipanggil otomatis (installable trigger) setiap teknisi klik SUBMIT di Google Form.
+- Langsung memicu n8n 3-AI Agent -> hasil (normal / ada kendala) dikirim ke Telegram.
+ */
+function onFormSubmitKirimN8n(e) {
+  var url = PropertiesService.getScriptProperties().getProperty('N8N_WEBHOOK_URL') || CONFIG.N8N_WEBHOOK_URL;
+  if (!url || url.trim() === '') { Logger.log('N8N_WEBHOOK_URL belum diatur.'); return; }
+  var nv = (e && e.namedValues) ? e.namedValues : {};
+  var payload = {
+    source: 'google_form_submit',
+    spreadsheet_id: SpreadsheetApp.getActiveSpreadsheet().getId(),
+    sheet_name: (e && e.range) ? e.range.getSheet().getName() : CONFIG.SHEET_NAME,
+    row: (e && e.range) ? e.range.getRow() : null,
+    teknisi: (nv['TEKNISI'] && nv['TEKNISI'][0]) ? nv['TEKNISI'][0] : '',
+    waktu_metering: (nv['WAKTU METERING'] && nv['WAKTU METERING'][0]) ? nv['WAKTU METERING'][0] : '',
+    submitted_at: new Date().toISOString()
+  };
+  for (var attempt = 1; attempt <= 3; attempt++) {
+    try {
+      var resp = UrlFetchApp.fetch(url.trim(), {
+        method: 'post', contentType: 'application/json',
+        payload: JSON.stringify(payload), muteHttpExceptions: true
+      });
+      if (resp.getResponseCode() < 300) return;
+      Logger.log('n8n HTTP ' + resp.getResponseCode() + ' (percobaan ' + attempt + ')');
+    } catch (err) {
+      Logger.log('Gagal kirim ke n8n (percobaan ' + attempt + '): ' + err.message);
+    }
+    Utilities.sleep(3000);
+  }
+}
+
+function aktifkanAutoKirimFormSubmit() {
+  var url = PropertiesService.getScriptProperties().getProperty('N8N_WEBHOOK_URL') || CONFIG.N8N_WEBHOOK_URL;
+  if (!url || url.trim() === '') {
+    showAlert('⚠️ Atur dulu URL Webhook n8n (Production URL) lewat menu "⚙️ Atur URL Webhook n8n".');
+    return;
+  }
+  matikanAutoKirimFormSubmit(true);
+  ScriptApp.newTrigger('onFormSubmitKirimN8n').forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet()).onFormSubmit().create();
+  showAlert('✅ Auto-Proses aktif!\nSetiap teknisi klik SUBMIT di Google Form, n8n 3-AI Agent langsung berjalan dan hasilnya dikirim ke Telegram.');
+}
+
+function matikanAutoKirimFormSubmit(silent) {
+  var triggers = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === 'onFormSubmitKirimN8n') ScriptApp.deleteTrigger(triggers[i]);
+  }
+  if (silent !== true) showAlert('⛔ Auto-Proses saat Submit Form dimatikan.');
 }
 
 function tandaiSudahDicekManual() {
@@ -207,11 +281,11 @@ function colIndexToLetter(colIdx) {
 }
 
 /**
- * Web App READ-ONLY endpoint (GET) untuk memberi akses baca File Master & File Backup ke n8n 3-AI Agent.
- * Mendukung 3 mode query parameter:
- *  - ?secret=...&action=baseline                -> Ambil baseline statistik gabungan Master + Backup & anchor terakhir Backup
- *  - ?secret=...&action=read_master&start=2&limit=24 -> Baca rentang baris tertentu di MASTER METERING
- *  - ?secret=...&action=read_backup&tab=LATEST&limit=24 -> Baca tab backup terbaru (atau nama tab tertentu) di Spreadsheet Backup
+- Web App READ-ONLY endpoint (GET) untuk memberi akses baca File Master & File Backup ke n8n 3-AI Agent.
+- Mendukung 3 mode query parameter:
+-  - ?secret=YOUR_SECRET&action=baseline                     -> Ambil baseline statistik gabungan Master + Backup & anchor terakhir Backup
+-  - ?secret=YOUR_SECRET&action=read_master&start=2&limit=24 -> Baca rentang baris tertentu di MASTER METERING
+-  - ?secret=YOUR_SECRET&action=read_backup&tab=LATEST&limit=24 -> Baca tab backup terbaru (atau nama tab tertentu) di Spreadsheet Backup
  */
 function doGet(e) {
   try {
@@ -362,7 +436,7 @@ function buildHistoricalBaselineFromSheet(sheet, label) {
     var mad = kwhMedian(arr.map(function(x) { return Math.abs(x - med); }));
     stats[name] = { median: kwhRound(med), p5: kwhRound(p5), p95: kwhRound(p95), mad: kwhRound(mad) };
   }
-  // Hitung rata-rata delta per 2 jam untuk AP (KWH) dan M (PLN IVM KWH-1) serta proporsi %WBP
+  // Hitung rata-rata delta per 2 jam untuk AP (KWH) dan M (Utility IVM KWH-1) serta proporsi %WBP
   var dKwhArr = [], dIvmArr = [];
   for (var r2 = 1; r2 < vals.length; r2++) {
     var k0 = parseNum(vals[r2 - 1][41]), k1 = parseNum(vals[r2][41]);
@@ -386,8 +460,8 @@ function buildHistoricalBaselineFromSheet(sheet, label) {
 }
 
 /**
- * Web App endpoint (Deploy -> New deployment -> Web app -> Anyone)
- * Menerima patch tervalidasi dari n8n Supervisor Guardrail dan menulis ke target_sheet + AUDIT_LOG.
+- Web App endpoint (Deploy -> New deployment -> Web app -> Anyone)
+- Menerima patch tervalidasi dari n8n Supervisor Guardrail dan menulis ke target_sheet + AUDIT_LOG.
  */
 function doPost(e) {
   try {
@@ -413,6 +487,7 @@ function doPost(e) {
 
     var patches = Array.isArray(body.patches) ? body.patches : [];
     var escalations = Array.isArray(body.escalations) ? body.escalations : [];
+    var manualVerifs = Array.isArray(body.manual_verifications) ? body.manual_verifications : [];
     var logSheet = getOrCreateSheet(ss, CONFIG.AUDIT_LOG_SHEET);
     if (logSheet.getLastRow() === 0) {
       logSheet.getRange(1, 1, 1, 9).setValues([[
@@ -433,8 +508,8 @@ function doPost(e) {
       var colIdx = colLetterToIndex(p.col);
       if (!r || r < 2 || colIdx < 1) continue;
 
-      // Whitelist guard: jangan pernah ubah Kolom W (colIdx === 23)
-      if (colIdx === 23) continue;
+      // Whitelist guard: jangan pernah ubah kolom yang dihentikan/dikecualikan (M, W, AP, AQ, AR)
+      if (isWhitelistedColLetter(p.col) || isWhitelistedColIndex(colIdx)) continue;
 
       var cell = sheet.getRange(r, colIdx);
       var curVal = cell.getValue();
@@ -451,8 +526,12 @@ function doPost(e) {
       var esc = escalations[j];
       var er = parseInt(esc.row, 10);
       var eColIdx = colLetterToIndex(esc.col);
+
+      // Whitelist guard: abaikan total eskalasi untuk kolom yang dihentikan/dikecualikan (M, W, AP, AQ, AR)
+      if (isWhitelistedColLetter(esc.col) || isWhitelistedColIndex(eColIdx)) continue;
+
       var curEscVal = '';
-      if (er >= 2 && eColIdx >= 1 && eColIdx !== 23) {
+      if (er >= 2 && eColIdx >= 1) {
         var eCell = sheet.getRange(er, eColIdx);
         curEscVal = eCell.getValue();
         eCell.setBackground(CONFIG.COLORS.ANOMALY);
@@ -465,6 +544,23 @@ function doPost(e) {
         flaggedHuman++;
       }
       logRows.push([nowStr, targetName, esc.row || '-', esc.col || '-', curEscVal, '(Cek Manual)', 'NEED_HUMAN', esc.reason || '', 'BELUM']);
+    }
+
+    // 3. Verifikasi Fisik via Telegram (nilai tetap, merah dibersihkan jadi hijau + log SELESAI)
+    var verifiedTg = 0;
+    for (var m = 0; m < manualVerifs.length; m++) {
+      var mv = manualVerifs[m];
+      var mr = parseInt(mv.row, 10);
+      var mColIdx = colLetterToIndex(mv.col);
+      if (isWhitelistedColLetter(mv.col) || isWhitelistedColIndex(mColIdx)) continue;
+      if (mr >= 2 && mColIdx >= 1) {
+        var mCell = sheet.getRange(mr, mColIdx);
+        var mVal = mCell.getValue();
+        mCell.setBackground(CONFIG.COLORS.PREDICTED);
+        mCell.setNote('[VERIFIKASI FISIK VIA TELEGRAM]\n• Waktu: ' + nowStr + '\n• Nilai Terverifikasi: ' + mVal + '\n• Catatan: ' + (mv.note || 'Terkonfirmasi fisik oleh teknisi'));
+        logRows.push([nowStr, targetName, mr, mv.col, mVal, mVal, 'MANUAL_VERIFIED_TG', mv.note || 'Terkonfirmasi fisik via Telegram', 'SELESAI']);
+        verifiedTg++;
+      }
     }
 
     if (logRows.length > 0) {
@@ -488,7 +584,8 @@ function doPost(e) {
       target_sheet: targetName,
       applied_patches: applied,
       flagged_need_human: flaggedHuman,
-      logged_escalations: escalations.length
+      verified_via_telegram: verifiedTg,
+      logged_escalations: flaggedHuman
     })).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
@@ -505,9 +602,9 @@ function colLetterToIndex(letter) {
 }
 
 /**
- * ------------------------------------------------------------------------------
- * 1. PINDAI SEMUA DATA MENYELURUH (v19: TERMASUK KWH/WBP/LWBP & JAM TARIF PLN!)
- * ------------------------------------------------------------------------------
+- ------------------------------------------------------------------------------
+- 1. PINDAI SEMUA DATA MENYELURUH (v19: TERMASUK KWH/WBP/LWBP & JAM TARIF Utility!)
+- ------------------------------------------------------------------------------
  */
 function pindaiSemuaAnomali() {
   var sheet = getActiveTargetSheet();
@@ -546,7 +643,7 @@ function pindaiSemuaAnomali() {
   for (var c = 0; c < lastCol; c++) {
     var h = String(headers[c] || '').trim();
     var prof = getColumnCategory(h);
-    if (prof === 'SKIP_TEXT' || isWhitelistedStaticCol(h)) continue;
+    if (prof === 'SKIP_TEXT' || isWhitelistedStaticCol(h) || isWhitelistedColIndex(c + 1)) continue;
 
     var stat = colStats[c];
     var med = stat ? stat.median : null;
@@ -577,7 +674,7 @@ function pindaiSemuaAnomali() {
       var prevV = (r > 0) ? parseNum(values[r - 1][c]) : null;
       var nextV = (r + 1 < values.length) ? parseNum(values[r + 1][c]) : null;
 
-      // B. KWH / WBP / LWBP (v19: BARU - Cek AP=AQ+AR, Counter Mundur, & Jam Tarif PLN!)
+      // B. KWH / WBP / LWBP (v19: BARU - Cek AP=AQ+AR, Counter Mundur, & Jam Tarif Utility!)
       if (prof === 'KWH' || prof === 'WBP' || prof === 'LWBP') {
         var grpRef = kwhGroupByCol[c];
         var hSlot = (colJam !== -1) ? parseShiftHourInt(values[r][colJam]) : null;
@@ -605,7 +702,7 @@ function pindaiSemuaAnomali() {
         }
       }
 
-      // C. NON-KWH (v19: MAD/IQR + Tetangga Ketat untuk Typo 1 Digit)
+      // C. NON-KWH (v19.1: MAD/IQR + Tetangga Ketat + Spike Down Fallback)
       else if (prof === 'PURE_PATTERN_NON_KWH') {
         var checkRes = detectNonKwhAnomaly(h, v, prevV, nextV, med, mad);
         if (checkRes) {
@@ -666,12 +763,17 @@ function pindaiSemuaAnomali() {
 }
 
 /**
- * Detektor Non-KWH v19: lebih presisi menangkap typo 1 digit (mis. 300 vs 380V, 38.76 vs 30.7, 1.7 vs 2.7)
+- Detektor Non-KWH v19.1:
+- - Menangkap typo 10x/100x/1000x, 0.1x, spike down ekstrem (termasuk drop ke 0),
+-   dan isolated outlier berbasis MAD * 3.5 + tetangga.
  */
 function detectNonKwhAnomaly(header, v, prevV, nextV, med, mad) {
   if (med === null) return null;
   var isNegCol = isNaturallyNegativeColumn(header, med);
   var roundTarget = function(x) { return (Math.abs(med) < 100) ? Math.round(x * 100) / 100 : Math.round(x); };
+  var fallbackRef = (prevV !== null && nextV !== null)
+    ? roundTarget((prevV + nextV) / 2)
+    : (prevV !== null ? roundTarget(prevV) : med);
 
   if (isNegCol) {
     if (v > 0) {
@@ -683,22 +785,34 @@ function detectNonKwhAnomaly(header, v, prevV, nextV, med, mad) {
   }
 
   var absV = Math.abs(v), absMed = Math.abs(med);
-  // Cek 10x / 100x / 1000x
+
+  // 1. Cek Spike Up (10x / 100x / 1000x / lonjakan ekstrem)
   if (absMed > 0 && absV > absMed * CONFIG.PATTERN_SETTINGS.SPIKE_RATIO_TYPO) {
     if (Math.abs((absV / 10) - absMed) < absMed * 0.35) return { reason: "Typo 10x (" + v + ").", recommended: roundTarget(v / 10) };
     if (Math.abs((absV / 100) - absMed) < absMed * 0.35) return { reason: "Typo 100x (" + v + ").", recommended: roundTarget(v / 100) };
     if (Math.abs((absV / 1000) - absMed) < absMed * 0.35) return { reason: "Typo 1000x (" + v + ").", recommended: roundTarget(v / 1000) };
-    return { reason: "Lonjakan ekstrem (" + v + " vs ~" + med + ").", recommended: (prevV !== null && nextV !== null) ? roundTarget((prevV + nextV) / 2) : med };
+    return { reason: "Lonjakan ekstrem / spike up (" + v + " vs ~" + med + ").", recommended: fallbackRef };
   }
-  // Cek 0.1x
+
+  // 2. Cek Spike Down (0.1x / drop ekstrem / drop ke 0)
+  if (absMed >= 5 && v === 0 && prevV !== null && Math.abs(prevV) > 5) {
+    return { reason: "Drop ke nol ekstrem (" + v + " vs ~" + med + ").", recommended: fallbackRef };
+  }
   if (absMed > 0 && absV > 0 && absV < absMed * CONFIG.PATTERN_SETTINGS.DROP_RATIO_TYPO) {
-    if (Math.abs((absV * 10) - absMed) < absMed * 0.35) return { reason: "Typo 0.1x (" + v + ").", recommended: roundTarget(v * 10) };
+    if (Math.abs((absV * 10) - absMed) < absMed * 0.35) {
+      return { reason: "Typo 0.1x (" + v + ").", recommended: roundTarget(v * 10) };
+    }
+    return {
+      reason: "Penurunan ekstrem / spike down (" + v + " vs ~" + med + ").",
+      recommended: fallbackRef
+    };
   }
-  // Cek isolated spike berbasis MAD + tetangga (menangkap 300 vs 380V, 38.76 vs 30.7, 23.23 vs 32.2, 1.7 vs 2.7, 3 vs 0)
+
+  // 3. Cek isolated spike berbasis MAD + tetangga (menangkap 300 vs 380V, 38.76 vs 30.7, 23.23 vs 32.2, 1.7 vs 2.7, 10 vs 70/80)
   if (prevV !== null && nextV !== null) {
     var neighAvg = (prevV + nextV) / 2;
     var neighSpread = Math.abs(prevV - nextV);
-    var adaptiveThr = Math.max((mad || 0) * 8, absMed * 0.16, 0.8);
+    var adaptiveThr = Math.max((mad || 0) * 3.5, absMed * 0.16, 0.8);
     if (absMed === 0 && prevV === 0 && nextV === 0 && v !== 0) {
       return { reason: "Nilai menyimpang terisolasi (" + v + " di antara 0 & 0).", recommended: 0 };
     }
@@ -713,9 +827,9 @@ function detectNonKwhAnomaly(header, v, prevV, nextV, med, mad) {
 }
 
 /**
- * ------------------------------------------------------------------------------
- * 3. PERBAIKAN KWH & WBP / LWBP (v19.0 - TARIFF-AWARE TRIPLET ENGINE)
- * ------------------------------------------------------------------------------
+- ------------------------------------------------------------------------------
+- 3. PERBAIKAN KWH & WBP / LWBP (v19.2 - TARIFF-AWARE TRIPLET ENGINE)
+- ------------------------------------------------------------------------------
  */
 function perbaikiKwhDanWbpLwbp() {
   var sheet = getActiveTargetSheet();
@@ -740,9 +854,16 @@ function perbaikiKwhDanWbpLwbp() {
   };
 
   var groups = findKwhGroups(headers);
+  var processedGroups = 0;
   for (var g = 0; g < groups.length; g++) {
     var grp = groups[g];
-    if (grp.kwh !== -1 && isWhitelistedStaticCol(headers[grp.kwh])) continue;
+    // Skip penuh jika salah satu kolom dalam grup masuk whitelist (misal Utility SCTV KWH-1, Utility IVM KWH-1, PANEL AIR CONDITIONING KWH/WBP/LWBP)
+    if ((grp.kwh !== -1 && (isWhitelistedStaticCol(headers[grp.kwh]) || isWhitelistedColIndex(grp.kwh + 1))) ||
+        (grp.wbp !== -1 && (isWhitelistedStaticCol(headers[grp.wbp]) || isWhitelistedColIndex(grp.wbp + 1))) ||
+        (grp.lwbp !== -1 && (isWhitelistedStaticCol(headers[grp.lwbp]) || isWhitelistedColIndex(grp.lwbp + 1)))) {
+      continue;
+    }
+    processedGroups++;
 
     if (grp.wbp !== -1 && grp.lwbp !== -1) kwhFixSwap(ctx, grp.wbp, grp.lwbp);
 
@@ -764,8 +885,8 @@ function perbaikiKwhDanWbpLwbp() {
   dataRange.setBackgrounds(ctx.bgs);
   dataRange.setNotes(ctx.notes);
 
-  showAlert("⚡ Perbaikan KWH & WBP/LWBP v19 (Tariff-Aware) Selesai!\n" +
-            "• Grup meter diproses: " + groups.length + "\n" +
+  showAlert("⚡ Perbaikan KWH & WBP/LWBP v19.2 (Tariff-Aware) Selesai!\n" +
+            "• Grup meter diproses: " + processedGroups + " (dari " + groups.length + " grup; kolom whitelist dilewati)\n" +
             "• Sel diperbaiki (hijau): " + ctx.fixed + "\n" +
             "• Sel perlu cek manual (merah): " + ctx.flagged);
 }
@@ -829,7 +950,7 @@ function kwhFixMonotonicV19(ctx, c, kind) {
   }
 }
 
-/* ---------- Rekonsiliasi Triplet + Kepatuhan Jam Tarif PLN (v19) ---------- */
+/* ---------- Rekonsiliasi Triplet + Kepatuhan Jam Tarif Utility (v19) ---------- */
 function kwhEnforceTariffAndReconcileV19(ctx, g) {
   var V = ctx.values;
   for (var r = 0; r < V.length; r++) {
@@ -857,7 +978,7 @@ function kwhEnforceTariffAndReconcileV19(ctx, g) {
       }
     }
 
-    // 2. Cek jam tarif PLN: tandai MERAH jika WBP naik beruntun di jam LWBP (butuh cek fisik / AI Supervisor)
+    // 2. Cek jam tarif Utility: tandai MERAH jika WBP naik beruntun di jam LWBP (butuh cek fisik / AI Supervisor)
     if (r > 0 && ctx.colJam !== -1) {
       var h = parseShiftHourInt(V[r][ctx.colJam]);
       var pW = parseNum(V[r - 1][g.wbp]), pL = parseNum(V[r - 1][g.lwbp]);
@@ -867,8 +988,8 @@ function kwhEnforceTariffAndReconcileV19(ctx, g) {
           var dL = kwhRound(l - pL);
           var nextW = (r + 1 < V.length) ? parseNum(V[r + 1][g.wbp]) : null;
           if (nextW !== null && kwhRound(w + dL) <= nextW) {
-            kwhMark(ctx, r, g.lwbp, l, pL, "v19 Tarif PLN: LWBP tidak boleh naik di slot 21:00 (WBP murni)");
-            kwhMark(ctx, r, g.wbp, w, kwhRound(w + dL), "v19 Tarif PLN: Kenaikan slot 21:00 dialihkan ke WBP");
+            kwhMark(ctx, r, g.lwbp, l, pL, "v19 Tarif Utility: LWBP tidak boleh naik di slot 21:00 (WBP murni)");
+            kwhMark(ctx, r, g.wbp, w, kwhRound(w + dL), "v19 Tarif Utility: Kenaikan slot 21:00 dialihkan ke WBP");
           } else {
             ctx.bgs[r][g.lwbp] = CONFIG.COLORS.ANOMALY;
             ctx.notes[r][g.lwbp] = "[KWH v19 - CEK MANUAL / AI]\n• LWBP naik +" + dL + " di jam murni WBP (21:00).";
@@ -885,9 +1006,9 @@ function kwhEnforceTariffAndReconcileV19(ctx, g) {
 }
 
 /**
- * ------------------------------------------------------------------------------
- * 4. PERBAIKAN NON-KWH & HOURS (v19.0 - MAD/IQR + TYPO 1 DIGIT)
- * ------------------------------------------------------------------------------
+- ------------------------------------------------------------------------------
+- 4. PERBAIKAN NON-KWH & HOURS (v19.1 - MAD/IQR + TYPO 1 DIGIT + SPIKE DOWN)
+- ------------------------------------------------------------------------------
  */
 function perbaikiNonKwh() {
   var sheet = getActiveTargetSheet();
@@ -908,7 +1029,7 @@ function perbaikiNonKwh() {
   for (var c = 0; c < lastCol; c++) {
     var h = String(headers[c] || '').trim();
     var prof = getColumnCategory(h);
-    if (prof === 'SKIP_TEXT' || prof === 'KWH' || prof === 'WBP' || prof === 'LWBP' || prof === 'HOUR_METER_TX') continue;
+    if (prof === 'SKIP_TEXT' || prof === 'KWH' || prof === 'WBP' || prof === 'LWBP' || prof === 'HOUR_METER_TX' || isWhitelistedStaticCol(h) || isWhitelistedColIndex(c + 1)) continue;
 
     var stat = colStats[c];
     var med = stat ? stat.median : null;
@@ -953,6 +1074,17 @@ function isWhitelistedStaticCol(header) {
     if (h === CONFIG.WHITELIST_STATIC_COLS[i].toUpperCase().replace(/\s+/g, ' ').trim()) return true;
   }
   return false;
+}
+
+function isWhitelistedColLetter(letter) {
+  var s = String(letter || '').toUpperCase().trim();
+  if (!s) return false;
+  return CONFIG.WHITELIST_COL_LETTERS.indexOf(s) !== -1;
+}
+
+function isWhitelistedColIndex(colIdx) {
+  if (!colIdx || colIdx < 1) return false;
+  return isWhitelistedColLetter(colIndexToLetter(colIdx));
 }
 
 function findKwhGroups(headers) {
@@ -1147,7 +1279,7 @@ function getBackupDestinationSpreadsheet() {
 function backupHarianManual() {
   var sheet = getActiveTargetSheet(); if (!sheet || sheet.getLastRow() < 2) return;
   var ui = SpreadsheetApp.getUi();
-  var resp = ui.prompt("📅 Backup & Arsipkan Harian", "Masukkan tanggal (YYYY-MM-DD / DD/MM/YYYY / 5 Maret 2026):", ui.ButtonSet.OK_CANCEL);
+  var resp = ui.prompt("📅 Backup & Arsipkan Harian", "Masukkan tanggal (YYYY-MM-DD / DD/MM/YYYY):", ui.ButtonSet.OK_CANCEL);
   if (resp.getSelectedButton() !== ui.Button.OK) return;
   var t = parseUserDailyInput(resp.getResponseText().trim());
   if (!t) { showAlert("⚠️ Format tanggal tidak dikenali."); return; }
@@ -1251,40 +1383,18 @@ function extractRowDate(val) {
   }
   return null;
 }
-function parseIndonesianMonth(name) {
-  var map = {
-    'januari': 1, 'jan': 1, 'februari': 2, 'feb': 2, 'maret': 3, 'mar': 3,
-    'april': 4, 'apr': 4, 'mei': 5, 'may': 5, 'juni': 6, 'jun': 6,
-    'juli': 7, 'jul': 7, 'agustus': 8, 'agu': 8, 'agt': 8,
-    'september': 9, 'sep': 9, 'oktober': 10, 'okt': 10, 'oct': 10,
-    'november': 11, 'nov': 11, 'desember': 12, 'des': 12, 'dec': 12
-  };
-  return map[String(name || '').trim().toLowerCase()] || null;
-}
 function parseUserDailyInput(s) {
-  var str = String(s || '').trim();
-  var m = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  var m = String(s || '').trim().match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
   if (m) return { year: parseInt(m[1], 10), month: parseInt(m[2], 10), day: parseInt(m[3], 10) };
-  var m2 = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  var m2 = String(s || '').trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
   if (m2) return { year: parseInt(m2[3], 10), month: parseInt(m2[2], 10), day: parseInt(m2[1], 10) };
-  var mIndo = str.match(/^(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})$/);
-  if (mIndo) {
-    var mon = parseIndonesianMonth(mIndo[2]);
-    if (mon) return { year: parseInt(mIndo[3], 10), month: mon, day: parseInt(mIndo[1], 10) };
-  }
   return null;
 }
 function parseUserMonthlyInput(s, defY) {
-  var str = String(s || '').trim();
-  var m = str.match(/^(\d{4})[\/\-](\d{1,2})$/);
+  var m = String(s || '').trim().match(/^(\d{4})[\/\-](\d{1,2})$/);
   if (m) return { year: parseInt(m[1], 10), month: parseInt(m[2], 10) };
-  var m2 = str.match(/^(\d{1,2})$/);
+  var m2 = String(s || '').trim().match(/^(\d{1,2})$/);
   if (m2) return { year: defY || 2026, month: parseInt(m2[1], 10) };
-  var mIndo = str.match(/^([a-zA-Z]+)(?:\s+(\d{4}))?$/);
-  if (mIndo) {
-    var mon = parseIndonesianMonth(mIndo[1]);
-    if (mon) return { year: mIndo[2] ? parseInt(mIndo[2], 10) : (defY || 2026), month: mon };
-  }
   return null;
 }
 function getOrCreateSheet(ss, name) { return ss.getSheetByName(name) || ss.insertSheet(name); }
