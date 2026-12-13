@@ -1,0 +1,1522 @@
+{
+  "name": "Excel Metering Backup (Site B)",
+  "active": false,
+  "triggerCount": 3,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "connections": {
+    "Webhook Penerima Data (Menu Manual)": {
+      "main": [
+        [
+          {
+            "node": "Normalisasi Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Jadwal Harian 05:00": {
+      "main": [
+        [
+          {
+            "node": "Tipe Harian",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Jadwal Mingguan Minggu 06:00": {
+      "main": [
+        [
+          {
+            "node": "Tipe Mingguan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Jadwal Bulanan Tgl 7 07:00": {
+      "main": [
+        [
+          {
+            "node": "Tipe Bulanan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tipe Harian": {
+      "main": [
+        [
+          {
+            "node": "Cari File di Folder Master",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tipe Mingguan": {
+      "main": [
+        [
+          {
+            "node": "Cari File di Folder Master",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tipe Bulanan": {
+      "main": [
+        [
+          {
+            "node": "Cari File di Folder Master",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cari File di Folder Master": {
+      "main": [
+        [
+          {
+            "node": "Pilih Spreadsheet Bulan Target",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pilih Spreadsheet Bulan Target": {
+      "main": [
+        [
+          {
+            "node": "Ambil Daftar Nama Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ambil Daftar Nama Sheet": {
+      "main": [
+        [
+          {
+            "node": "Tentukan Nama Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tentukan Nama Sheet": {
+      "main": [
+        [
+          {
+            "node": "Ambil Data Sheet Target",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ambil Data Sheet Target": {
+      "main": [
+        [
+          {
+            "node": "Normalisasi Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalisasi Input": {
+      "main": [
+        [
+          {
+            "node": "Switch Tipe Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch Tipe Laporan": {
+      "main": [
+        [
+          {
+            "node": "Template Mingguan 18 Kolom",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Template Bulanan 5W",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Template Harian 28 Kolom",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Template Bulanan 4W",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Template Mingguan 18 Kolom": {
+      "main": [
+        [
+          {
+            "node": "Suntik Data Nilai ke Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Template Harian 28 Kolom": {
+      "main": [
+        [
+          {
+            "node": "Suntik Data Nilai ke Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Suntik Data Nilai ke Template": {
+      "main": [
+        [
+          {
+            "node": "Render File Excel Asli",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render File Excel Asli": {
+      "main": [
+        [
+          {
+            "node": "Simpan ke Folder Drive 1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Simpan ke Folder Drive 2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Bersihkan File Temp dari Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Template Bulanan 4W": {
+      "main": [
+        [
+          {
+            "node": "Suntik Data Nilai ke Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Template Bulanan 5W": {
+      "main": [
+        [
+          {
+            "node": "Suntik Data Nilai ke Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "backup-excel-sheet",
+        "options": {}
+      },
+      "name": "Webhook Penerima Data (Menu Manual)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        4272,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 5 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Jadwal Harian 05:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        2928,
+        752
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * 0"
+            }
+          ]
+        }
+      },
+      "name": "Jadwal Mingguan Minggu 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        2928,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 7 * *"
+            }
+          ]
+        }
+      },
+      "name": "Jadwal Bulanan Tgl 7 07:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        2928,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { reportType: 'DAILY' } }];"
+      },
+      "name": "Tipe Harian",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3152,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { reportType: 'WEEKLY' } }];"
+      },
+      "name": "Tipe Mingguan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3152,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { reportType: 'MONTHLY' } }];"
+      },
+      "name": "Tipe Bulanan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3152,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "'YOUR_GOOGLE_ID' in parents and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false"
+            },
+            {
+              "name": "fields",
+              "value": "files(id, name, modifiedTime)"
+            },
+            {
+              "name": "orderBy",
+              "value": "modifiedTime desc"
+            },
+            {
+              "name": "pageSize",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Cari File di Folder Master",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3376,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];\n\nlet reportType;\nfor (const n of ['Tipe Harian', 'Tipe Mingguan', 'Tipe Bulanan']) {\n  try {\n    const it = $(n).first();\n    if (it) { reportType = it.json.reportType; break; }\n  } catch (e) {}\n}\nif (!reportType) reportType = 'DAILY';\n\nconst now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));\nlet targetDate = now;\n\nif (reportType === 'DAILY') {\n  targetDate = new Date(now.getTime() - 24 * 3600 * 1000); // kemarin (T-1)\n} else if (reportType === 'WEEKLY') {\n  // Minggu awal dari pekan yang baru selesai (saat Minggu = H-7)\n  targetDate = new Date(now.getTime() - (now.getDay() + 7) * 24 * 3600 * 1000);\n} else if (reportType === 'MONTHLY') {\n  targetDate = new Date(now.getFullYear(), now.getMonth() - 1, 1); // bulan lalu\n}\n\nconst targetMonth = MONTHS[targetDate.getMonth()].toLowerCase();\nconst targetYear = String(targetDate.getFullYear());\nconst currentMonth = MONTHS[now.getMonth()].toLowerCase();\nconst currentYear = String(now.getFullYear());\n\nconst files = $input.first().json.files || [];\n\n// 1. Cari file spreadsheet di folder yang namanya memuat [BulanTarget] dan [TahunTarget]\nlet selected = files.find(f => {\n  const n = (f.name || '').toLowerCase();\n  return n.includes(targetMonth) && n.includes(targetYear);\n});\n\n// 2. Fallback: jika bulan lalu belum ada (misal testing di bulan berjalan), cari file bulan berjalan\nif (!selected) {\n  selected = files.find(f => {\n    const n = (f.name || '').toLowerCase();\n    return n.includes(currentMonth) && n.includes(currentYear);\n  });\n}\n\n// 3. Fallback: ambil file spreadsheet terbaru di folder\nif (!selected && files.length > 0) {\n  selected = files[0];\n}\n\nconst spreadsheetId = selected ? selected.id : 'YOUR_GOOGLE_ID';\nconst spreadsheetName = selected ? selected.name : 'Master Metering';\n\nreturn [{ json: {\n  spreadsheetId,\n  spreadsheetName,\n  reportType,\n  targetMonth,\n  targetYear\n} }];"
+      },
+      "name": "Pilih Spreadsheet Bulan Target",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $json.spreadsheetId + '?fields=sheets.properties.title' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Ambil Daftar Nama Sheet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3824,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const TEMPLATES = {\n  DAILY: 'YOUR_GOOGLE_ID',\n  WEEKLY: 'YOUR_GOOGLE_ID',\n  MONTHLY_5W: 'YOUR_GOOGLE_ID',\n  MONTHLY_4W: 'YOUR_GOOGLE_ID'\n};\nconst MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];\n\nconst meta = $('Pilih Spreadsheet Bulan Target').first().json;\nconst spreadsheetId = meta.spreadsheetId;\nlet reportType = meta.reportType;\n\nconst now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));\nconst titles = ($input.first().json.sheets || []).map(s => s.properties.title);\nconst low = t => String(t).trim().toLowerCase();\nconst pad = n => String(n).padStart(2, '0');\nlet sheetName = null;\n\nif (reportType === 'DAILY') {\n  const y = new Date(now.getTime() - 24 * 3600 * 1000);\n  const d = y.getDate(), m = y.getMonth() + 1, yr = y.getFullYear();\n  const cands = [\n    d + '/' + m + '/' + yr,\n    pad(d) + '/' + pad(m) + '/' + yr,\n    d + '-' + m + '-' + yr,\n    pad(d) + '-' + pad(m) + '-' + yr\n  ].map(low);\n  sheetName = titles.find(t => cands.includes(low(t))) || null;\n\n} else if (reportType === 'MONTHLY') {\n  const pm = new Date(now.getFullYear(), now.getMonth() - 1, 1);\n  const targetPrev = low(MONTHS[pm.getMonth()] + ' ' + pm.getFullYear());\n  const targetCurr = low(MONTHS[now.getMonth()] + ' ' + now.getFullYear());\n\n  sheetName = titles.find(t => low(t) === targetPrev)\n           || titles.find(t => low(t) === targetCurr)\n           || titles.find(t => MONTHS.some(m => low(t) === low(m + ' ' + now.getFullYear())))\n           || null;\n\n  // Cek apakah ada tab MINGGU 5 di workbook bulan ini\n  const hasMinggu5 = titles.some(t => {\n    const u = t.toUpperCase().trim();\n    return u.includes('MINGGU 5') || u.includes('MINGGU-5') || u.includes('MINGGU_5') || u.includes('WEEK 5');\n  });\n\n  reportType = hasMinggu5 ? 'MONTHLY_5W' : 'MONTHLY_4W';\n\n} else {\n  // Acuan selalu hari Minggu AWAL pekan yang baru selesai (saat Minggu = H-7)\n  const sun = new Date(now.getTime() - (now.getDay() + 7) * 24 * 3600 * 1000);\n  const w = Math.ceil(sun.getDate() / 7);\n  const m = sun.getMonth() + 1, yr = sun.getFullYear();\n  const tail = [\n    '/' + m + '/' + yr,\n    '/' + pad(m) + '/' + yr,\n    '-' + m + '-' + yr,\n    '-' + pad(m) + '-' + yr\n  ];\n  const key = 'MINGGU ' + w;\n\n  sheetName = titles.find(t => {\n    const u = t.toUpperCase();\n    const i = u.indexOf(key);\n    if (i < 0) return false;\n    const next = u.charAt(i + key.length);\n    if (next >= '0' && next <= '9') return false;\n    return tail.some(x => t.indexOf(x) >= 0);\n  }) || null;\n\n  if (!sheetName) {\n    throw new Error('Tab mingguan tidak ditemukan. Dicari: ' + key + ' ' + m + '/' + yr + '. Daftar sheet: ' + titles.slice(0, 60).join(' | '));\n  }\n}\n\nif (!sheetName) {\n  throw new Error('Sheet target tidak ditemukan untuk tipe ' + reportType + '. Daftar sheet: ' + titles.slice(0, 60).join(' | '));\n}\n\n// Bounded ranges\nconst RANGES = {\n  DAILY: 'A1:AB550',      // 28 kolom\n  WEEKLY: 'A1:R550',       // 18 kolom\n  MONTHLY_5W: 'A1:N550',   // 14 kolom (5 minggu)\n  MONTHLY_4W: 'A1:L550'    // 12 kolom (4 minggu)\n};\nconst targetRange = RANGES[reportType] || 'A1:AB550';\nconst fullRange = \"'\" + sheetName + \"'!\" + targetRange;\n\nconst ts = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + '_' + pad(now.getHours()) + '-' + pad(now.getMinutes());\nconst safe = sheetName.replace(/[\\/\\\\:*?\"<>|]/g, '-').trim();\n\nreturn [{ json: {\n  spreadsheetId,\n  sheetName,\n  range: fullRange,\n  reportType,\n  templateId: TEMPLATES[reportType] || TEMPLATES.MONTHLY_5W,\n  fileName: 'Laporan_' + safe + '_' + ts + '.xlsx'\n} }];"
+      },
+      "name": "Tentukan Nama Sheet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4048,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}/values/{{ encodeURIComponent($json.range) }}?valueRenderOption=FORMATTED_VALUE",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "name": "Ambil Data Sheet Target",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4272,
+        944
+      ],
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json;\nif (j.body && j.body.tableData) {\n  return [{ json: j }];\n}\nconst t = $('Tentukan Nama Sheet').first().json;\nif (!j.values || j.values.length === 0) {\n  throw new Error('Sheet ' + t.sheetName + ' kosong, backup dibatalkan');\n}\nreturn [{ json: { body: {\n  spreadsheetId: t.spreadsheetId,\n  sheetName: t.sheetName,\n  reportType: t.reportType,\n  templateId: t.templateId,\n  fileName: t.fileName,\n  tableData: j.values || []\n} } }];"
+      },
+      "name": "Normalisasi Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4496,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.reportType }}",
+                    "rightValue": "WEEKLY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.reportType }}",
+                    "rightValue": "MONTHLY_5W",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.reportType }}",
+                    "rightValue": "DAILY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.reportType }}",
+                    "rightValue": "MONTHLY_4W",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Switch Tipe Report",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        4720,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_ID",
+          "mode": "id"
+        },
+        "name": "={{ '_TEMP_' + $('Normalisasi Input').first().json.body.fileName }}",
+        "options": {}
+      },
+      "name": "Template Mingguan 18 Kolom",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        4944,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_ID",
+          "mode": "id"
+        },
+        "name": "={{ '_TEMP_' + $('Normalisasi Input').first().json.body.fileName }}",
+        "options": {}
+      },
+      "name": "Template Harian 28 Kolom",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        4944,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $json.id + '/values/TEMPLATE!A1?valueInputOption=RAW' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: $('Normalisasi Input').first().json.body.tableData }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Suntik Data Nilai ke Template",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5168,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://docs.google.com/spreadsheets/d/' + $json.spreadsheetId + '/export?format=xlsx' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 180000
+        }
+      },
+      "name": "Render File Excel Asli",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5392,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Normalisasi Input').first().json.body.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_ID",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "name": "Simpan ke Folder Drive 1",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        5616,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Normalisasi Input').first().json.body.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_ID",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "name": "Simpan ke Folder Drive 2",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        5616,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $('Suntik Data Nilai ke Template').first().json.spreadsheetId }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {}
+      },
+      "name": "Bersihkan File Temp dari Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5616,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_ID",
+          "mode": "id"
+        },
+        "name": "={{ '_TEMP_' + $('Normalisasi Input').first().json.body.fileName }}",
+        "options": {}
+      },
+      "name": "Template Bulanan 4W",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        4944,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_ID",
+          "mode": "id"
+        },
+        "name": "={{ '_TEMP_' + $('Normalisasi Input').first().json.body.fileName }}",
+        "options": {}
+      },
+      "name": "Template Bulanan 5W",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        4944,
+        928
+      ]
+    }
+  ],
+  "nodeGroups": [],
+  "activeVersion": {
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "backup-excel-sheet",
+          "options": {}
+        },
+        "name": "Webhook Penerima Data (Menu Manual)",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [
+          4272,
+          1136
+        ]
+      },
+      {
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "cronExpression",
+                "expression": "0 5 * * *"
+              }
+            ]
+          }
+        },
+        "name": "Jadwal Harian 05:00",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          2928,
+          752
+        ],
+        "disabled": true
+      },
+      {
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "cronExpression",
+                "expression": "0 6 * * 0"
+              }
+            ]
+          }
+        },
+        "name": "Jadwal Mingguan Minggu 06:00",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          2928,
+          944
+        ]
+      },
+      {
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "cronExpression",
+                "expression": "0 7 7 * *"
+              }
+            ]
+          }
+        },
+        "name": "Jadwal Bulanan Tgl 7 07:00",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          2928,
+          1136
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "return [{ json: { reportType: 'DAILY' } }];"
+        },
+        "name": "Tipe Harian",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3152,
+          752
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "return [{ json: { reportType: 'WEEKLY' } }];"
+        },
+        "name": "Tipe Mingguan",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3152,
+          944
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "return [{ json: { reportType: 'MONTHLY' } }];"
+        },
+        "name": "Tipe Bulanan",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3152,
+          1136
+        ]
+      },
+      {
+        "parameters": {
+          "url": "https://www.googleapis.com/drive/v3/files",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "q",
+                "value": "'YOUR_GOOGLE_ID' in parents and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false"
+              },
+              {
+                "name": "fields",
+                "value": "files(id, name, modifiedTime)"
+              },
+              {
+                "name": "orderBy",
+                "value": "modifiedTime desc"
+              },
+              {
+                "name": "pageSize",
+                "value": "50"
+              }
+            ]
+          },
+          "options": {
+            "timeout": 120000
+          }
+        },
+        "name": "Cari File di Folder Master",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          3376,
+          944
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];\n\nlet reportType;\nfor (const n of ['Tipe Harian', 'Tipe Mingguan', 'Tipe Bulanan']) {\n  try {\n    const it = $(n).first();\n    if (it) { reportType = it.json.reportType; break; }\n  } catch (e) {}\n}\nif (!reportType) reportType = 'DAILY';\n\nconst now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));\nlet targetDate = now;\n\nif (reportType === 'DAILY') {\n  targetDate = new Date(now.getTime() - 24 * 3600 * 1000); // kemarin (T-1)\n} else if (reportType === 'WEEKLY') {\n  // Minggu awal dari pekan yang baru selesai (saat Minggu = H-7)\n  targetDate = new Date(now.getTime() - (now.getDay() + 7) * 24 * 3600 * 1000);\n} else if (reportType === 'MONTHLY') {\n  targetDate = new Date(now.getFullYear(), now.getMonth() - 1, 1); // bulan lalu\n}\n\nconst targetMonth = MONTHS[targetDate.getMonth()].toLowerCase();\nconst targetYear = String(targetDate.getFullYear());\nconst currentMonth = MONTHS[now.getMonth()].toLowerCase();\nconst currentYear = String(now.getFullYear());\n\nconst files = $input.first().json.files || [];\n\n// 1. Cari file spreadsheet di folder yang namanya memuat [BulanTarget] dan [TahunTarget]\nlet selected = files.find(f => {\n  const n = (f.name || '').toLowerCase();\n  return n.includes(targetMonth) && n.includes(targetYear);\n});\n\n// 2. Fallback: jika bulan lalu belum ada (misal testing di bulan berjalan), cari file bulan berjalan\nif (!selected) {\n  selected = files.find(f => {\n    const n = (f.name || '').toLowerCase();\n    return n.includes(currentMonth) && n.includes(currentYear);\n  });\n}\n\n// 3. Fallback: ambil file spreadsheet terbaru di folder\nif (!selected && files.length > 0) {\n  selected = files[0];\n}\n\nconst spreadsheetId = selected ? selected.id : 'YOUR_GOOGLE_ID';\nconst spreadsheetName = selected ? selected.name : 'Master Metering';\n\nreturn [{ json: {\n  spreadsheetId,\n  spreadsheetName,\n  reportType,\n  targetMonth,\n  targetYear\n} }];"
+        },
+        "name": "Pilih Spreadsheet Bulan Target",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3600,
+          944
+        ]
+      },
+      {
+        "parameters": {
+          "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $json.spreadsheetId + '?fields=sheets.properties.title' }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleSheetsOAuth2Api",
+          "options": {
+            "timeout": 120000
+          }
+        },
+        "name": "Ambil Daftar Nama Sheet",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          3824,
+          944
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const TEMPLATES = {\n  DAILY: 'YOUR_GOOGLE_ID',\n  WEEKLY: 'YOUR_GOOGLE_ID',\n  MONTHLY_5W: 'YOUR_GOOGLE_ID',\n  MONTHLY_4W: 'YOUR_GOOGLE_ID'\n};\nconst MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];\n\nconst meta = $('Pilih Spreadsheet Bulan Target').first().json;\nconst spreadsheetId = meta.spreadsheetId;\nlet reportType = meta.reportType;\n\nconst now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));\nconst titles = ($input.first().json.sheets || []).map(s => s.properties.title);\nconst low = t => String(t).trim().toLowerCase();\nconst pad = n => String(n).padStart(2, '0');\nlet sheetName = null;\n\nif (reportType === 'DAILY') {\n  const y = new Date(now.getTime() - 24 * 3600 * 1000);\n  const d = y.getDate(), m = y.getMonth() + 1, yr = y.getFullYear();\n  const cands = [\n    d + '/' + m + '/' + yr,\n    pad(d) + '/' + pad(m) + '/' + yr,\n    d + '-' + m + '-' + yr,\n    pad(d) + '-' + pad(m) + '-' + yr\n  ].map(low);\n  sheetName = titles.find(t => cands.includes(low(t))) || null;\n\n} else if (reportType === 'MONTHLY') {\n  const pm = new Date(now.getFullYear(), now.getMonth() - 1, 1);\n  const targetPrev = low(MONTHS[pm.getMonth()] + ' ' + pm.getFullYear());\n  const targetCurr = low(MONTHS[now.getMonth()] + ' ' + now.getFullYear());\n\n  sheetName = titles.find(t => low(t) === targetPrev)\n           || titles.find(t => low(t) === targetCurr)\n           || titles.find(t => MONTHS.some(m => low(t) === low(m + ' ' + now.getFullYear())))\n           || null;\n\n  // Cek apakah ada tab MINGGU 5 di workbook bulan ini\n  const hasMinggu5 = titles.some(t => {\n    const u = t.toUpperCase().trim();\n    return u.includes('MINGGU 5') || u.includes('MINGGU-5') || u.includes('MINGGU_5') || u.includes('WEEK 5');\n  });\n\n  reportType = hasMinggu5 ? 'MONTHLY_5W' : 'MONTHLY_4W';\n\n} else {\n  // Acuan selalu hari Minggu AWAL pekan yang baru selesai (saat Minggu = H-7)\n  const sun = new Date(now.getTime() - (now.getDay() + 7) * 24 * 3600 * 1000);\n  const w = Math.ceil(sun.getDate() / 7);\n  const m = sun.getMonth() + 1, yr = sun.getFullYear();\n  const tail = [\n    '/' + m + '/' + yr,\n    '/' + pad(m) + '/' + yr,\n    '-' + m + '-' + yr,\n    '-' + pad(m) + '-' + yr\n  ];\n  const key = 'MINGGU ' + w;\n\n  sheetName = titles.find(t => {\n    const u = t.toUpperCase();\n    const i = u.indexOf(key);\n    if (i < 0) return false;\n    const next = u.charAt(i + key.length);\n    if (next >= '0' && next <= '9') return false;\n    return tail.some(x => t.indexOf(x) >= 0);\n  }) || null;\n\n  if (!sheetName) {\n    throw new Error('Tab mingguan tidak ditemukan. Dicari: ' + key + ' ' + m + '/' + yr + '. Daftar sheet: ' + titles.slice(0, 60).join(' | '));\n  }\n}\n\nif (!sheetName) {\n  throw new Error('Sheet target tidak ditemukan untuk tipe ' + reportType + '. Daftar sheet: ' + titles.slice(0, 60).join(' | '));\n}\n\n// Bounded ranges\nconst RANGES = {\n  DAILY: 'A1:AB550',      // 28 kolom\n  WEEKLY: 'A1:R550',       // 18 kolom\n  MONTHLY_5W: 'A1:N550',   // 14 kolom (5 minggu)\n  MONTHLY_4W: 'A1:L550'    // 12 kolom (4 minggu)\n};\nconst targetRange = RANGES[reportType] || 'A1:AB550';\nconst fullRange = \"'\" + sheetName + \"'!\" + targetRange;\n\nconst ts = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + '_' + pad(now.getHours()) + '-' + pad(now.getMinutes());\nconst safe = sheetName.replace(/[\\/\\\\:*?\"<>|]/g, '-').trim();\n\nreturn [{ json: {\n  spreadsheetId,\n  sheetName,\n  range: fullRange,\n  reportType,\n  templateId: TEMPLATES[reportType] || TEMPLATES.MONTHLY_5W,\n  fileName: 'Laporan_' + safe + '_' + ts + '.xlsx'\n} }];"
+        },
+        "name": "Tentukan Nama Sheet",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4048,
+          944
+        ]
+      },
+      {
+        "parameters": {
+          "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}/values/{{ encodeURIComponent($json.range) }}?valueRenderOption=FORMATTED_VALUE",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleSheetsOAuth2Api",
+          "options": {
+            "timeout": 300000
+          }
+        },
+        "name": "Ambil Data Sheet Target",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          4272,
+          944
+        ],
+        "retryOnFail": true
+      },
+      {
+        "parameters": {
+          "jsCode": "const j = $input.first().json;\nif (j.body && j.body.tableData) {\n  return [{ json: j }];\n}\nconst t = $('Tentukan Nama Sheet').first().json;\nif (!j.values || j.values.length === 0) {\n  throw new Error('Sheet ' + t.sheetName + ' kosong, backup dibatalkan');\n}\nreturn [{ json: { body: {\n  spreadsheetId: t.spreadsheetId,\n  sheetName: t.sheetName,\n  reportType: t.reportType,\n  templateId: t.templateId,\n  fileName: t.fileName,\n  tableData: j.values || []\n} } }];"
+        },
+        "name": "Normalisasi Input",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4496,
+          944
+        ]
+      },
+      {
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 1
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.body.reportType }}",
+                      "rightValue": "WEEKLY",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 1
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.body.reportType }}",
+                      "rightValue": "MONTHLY_5W",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 1
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.body.reportType }}",
+                      "rightValue": "DAILY",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 1
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.body.reportType }}",
+                      "rightValue": "MONTHLY_4W",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              }
+            ]
+          },
+          "options": {}
+        },
+        "name": "Switch Tipe Report",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3,
+        "position": [
+          4720,
+          912
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "copy",
+          "fileId": {
+            "__rl": true,
+            "value": "YOUR_GOOGLE_ID",
+            "mode": "id"
+          },
+          "name": "={{ '_TEMP_' + $('Normalisasi Input').first().json.body.fileName }}",
+          "options": {}
+        },
+        "name": "Template Mingguan 18 Kolom",
+        "type": "n8n-nodes-base.googleDrive",
+        "typeVersion": 3,
+        "position": [
+          4944,
+          752
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "copy",
+          "fileId": {
+            "__rl": true,
+            "value": "YOUR_GOOGLE_ID",
+            "mode": "id"
+          },
+          "name": "={{ '_TEMP_' + $('Normalisasi Input').first().json.body.fileName }}",
+          "options": {}
+        },
+        "name": "Template Harian 28 Kolom",
+        "type": "n8n-nodes-base.googleDrive",
+        "typeVersion": 3,
+        "position": [
+          4944,
+          1136
+        ]
+      },
+      {
+        "parameters": {
+          "method": "PUT",
+          "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $json.id + '/values/TEMPLATE!A1?valueInputOption=RAW' }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleSheetsOAuth2Api",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ values: $('Normalisasi Input').first().json.body.tableData }) }}",
+          "options": {
+            "timeout": 120000
+          }
+        },
+        "name": "Suntik Data Nilai ke Template",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          5168,
+          1040
+        ]
+      },
+      {
+        "parameters": {
+          "url": "={{ 'https://docs.google.com/spreadsheets/d/' + $json.spreadsheetId + '/export?format=xlsx' }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleSheetsOAuth2Api",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "file"
+              }
+            },
+            "timeout": 180000
+          }
+        },
+        "name": "Render File Excel Asli",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          5392,
+          1040
+        ]
+      },
+      {
+        "parameters": {
+          "name": "={{ $('Normalisasi Input').first().json.body.fileName }}",
+          "driveId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "YOUR_GOOGLE_ID",
+            "mode": "id"
+          },
+          "options": {}
+        },
+        "name": "Simpan ke Folder Drive 1",
+        "type": "n8n-nodes-base.googleDrive",
+        "typeVersion": 3,
+        "position": [
+          5616,
+          752
+        ]
+      },
+      {
+        "parameters": {
+          "name": "={{ $('Normalisasi Input').first().json.body.fileName }}",
+          "driveId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "YOUR_GOOGLE_ID",
+            "mode": "id"
+          },
+          "options": {}
+        },
+        "name": "Simpan ke Folder Drive 2",
+        "type": "n8n-nodes-base.googleDrive",
+        "typeVersion": 3,
+        "position": [
+          5616,
+          1136
+        ]
+      },
+      {
+        "parameters": {
+          "method": "DELETE",
+          "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $('Suntik Data Nilai ke Template').first().json.spreadsheetId }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleDriveOAuth2Api",
+          "options": {}
+        },
+        "name": "Bersihkan File Temp dari Drive",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          5616,
+          944
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "copy",
+          "fileId": {
+            "__rl": true,
+            "value": "YOUR_GOOGLE_ID",
+            "mode": "id"
+          },
+          "name": "={{ '_TEMP_' + $('Normalisasi Input').first().json.body.fileName }}",
+          "options": {}
+        },
+        "name": "Template Bulanan 4W",
+        "type": "n8n-nodes-base.googleDrive",
+        "typeVersion": 3,
+        "position": [
+          4944,
+          1328
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "copy",
+          "fileId": {
+            "__rl": true,
+            "value": "YOUR_GOOGLE_ID",
+            "mode": "id"
+          },
+          "name": "={{ '_TEMP_' + $('Normalisasi Input').first().json.body.fileName }}",
+          "options": {}
+        },
+        "name": "Template Bulanan 5W",
+        "type": "n8n-nodes-base.googleDrive",
+        "typeVersion": 3,
+        "position": [
+          4944,
+          928
+        ]
+      }
+    ],
+    "connections": {
+      "Webhook Penerima Data (Menu Manual)": {
+        "main": [
+          [
+            {
+              "node": "Normalisasi Input",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Jadwal Harian 05:00": {
+        "main": [
+          [
+            {
+              "node": "Tipe Harian",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Jadwal Mingguan Minggu 06:00": {
+        "main": [
+          [
+            {
+              "node": "Tipe Mingguan",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Jadwal Bulanan Tgl 7 07:00": {
+        "main": [
+          [
+            {
+              "node": "Tipe Bulanan",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Tipe Harian": {
+        "main": [
+          [
+            {
+              "node": "Cari File di Folder Master",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Tipe Mingguan": {
+        "main": [
+          [
+            {
+              "node": "Cari File di Folder Master",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Tipe Bulanan": {
+        "main": [
+          [
+            {
+              "node": "Cari File di Folder Master",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Cari File di Folder Master": {
+        "main": [
+          [
+            {
+              "node": "Pilih Spreadsheet Bulan Target",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Pilih Spreadsheet Bulan Target": {
+        "main": [
+          [
+            {
+              "node": "Ambil Daftar Nama Sheet",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ambil Daftar Nama Sheet": {
+        "main": [
+          [
+            {
+              "node": "Tentukan Nama Sheet",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Tentukan Nama Sheet": {
+        "main": [
+          [
+            {
+              "node": "Ambil Data Sheet Target",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ambil Data Sheet Target": {
+        "main": [
+          [
+            {
+              "node": "Normalisasi Input",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Normalisasi Input": {
+        "main": [
+          [
+            {
+              "node": "Switch Tipe Report",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Switch Tipe Laporan": {
+        "main": [
+          [
+            {
+              "node": "Template Mingguan 18 Kolom",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Template Bulanan 5W",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Template Harian 28 Kolom",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Template Bulanan 4W",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Template Mingguan 18 Kolom": {
+        "main": [
+          [
+            {
+              "node": "Suntik Data Nilai ke Template",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Template Harian 28 Kolom": {
+        "main": [
+          [
+            {
+              "node": "Suntik Data Nilai ke Template",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Suntik Data Nilai ke Template": {
+        "main": [
+          [
+            {
+              "node": "Render File Excel Asli",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Render File Excel Asli": {
+        "main": [
+          [
+            {
+              "node": "Simpan ke Folder Drive 1",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Simpan ke Folder Drive 2",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Bersihkan File Temp dari Drive",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Template Bulanan 4W": {
+        "main": [
+          [
+            {
+              "node": "Suntik Data Nilai ke Template",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Template Bulanan 5W": {
+        "main": [
+          [
+            {
+              "node": "Suntik Data Nilai ke Template",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": []
+  },
+  "parentFolderId": null,
+  "canExecute": true
+}

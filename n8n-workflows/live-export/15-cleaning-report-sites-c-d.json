@@ -1,0 +1,1888 @@
+{
+  "name": "Cleaning Report (Sites C-D)",
+  "active": false,
+  "triggerCount": 1,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare Incoming Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Incoming Data": {
+      "main": [
+        [
+          {
+            "node": "Copy Template Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Template Doc": {
+      "main": [
+        [
+          {
+            "node": "Build Text Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Text Requests": {
+      "main": [
+        [
+          {
+            "node": "Replace Text Placeholders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace Text Placeholders": {
+      "main": [
+        [
+          {
+            "node": "Get Document Structure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Document Structure": {
+      "main": [
+        [
+          {
+            "node": "Build Image Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Image Requests": {
+      "main": [
+        [
+          {
+            "node": "Insert Images",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Images": {
+      "main": [
+        [
+          {
+            "node": "Export PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export PDF": {
+      "main": [
+        [
+          {
+            "node": "Upload PDF to Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload PDF to Drive": {
+      "main": [
+        [
+          {
+            "node": "Trash Temp Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trash Temp Doc": {
+      "main": [
+        [
+          {
+            "node": "Prepare Sheet Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Sheet Update": {
+      "main": [
+        [
+          {
+            "node": "Update Sheet Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cleaning-report-webhook",
+        "options": {}
+      },
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        96,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "let payload = $json.body || $json || {};\nif (typeof payload === 'string') {\n  try { payload = JSON.parse(payload); } catch (e) {}\n}\nconst row = payload.data || {};\n\nfunction hasValue(v) {\n  return v !== undefined && v !== null && String(v).trim() !== '';\n}\n\nfunction getField(name) {\n  const keys = Object.keys(row);\n  if (Object.prototype.hasOwnProperty.call(row, name) && hasValue(row[name])) {\n    return row[name];\n  }\n  const matchedKeys = keys.filter(k => String(k).trim() === String(name).trim());\n  for (const k of matchedKeys) {\n    if (hasValue(row[k])) return row[k];\n  }\n  if (Object.prototype.hasOwnProperty.call(row, name)) return row[name];\n  if (matchedKeys.length) return row[matchedKeys[0]];\n  return '';\n}\n\nfunction getFileId(url) {\n  if (!url) return '';\n  const match = String(url).match(/[-\\w]{25,}/);\n  return match ? match[0] : '';\n}\n\nfunction safeText(value) {\n  return String(value || '')\n    .trim()\n    .replace(/[\\\\/:*?\"<>|]/g, '')\n    .replace(/\\s+/g, ' ');\n}\n\nfunction formatTanggal(value) {\n  if (!value) return '';\n  if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value)) {\n    const dd = String(value.getDate()).padStart(2, '0');\n    const mm = String(value.getMonth() + 1).padStart(2, '0');\n    const yyyy = value.getFullYear();\n    return `${dd}-${mm}-${yyyy}`;\n  }\n  const str = String(value).trim();\n  const mdyTime = str.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})(?:\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?$/);\n  if (mdyTime) {\n    const mm = String(mdyTime[1]).padStart(2, '0');\n    const dd = String(mdyTime[2]).padStart(2, '0');\n    const yyyy = mdyTime[3];\n    return `${dd}-${mm}-${yyyy}`;\n  }\n  const dmyTime = str.match(/^(\\d{1,2})-(\\d{1,2})-(\\d{4})(?:\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?$/);\n  if (dmyTime) {\n    const dd = String(dmyTime[1]).padStart(2, '0');\n    const mm = String(dmyTime[2]).padStart(2, '0');\n    const yyyy = dmyTime[3];\n    return `${dd}-${mm}-${yyyy}`;\n  }\n  const dateOnly = str.split(' ')[0];\n  return dateOnly.replace(/\\//g, '-').replace(/\\s+/g, ' ');\n}\n\nfunction formatJamNowJakarta() {\n  const parts = new Intl.DateTimeFormat('en-GB', {\n    timeZone: 'Asia/Jakarta',\n    hour: '2-digit',\n    minute: '2-digit',\n    second: '2-digit',\n    hour12: false,\n  }).formatToParts(new Date());\n  const hh = parts.find(p => p.type === 'hour')?.value || '00';\n  const mm = parts.find(p => p.type === 'minute')?.value || '00';\n  const ss = parts.find(p => p.type === 'second')?.value || '00';\n  return `${hh}.${mm}.${ss}`;\n}\n\nconst lokasi = getField('Site') || getField('Lokasi Site');\nconst kegiatan = getField('Kegiatan');\nconst tanggalRaw =\n  getField('Tanggal Kunjungan Cleaning') ||\n  getField('Tanggal Kunjungan') ||\n  getField('Tanggal Kunjungan ');\nconst tanggalKunjunganCleaning = formatTanggal(tanggalRaw);\nconst teknisi = getField('Nama Teknisi');\nconst keterangan = getField('Keterangan Kunjungan') || getField('Keterangan');\nconst deskripsi = getField('Deskripsi Pekerjaan');\n\nlet matchTimestamp =\n  getField('Timestamp') ||\n  getField('timestamp') ||\n  getField('Waktu') ||\n  getField('Created At') ||\n  getField('Tanggal Submit') ||\n  '';\n\nif (!matchTimestamp) {\n  matchTimestamp = new Date().toISOString();\n}\n\nconst textPlaceholders = {\n  '<<Lokasi>>': String(lokasi || ''),\n  '<<Tanggal Kunjungan Cleaning>>': String(tanggalKunjunganCleaning || ''),\n  '<<Teknisi>>': String(teknisi || ''),\n  '<<Kegiatan>>': String(kegiatan || ''),\n  '<<Keterangan>>': String(keterangan || ''),\n  '<<Deskripsi>>': String(deskripsi || ''),\n};\n\n// PRINSIP PENGISIAN MENGALIR: Semua foto mengisi slot berurutan dari <<B1>> s/d <<A5>>\nconst before = [\n  getFileId(getField('BFlink1')),\n  getFileId(getField('BFlink2')),\n  getFileId(getField('BFlink3')),\n  getFileId(getField('BFlink4')),\n  getFileId(getField('BFlink5')),\n].filter(Boolean);\n\nconst saat = [\n  getFileId(getField('Slink1')),\n  getFileId(getField('Slink2')),\n  getFileId(getField('Slink3')),\n  getFileId(getField('Slink4')),\n  getFileId(getField('Slink5')),\n].filter(Boolean);\n\nconst after = [\n  getFileId(getField('Alink1')),\n  getFileId(getField('Alink2')),\n  getFileId(getField('Alink3')),\n  getFileId(getField('Alink4')),\n  getFileId(getField('Alink5')),\n].filter(Boolean);\n\nconst mergedImages = [...before, ...saat, ...after];\n\nconst orderedPlaceholders = [\n  '<<B1>>', '<<B2>>', '<<B3>>',\n  '<<B4>>', '<<B5>>', '<<S1>>',\n  '<<S2>>', '<<S3>>', '<<S4>>',\n  '<<S5>>', '<<A1>>', '<<A2>>',\n  '<<A3>>', '<<A4>>', '<<A5>>'\n];\n\nconst imagePlaceholders = orderedPlaceholders.map((placeholder, index) => {\n  const fileId = mergedImages[index] || '';\n  return {\n    placeholder,\n    fileId,\n    publicImageUrl: fileId\n      ? `https://lh3.googleusercontent.com/d/${fileId}`\n      : '',\n  };\n});\n\nconst reportName = safeText(\n  `Report Cleaning ${lokasi} ${tanggalKunjunganCleaning} ${formatJamNowJakarta()}`\n);\n\nreturn [{\n  json: {\n    config: {\n      templateDocId: 'YOUR_GOOGLE_ID',\n      outputDocFolderId: 'YOUR_GOOGLE_ID'\n    },\n    reportName,\n    textPlaceholders,\n    imagePlaceholders,\n    matchTimestamp,\n    lokasi,\n    kegiatan,\n    tanggalKunjunganCleaning,\n    teknisi,\n    keterangan,\n    deskripsi,\n    rowNumber: payload.rowNumber || '',\n    executionLockId: payload.executionLockId || '',\n    originalRow: row\n  }\n}];"
+      },
+      "name": "Prepare Incoming Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{$json.config.templateDocId}}/copy?supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.reportName, parents: [$json.config.outputDocFolderId] }) }}",
+        "options": {}
+      },
+      "name": "Copy Template Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $items('Prepare Incoming Data', 0, 0)[0].json;\nconst textPlaceholders = base.textPlaceholders || {};\nconst imagePlaceholders = base.imagePlaceholders || [];\nconst requests = [];\n\nfor (const [placeholder, value] of Object.entries(textPlaceholders)) {\n  requests.push({\n    replaceAllText: {\n      containsText: { text: placeholder, matchCase: true },\n      replaceText: value == null ? '' : String(value),\n    },\n  });\n}\n\nif (requests.length === 0) {\n  requests.push({\n    replaceAllText: {\n      containsText: { text: '[[NOOP_EMPTY]]', matchCase: true },\n      replaceText: '',\n    },\n  });\n}\n\nreturn [{\n  json: {\n    documentId: $json.id,\n    docUrl: `https://docs.google.com/document/d/${$json.id}/edit`,\n    reportName: base.reportName,\n    imagePlaceholders,\n    matchTimestamp: base.matchTimestamp,\n    requests,\n  }\n}];"
+      },
+      "name": "Build Text Requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://docs.googleapis.com/v1/documents/{{$json.documentId}}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: $json.requests }) }}",
+        "options": {}
+      },
+      "name": "Replace Text Placeholders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        992,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://docs.googleapis.com/v1/documents/{{$items('Build Text Requests', 0, 0)[0].json.documentId}}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "options": {}
+      },
+      "name": "Get Document Structure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1216,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const document = $json;\nconst base = $items('Build Text Requests', 0, 0)[0].json;\nconst imagePlaceholders = Array.isArray(base.imagePlaceholders) ? base.imagePlaceholders : [];\nconst textElements = [];\n\nfunction scan(elements = []) {\n  for (const el of elements) {\n    if (el.paragraph?.elements) {\n      for (const pe of el.paragraph.elements) {\n        const content = pe.textRun?.content || '';\n        if (content) {\n          textElements.push({\n            startIndex: pe.startIndex,\n            endIndex: pe.endIndex,\n            content,\n          });\n        }\n      }\n    }\n    if (el.table?.tableRows) {\n      for (const row of el.table.tableRows || []) {\n        for (const cell of row.tableCells || []) {\n          scan(cell.content || []);\n        }\n      }\n    }\n    if (el.tableOfContents?.content) {\n      scan(el.tableOfContents.content || []);\n    }\n  }\n}\n\nscan(document.body?.content || []);\n\nconst allTokens = [];\nfor (const t of textElements) {\n  const regex = /<<[^>]+>>/g;\n  let m;\n  while ((m = regex.exec(t.content)) !== null) {\n    allTokens.push({\n      text: m[0],\n      startIndex: t.startIndex + m.index,\n      endIndex: t.startIndex + m.index + m[0].length,\n    });\n  }\n}\n\nconst imageMap = {};\nfor (const item of imagePlaceholders) {\n  if (item?.placeholder) {\n    imageMap[item.placeholder] = item.publicImageUrl || '';\n  }\n}\n\nconst requests = [];\nallTokens.sort((a, b) => b.startIndex - a.startIndex);\n\nfor (const token of allTokens) {\n  const imageUrl = imageMap[token.text] || '';\n\n  requests.push({\n    deleteContentRange: {\n      range: {\n        startIndex: token.startIndex,\n        endIndex: token.endIndex,\n      },\n    },\n  });\n\n  if (imageUrl) {\n    requests.push({\n      insertInlineImage: {\n        location: { index: token.startIndex },\n        uri: imageUrl,\n        objectSize: {\n          width: { magnitude: 150, unit: 'PT' },\n          height: { magnitude: 150, unit: 'PT' },\n        },\n      },\n    });\n  }\n}\n\nif (requests.length === 0) {\n  requests.push({\n    replaceAllText: {\n      containsText: { text: '[[NOOP_EMPTY_IMG]]', matchCase: true },\n      replaceText: '',\n    },\n  });\n}\n\nreturn [{\n  json: {\n    documentId: base.documentId,\n    docUrl: base.docUrl,\n    reportName: base.reportName,\n    matchTimestamp: base.matchTimestamp,\n    requests,\n  }\n}];"
+      },
+      "name": "Build Image Requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://docs.googleapis.com/v1/documents/{{$json.documentId}}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: $json.requests }) }}",
+        "options": {}
+      },
+      "name": "Insert Images",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1664,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://www.googleapis.com/drive/v3/files/{{$json.documentId}}/export?mimeType=application/pdf",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "name": "Export PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1888,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "name": "={{$node[\"Build Image Requests\"].json.reportName + '.pdf'}}",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_ID",
+          "mode": "list",
+          "cachedResultName": "Output PDF",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/YOUR_GOOGLE_ID"
+        },
+        "options": {}
+      },
+      "name": "Upload PDF to Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2112,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{\"https://www.googleapis.com/drive/v3/files/\" + $node[\"Build Image Requests\"].json.documentId + \"?supportsAllDrives=true\"}}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ trashed: true }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2336,
+        32
+      ],
+      "name": "Trash Temp Doc"
+    },
+    {
+      "parameters": {
+        "jsCode": "const reportName = $node[\"Build Image Requests\"].json.reportName;\nconst matchTimestamp = $node[\"Build Image Requests\"].json.matchTimestamp;\nconst now = new Date().toISOString();\nconst executionLockId = $node[\"Prepare Incoming Data\"].json.executionLockId || '';\n\n// Ambil file PDF yang valid dari node Upload PDF to Drive\nconst uploadPdfNode = $node[\"Upload PDF to Drive\"].json;\n\nlet pdfUrl = '';\nif (uploadPdfNode.webViewLink) {\n  pdfUrl = uploadPdfNode.webViewLink;\n} else if (uploadPdfNode.id) {\n  pdfUrl = `https://drive.google.com/file/d/${uploadPdfNode.id}/view`;\n}\n\nreturn [{\n  json: {\n    Timestamp: matchTimestamp,\n    'Status Report': 'DONE',\n    'Nama File Report': reportName + '.pdf',\n    'Link Doc': '',\n    'Link PDF': pdfUrl,\n    'Execution Lock ID': executionLockId,\n    'Waktu Proses': now\n  }\n}];"
+      },
+      "name": "Prepare Sheet Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2560,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_ID",
+          "mode": "list",
+          "cachedResultName": "Master Cleaning SIte Visit",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 747923074,
+          "mode": "list",
+          "cachedResultName": "Form Responses 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_ID/edit#gid=YOUR_NUMERIC_ID"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{$json['Timestamp']}}",
+            "Status Laporan": "={{$json['Status Report']}}",
+            "Nama File Laporan": "={{$json['Nama File Report']}}",
+            "Link Doc": "={{$json['Link Doc']}}",
+            "Link PDF": "={{$json['Link PDF']}}",
+            "Waktu Proses": "={{$json['Waktu Proses']}}",
+            "Execution Lock ID": "={{$json['Execution Lock ID']}}",
+            "row_number": 0
+          },
+          "matchingColumns": [
+            "Timestamp"
+          ],
+          "schema": [
+            {
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "Site",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Tanggal Kunjungan Cleaning",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Nama Teknisi",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Kegiatan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Keterangan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Deskripsi Pekerjaan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Before Pembersihan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Saat Pembersihan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "After Pembersihan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Tanggal Kunjungan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Nama",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Instansi",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Keperluan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Tanggal Penggunaan Generator",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Kondisi",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Hours Utility Trip OFF",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Hours Utility ON",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Start Hour Pemanasan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Stop Hour Pemanasan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Before1",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Before2",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Before3",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Before4",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Before5",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "BFlink1",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "BFlink2",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "BFlink3",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "BFlink4",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "BFlink5",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Saat1",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Saat2",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Saat3",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Saat4",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Saat5",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Slink1",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Slink2",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Slink3",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Slink4",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Slink5",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "After1",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "After2",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "After3",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "After4",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "After5",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Alink1",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Alink2",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Alink3",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Alink4",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Alink5",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Merged Doc ID - Cleaning",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Merged Doc URL - Cleaning",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Link to merged Doc - Cleaning",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Document Merge Status - Cleaning",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Status Report",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "Nama File Report",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "Link Doc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "Waktu Proses",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "ID Report",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "displayName": "Execution Lock ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "Link PDF",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Update Sheet Status",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2784,
+        32
+      ]
+    }
+  ],
+  "nodeGroups": [],
+  "activeVersion": {
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "cleaning-report-webhook",
+          "options": {}
+        },
+        "name": "Webhook Trigger",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [
+          96,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "let payload = $json.body || $json || {};\nif (typeof payload === 'string') {\n  try { payload = JSON.parse(payload); } catch (e) {}\n}\nconst row = payload.data || {};\n\nfunction hasValue(v) {\n  return v !== undefined && v !== null && String(v).trim() !== '';\n}\n\nfunction getField(name) {\n  const keys = Object.keys(row);\n  if (Object.prototype.hasOwnProperty.call(row, name) && hasValue(row[name])) {\n    return row[name];\n  }\n  const matchedKeys = keys.filter(k => String(k).trim() === String(name).trim());\n  for (const k of matchedKeys) {\n    if (hasValue(row[k])) return row[k];\n  }\n  if (Object.prototype.hasOwnProperty.call(row, name)) return row[name];\n  if (matchedKeys.length) return row[matchedKeys[0]];\n  return '';\n}\n\nfunction getFileId(url) {\n  if (!url) return '';\n  const match = String(url).match(/[-\\w]{25,}/);\n  return match ? match[0] : '';\n}\n\nfunction safeText(value) {\n  return String(value || '')\n    .trim()\n    .replace(/[\\\\/:*?\"<>|]/g, '')\n    .replace(/\\s+/g, ' ');\n}\n\nfunction formatTanggal(value) {\n  if (!value) return '';\n  if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value)) {\n    const dd = String(value.getDate()).padStart(2, '0');\n    const mm = String(value.getMonth() + 1).padStart(2, '0');\n    const yyyy = value.getFullYear();\n    return `${dd}-${mm}-${yyyy}`;\n  }\n  const str = String(value).trim();\n  const mdyTime = str.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})(?:\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?$/);\n  if (mdyTime) {\n    const mm = String(mdyTime[1]).padStart(2, '0');\n    const dd = String(mdyTime[2]).padStart(2, '0');\n    const yyyy = mdyTime[3];\n    return `${dd}-${mm}-${yyyy}`;\n  }\n  const dmyTime = str.match(/^(\\d{1,2})-(\\d{1,2})-(\\d{4})(?:\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?$/);\n  if (dmyTime) {\n    const dd = String(dmyTime[1]).padStart(2, '0');\n    const mm = String(dmyTime[2]).padStart(2, '0');\n    const yyyy = dmyTime[3];\n    return `${dd}-${mm}-${yyyy}`;\n  }\n  const dateOnly = str.split(' ')[0];\n  return dateOnly.replace(/\\//g, '-').replace(/\\s+/g, ' ');\n}\n\nfunction formatJamNowJakarta() {\n  const parts = new Intl.DateTimeFormat('en-GB', {\n    timeZone: 'Asia/Jakarta',\n    hour: '2-digit',\n    minute: '2-digit',\n    second: '2-digit',\n    hour12: false,\n  }).formatToParts(new Date());\n  const hh = parts.find(p => p.type === 'hour')?.value || '00';\n  const mm = parts.find(p => p.type === 'minute')?.value || '00';\n  const ss = parts.find(p => p.type === 'second')?.value || '00';\n  return `${hh}.${mm}.${ss}`;\n}\n\nconst lokasi = getField('Site') || getField('Lokasi Site');\nconst kegiatan = getField('Kegiatan');\nconst tanggalRaw =\n  getField('Tanggal Kunjungan Cleaning') ||\n  getField('Tanggal Kunjungan') ||\n  getField('Tanggal Kunjungan ');\nconst tanggalKunjunganCleaning = formatTanggal(tanggalRaw);\nconst teknisi = getField('Nama Teknisi');\nconst keterangan = getField('Keterangan Kunjungan') || getField('Keterangan');\nconst deskripsi = getField('Deskripsi Pekerjaan');\n\nlet matchTimestamp =\n  getField('Timestamp') ||\n  getField('timestamp') ||\n  getField('Waktu') ||\n  getField('Created At') ||\n  getField('Tanggal Submit') ||\n  '';\n\nif (!matchTimestamp) {\n  matchTimestamp = new Date().toISOString();\n}\n\nconst textPlaceholders = {\n  '<<Lokasi>>': String(lokasi || ''),\n  '<<Tanggal Kunjungan Cleaning>>': String(tanggalKunjunganCleaning || ''),\n  '<<Teknisi>>': String(teknisi || ''),\n  '<<Kegiatan>>': String(kegiatan || ''),\n  '<<Keterangan>>': String(keterangan || ''),\n  '<<Deskripsi>>': String(deskripsi || ''),\n};\n\n// PRINSIP PENGISIAN MENGALIR: Semua foto mengisi slot berurutan dari <<B1>> s/d <<A5>>\nconst before = [\n  getFileId(getField('BFlink1')),\n  getFileId(getField('BFlink2')),\n  getFileId(getField('BFlink3')),\n  getFileId(getField('BFlink4')),\n  getFileId(getField('BFlink5')),\n].filter(Boolean);\n\nconst saat = [\n  getFileId(getField('Slink1')),\n  getFileId(getField('Slink2')),\n  getFileId(getField('Slink3')),\n  getFileId(getField('Slink4')),\n  getFileId(getField('Slink5')),\n].filter(Boolean);\n\nconst after = [\n  getFileId(getField('Alink1')),\n  getFileId(getField('Alink2')),\n  getFileId(getField('Alink3')),\n  getFileId(getField('Alink4')),\n  getFileId(getField('Alink5')),\n].filter(Boolean);\n\nconst mergedImages = [...before, ...saat, ...after];\n\nconst orderedPlaceholders = [\n  '<<B1>>', '<<B2>>', '<<B3>>',\n  '<<B4>>', '<<B5>>', '<<S1>>',\n  '<<S2>>', '<<S3>>', '<<S4>>',\n  '<<S5>>', '<<A1>>', '<<A2>>',\n  '<<A3>>', '<<A4>>', '<<A5>>'\n];\n\nconst imagePlaceholders = orderedPlaceholders.map((placeholder, index) => {\n  const fileId = mergedImages[index] || '';\n  return {\n    placeholder,\n    fileId,\n    publicImageUrl: fileId\n      ? `https://lh3.googleusercontent.com/d/${fileId}`\n      : '',\n  };\n});\n\nconst reportName = safeText(\n  `Report Cleaning ${lokasi} ${tanggalKunjunganCleaning} ${formatJamNowJakarta()}`\n);\n\nreturn [{\n  json: {\n    config: {\n      templateDocId: 'YOUR_GOOGLE_ID',\n      outputDocFolderId: 'YOUR_GOOGLE_ID'\n    },\n    reportName,\n    textPlaceholders,\n    imagePlaceholders,\n    matchTimestamp,\n    lokasi,\n    kegiatan,\n    tanggalKunjunganCleaning,\n    teknisi,\n    keterangan,\n    deskripsi,\n    rowNumber: payload.rowNumber || '',\n    executionLockId: payload.executionLockId || '',\n    originalRow: row\n  }\n}];"
+        },
+        "name": "Prepare Incoming Data",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          320,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "=https://www.googleapis.com/drive/v3/files/{{$json.config.templateDocId}}/copy?supportsAllDrives=true",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleOAuth2Api",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ name: $json.reportName, parents: [$json.config.outputDocFolderId] }) }}",
+          "options": {}
+        },
+        "name": "Copy Template Doc",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          544,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const base = $items('Prepare Incoming Data', 0, 0)[0].json;\nconst textPlaceholders = base.textPlaceholders || {};\nconst imagePlaceholders = base.imagePlaceholders || [];\nconst requests = [];\n\nfor (const [placeholder, value] of Object.entries(textPlaceholders)) {\n  requests.push({\n    replaceAllText: {\n      containsText: { text: placeholder, matchCase: true },\n      replaceText: value == null ? '' : String(value),\n    },\n  });\n}\n\nif (requests.length === 0) {\n  requests.push({\n    replaceAllText: {\n      containsText: { text: '[[NOOP_EMPTY]]', matchCase: true },\n      replaceText: '',\n    },\n  });\n}\n\nreturn [{\n  json: {\n    documentId: $json.id,\n    docUrl: `https://docs.google.com/document/d/${$json.id}/edit`,\n    reportName: base.reportName,\n    imagePlaceholders,\n    matchTimestamp: base.matchTimestamp,\n    requests,\n  }\n}];"
+        },
+        "name": "Build Text Requests",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          768,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "=https://docs.googleapis.com/v1/documents/{{$json.documentId}}:batchUpdate",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleOAuth2Api",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ requests: $json.requests }) }}",
+          "options": {}
+        },
+        "name": "Replace Text Placeholders",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          992,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "url": "=https://docs.googleapis.com/v1/documents/{{$items('Build Text Requests', 0, 0)[0].json.documentId}}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleOAuth2Api",
+          "options": {}
+        },
+        "name": "Get Document Structure",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1216,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const document = $json;\nconst base = $items('Build Text Requests', 0, 0)[0].json;\nconst imagePlaceholders = Array.isArray(base.imagePlaceholders) ? base.imagePlaceholders : [];\nconst textElements = [];\n\nfunction scan(elements = []) {\n  for (const el of elements) {\n    if (el.paragraph?.elements) {\n      for (const pe of el.paragraph.elements) {\n        const content = pe.textRun?.content || '';\n        if (content) {\n          textElements.push({\n            startIndex: pe.startIndex,\n            endIndex: pe.endIndex,\n            content,\n          });\n        }\n      }\n    }\n    if (el.table?.tableRows) {\n      for (const row of el.table.tableRows || []) {\n        for (const cell of row.tableCells || []) {\n          scan(cell.content || []);\n        }\n      }\n    }\n    if (el.tableOfContents?.content) {\n      scan(el.tableOfContents.content || []);\n    }\n  }\n}\n\nscan(document.body?.content || []);\n\nconst allTokens = [];\nfor (const t of textElements) {\n  const regex = /<<[^>]+>>/g;\n  let m;\n  while ((m = regex.exec(t.content)) !== null) {\n    allTokens.push({\n      text: m[0],\n      startIndex: t.startIndex + m.index,\n      endIndex: t.startIndex + m.index + m[0].length,\n    });\n  }\n}\n\nconst imageMap = {};\nfor (const item of imagePlaceholders) {\n  if (item?.placeholder) {\n    imageMap[item.placeholder] = item.publicImageUrl || '';\n  }\n}\n\nconst requests = [];\nallTokens.sort((a, b) => b.startIndex - a.startIndex);\n\nfor (const token of allTokens) {\n  const imageUrl = imageMap[token.text] || '';\n\n  requests.push({\n    deleteContentRange: {\n      range: {\n        startIndex: token.startIndex,\n        endIndex: token.endIndex,\n      },\n    },\n  });\n\n  if (imageUrl) {\n    requests.push({\n      insertInlineImage: {\n        location: { index: token.startIndex },\n        uri: imageUrl,\n        objectSize: {\n          width: { magnitude: 150, unit: 'PT' },\n          height: { magnitude: 150, unit: 'PT' },\n        },\n      },\n    });\n  }\n}\n\nif (requests.length === 0) {\n  requests.push({\n    replaceAllText: {\n      containsText: { text: '[[NOOP_EMPTY_IMG]]', matchCase: true },\n      replaceText: '',\n    },\n  });\n}\n\nreturn [{\n  json: {\n    documentId: base.documentId,\n    docUrl: base.docUrl,\n    reportName: base.reportName,\n    matchTimestamp: base.matchTimestamp,\n    requests,\n  }\n}];"
+        },
+        "name": "Build Image Requests",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1440,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "=https://docs.googleapis.com/v1/documents/{{$json.documentId}}:batchUpdate",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleOAuth2Api",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ requests: $json.requests }) }}",
+          "options": {}
+        },
+        "name": "Insert Images",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1664,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "url": "=https://www.googleapis.com/drive/v3/files/{{$json.documentId}}/export?mimeType=application/pdf",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleOAuth2Api",
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "file"
+              }
+            }
+          }
+        },
+        "name": "Export PDF",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1888,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "name": "={{$node[\"Build Image Requests\"].json.reportName + '.pdf'}}",
+          "driveId": {
+            "__rl": true,
+            "value": "My Drive",
+            "mode": "list",
+            "cachedResultName": "My Drive",
+            "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "YOUR_GOOGLE_ID",
+            "mode": "list",
+            "cachedResultName": "Output PDF",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/YOUR_GOOGLE_ID"
+          },
+          "options": {}
+        },
+        "name": "Upload PDF to Drive",
+        "type": "n8n-nodes-base.googleDrive",
+        "typeVersion": 3,
+        "position": [
+          2112,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "method": "PATCH",
+          "url": "={{\"https://www.googleapis.com/drive/v3/files/\" + $node[\"Build Image Requests\"].json.documentId + \"?supportsAllDrives=true\"}}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleOAuth2Api",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ trashed: true }) }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.4,
+        "position": [
+          2336,
+          32
+        ],
+        "name": "Trash Temp Doc"
+      },
+      {
+        "parameters": {
+          "jsCode": "const reportName = $node[\"Build Image Requests\"].json.reportName;\nconst matchTimestamp = $node[\"Build Image Requests\"].json.matchTimestamp;\nconst now = new Date().toISOString();\nconst executionLockId = $node[\"Prepare Incoming Data\"].json.executionLockId || '';\n\n// Ambil file PDF yang valid dari node Upload PDF to Drive\nconst uploadPdfNode = $node[\"Upload PDF to Drive\"].json;\n\nlet pdfUrl = '';\nif (uploadPdfNode.webViewLink) {\n  pdfUrl = uploadPdfNode.webViewLink;\n} else if (uploadPdfNode.id) {\n  pdfUrl = `https://drive.google.com/file/d/${uploadPdfNode.id}/view`;\n}\n\nreturn [{\n  json: {\n    Timestamp: matchTimestamp,\n    'Status Report': 'DONE',\n    'Nama File Report': reportName + '.pdf',\n    'Link Doc': '',\n    'Link PDF': pdfUrl,\n    'Execution Lock ID': executionLockId,\n    'Waktu Proses': now\n  }\n}];"
+        },
+        "name": "Prepare Sheet Update",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2560,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "update",
+          "documentId": {
+            "__rl": true,
+            "value": "YOUR_GOOGLE_ID",
+            "mode": "list",
+            "cachedResultName": "Master Cleaning SIte Visit",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_ID/edit?usp=drivesdk"
+          },
+          "sheetName": {
+            "__rl": true,
+            "value": 747923074,
+            "mode": "list",
+            "cachedResultName": "Form Responses 1",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_ID/edit#gid=YOUR_NUMERIC_ID"
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "Timestamp": "={{$json['Timestamp']}}",
+              "Status Laporan": "={{$json['Status Report']}}",
+              "Nama File Laporan": "={{$json['Nama File Report']}}",
+              "Link Doc": "={{$json['Link Doc']}}",
+              "Link PDF": "={{$json['Link PDF']}}",
+              "Waktu Proses": "={{$json['Waktu Proses']}}",
+              "Execution Lock ID": "={{$json['Execution Lock ID']}}",
+              "row_number": 0
+            },
+            "matchingColumns": [
+              "Timestamp"
+            ],
+            "schema": [
+              {
+                "displayName": "Timestamp",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "displayName": "Site",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Tanggal Kunjungan Cleaning",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Nama Teknisi",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Kegiatan",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Keterangan",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Deskripsi Pekerjaan",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Before Pembersihan",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Saat Pembersihan",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "After Pembersihan",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Tanggal Kunjungan",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Nama",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Instansi",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Keperluan",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Tanggal Penggunaan Generator",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Kondisi",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Hours Utility Trip OFF",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Hours Utility ON",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Start Hour Pemanasan",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Stop Hour Pemanasan",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Before1",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Before2",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Before3",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Before4",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Before5",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "BFlink1",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "BFlink2",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "BFlink3",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "BFlink4",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "BFlink5",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Saat1",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Saat2",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Saat3",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Saat4",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Saat5",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Slink1",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Slink2",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Slink3",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Slink4",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Slink5",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "After1",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "After2",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "After3",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "After4",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "After5",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Alink1",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Alink2",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Alink3",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Alink4",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Alink5",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Merged Doc ID - Cleaning",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Merged Doc URL - Cleaning",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Link to merged Doc - Cleaning",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Document Merge Status - Cleaning",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Status Report",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "displayName": "Nama File Report",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "displayName": "Link Doc",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "displayName": "Waktu Proses",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "displayName": "ID Report",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "displayName": "Execution Lock ID",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "displayName": "Link PDF",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "displayName": "row_number",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "number",
+                "canBeUsedToMatch": true,
+                "readOnly": true,
+                "removed": false
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        },
+        "name": "Update Sheet Status",
+        "type": "n8n-nodes-base.googleSheets",
+        "typeVersion": 4.5,
+        "position": [
+          2784,
+          32
+        ]
+      }
+    ],
+    "connections": {
+      "Webhook Trigger": {
+        "main": [
+          [
+            {
+              "node": "Prepare Incoming Data",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Incoming Data": {
+        "main": [
+          [
+            {
+              "node": "Copy Template Doc",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Copy Template Doc": {
+        "main": [
+          [
+            {
+              "node": "Build Text Requests",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Text Requests": {
+        "main": [
+          [
+            {
+              "node": "Replace Text Placeholders",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Replace Text Placeholders": {
+        "main": [
+          [
+            {
+              "node": "Get Document Structure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Document Structure": {
+        "main": [
+          [
+            {
+              "node": "Build Image Requests",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Image Requests": {
+        "main": [
+          [
+            {
+              "node": "Insert Images",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Insert Images": {
+        "main": [
+          [
+            {
+              "node": "Export PDF",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Export PDF": {
+        "main": [
+          [
+            {
+              "node": "Upload PDF to Drive",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Upload PDF to Drive": {
+        "main": [
+          [
+            {
+              "node": "Trash Temp Doc",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Trash Temp Doc": {
+        "main": [
+          [
+            {
+              "node": "Prepare Sheet Update",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Sheet Update": {
+        "main": [
+          [
+            {
+              "node": "Update Sheet Status",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": []
+  },
+  "parentFolderId": null,
+  "canExecute": true
+}
