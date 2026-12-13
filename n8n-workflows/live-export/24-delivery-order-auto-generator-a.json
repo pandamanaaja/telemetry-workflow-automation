@@ -126,7 +126,8 @@
       "position": [
         2880,
         704
-      ]
+      ],
+      "id": "902d9c65-fffa-5454-882d-101e7cb35798"
     },
     {
       "parameters": {
@@ -145,7 +146,8 @@
       "position": [
         2880,
         896
-      ]
+      ],
+      "id": "499622ae-954f-551e-b86b-fa9bf4082fab"
     },
     {
       "parameters": {},
@@ -155,7 +157,8 @@
       "position": [
         2880,
         1088
-      ]
+      ],
+      "id": "d4e22ac2-2c06-5878-a7e4-709a7689e4f9"
     },
     {
       "parameters": {
@@ -167,7 +170,8 @@
         3104,
         1088
       ],
-      "name": "Pilih Bulan & Periode (Manual)"
+      "name": "Pilih Bulan & Periode (Manual)",
+      "id": "b857d7cc-a869-5eb5-888b-194ce0eccffa"
     },
     {
       "parameters": {
@@ -208,7 +212,8 @@
       "position": [
         3328,
         896
-      ]
+      ],
+      "id": "bb4b179d-8170-558d-8044-fa111e3a3a08"
     },
     {
       "parameters": {
@@ -220,7 +225,8 @@
       "position": [
         3552,
         896
-      ]
+      ],
+      "id": "a475a02f-ae13-5f46-a8f0-7f938f438e2b"
     },
     {
       "parameters": {
@@ -248,7 +254,8 @@
       "position": [
         3776,
         896
-      ]
+      ],
+      "id": "45283190-c74c-5ae0-a36b-b565cdcce558"
     },
     {
       "parameters": {
@@ -260,7 +267,8 @@
       "position": [
         4000,
         896
-      ]
+      ],
+      "id": "405bc110-2149-575b-969d-3a4b3369f7ea"
     },
     {
       "parameters": {
@@ -272,7 +280,8 @@
       "position": [
         3104,
         704
-      ]
+      ],
+      "id": "95b1eda7-15e7-58a7-9545-ab7409b8124d"
     },
     {
       "parameters": {
@@ -284,7 +293,8 @@
         3104,
         896
       ],
-      "name": "16 - 28/29/30/31"
+      "name": "16 - 28/29/30/31",
+      "id": "d5862382-6b56-5711-9460-fe8416cc5496"
     }
   ],
   "nodeGroups": [],
