@@ -106,20 +106,18 @@ flowchart TD
 
 ## 📦 Live n8n Workflow Exports (`n8n-workflows/live-export/`)
 
-Sanitized exports of 10 additional production workflows. Workflows 02, 03, 05, 07 and 08 in the parent folder were replaced with their latest live versions. Credentials, tokens, chat IDs, document IDs and deployment URLs are replaced with placeholders (`YOUR_...`), and all workflows are exported as **inactive**. Site and customer codes are generalized (Site A–D, Customer A/B). After importing, re-attach your own credentials and replace the placeholders.
+Sanitized exports of 8 additional production workflows. Workflows 02, 03, 05, 07 and 08 in the parent folder were replaced with their latest live versions. Credentials, tokens, chat IDs, document IDs and deployment URLs are replaced with placeholders (`YOUR_...`), and all workflows are exported as **inactive**. Site and customer codes are generalized (Site A–D, Customer A/B). After importing, re-attach your own credentials and replace the placeholders.
 
 | # | File | Purpose |
 |---|------|---------|
-| 11 | `11-master-metering-builder-site-a.json` | Builds the master metering spreadsheet for Site A |
+| 11 | `11-master-metering-builder.json` | Builds the monthly master metering spreadsheet (one template for all sites; set site per run) |
 | 12 | `12-excel-metering-backup-site-a.json` | Excel metering backup for Site A |
-| 13 | `13-master-metering-builder-site-b.json` | Builds the master metering spreadsheet for Site B |
 | 14 | `14-daily-operations-report-site-a.json` | Daily operations report with AI audit and Telegram approval |
 | 16 | `16-generator-audit-site-a.json` | Generator data audit with AI auto-fix |
 | 20 | `20-pressure-gauge-ocr-site-b.json` | Gauge reading OCR and audit for Site B |
 | 21 | `21-metering-audit-site-a.json` | Multi-agent metering audit for Site A |
 | 22 | `22-metering-audit-site-b.json` | Multi-agent metering audit for Site B |
-| 24 | `24-delivery-order-auto-generator-a.json` | Delivery order auto-generation for Customer A |
-| 25 | `25-delivery-order-auto-generator-b.json` | Delivery order auto-generation for Customer B |
+| 24 | `24-delivery-order-auto-generator.json` | Delivery order auto-generation (one template for all customers) |
 
 ## ☁️ AWS EC2 Infrastructure Specifications
 
