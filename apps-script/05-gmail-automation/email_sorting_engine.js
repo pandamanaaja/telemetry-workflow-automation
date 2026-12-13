@@ -1,71 +1,67 @@
 /**
  * =========================================================================
- * MASTER ENGINE: AUTOMASI GMAIL ALL MAIL (LIBRARY & MASTER ACCOUNT VERSION)
+ * GMAIL AUTO-LABEL ENGINE (Google Apps Script)
  * Script ID: YOUR_SCRIPT_ID
+ * -------------------------------------------------------------------------
+ * Sorts incoming mail into labels using a central rule list. Each rule can
+ * match by sender, recipient (To / CC / BCC) and subject phrase, then adds a
+ * label and optionally archives the thread.
+ *
+ * Replace every example address below with your own before use.
+ * Subject keywords are matched as whole phrases and are kept in the
+ * original language so they still match real mail.
  * =========================================================================
  */
 
-var MAX_EXEC_TIME = 240000; // Batas aman 4 menit
+var MAX_EXEC_TIME = 240000;            // Safe limit of 4 minutes to avoid timeouts
 var BATCH_SIZE = 50;
-var USE_DATE_LIMIT_ON_TRIGGER = true; // Batasi pindaian rutin ke 30 hari terakhir agar hemat kuota
+var USE_DATE_LIMIT_ON_TRIGGER = true;  // Limit routine scans to the last 30 days to save quota
 
-// ATURAN TERPUSAT (Logika Asli Anda Dipertahankan Sepenuhnya)
+// -------------------------------------------------------------------------
+// CENTRAL RULES
+// enabled    : false skips the rule
+// keywords   : subject phrases (any match)
+// senders    : from addresses (any match)
+// recipients : To / CC / BCC addresses (any match)
+// labelName  : label to apply (created automatically)
+// archive    : true moves the thread out of the inbox
+// -------------------------------------------------------------------------
 var RULES = [
-  // A. OUTGOING / KELUAR
-  { enabled: true, keywords: [], senders: ["site_a@example.com"], recipients: [], isSent: true, labelName: "Laporan Terkirim Panjang", archive: true },
-  { enabled: true, keywords: [], senders: ["site_b@example.com"], recipients: [], isSent: true, labelName: "Laporan Terkirim Joglo", archive: true },
+  // 1. Reports SENT FROM a site mailbox
+  { enabled: true, keywords: [], senders: ["site-a@example.com"], recipients: [], labelName: "Sent Reports - Site A", archive: true },
+  { enabled: true, keywords: ["TX SITE A", "SITE A"], senders: [], recipients: [], labelName: "Sent Reports - Site A", archive: true },
+  { enabled: true, keywords: [], senders: ["site-b@example.com"], recipients: [], labelName: "Sent Reports - Site B", archive: true },
+  { enabled: true, keywords: ["TX SITE B", "SITE B"], senders: [], recipients: [], labelName: "Sent Reports - Site B", archive: true },
 
-  // B. INCOMING / MASUK
-  { enabled: true, keywords: [], senders: [], recipients: ["site_b@example.com"], isSent: false, labelName: "Site Joglo", archive: true },
-  { enabled: true, keywords: [], senders: [], recipients: ["site_a@example.com"], isSent: false, labelName: "Site Panjang", archive: true },
-  { enabled: true, keywords: ["PENGAJUAN DUTTY OFFICER"], senders: [], recipients: [], isSent: false, labelName: "DO ACC", archive: true },
-  { enabled: true, keywords: ["Pengganti Tugas Cuti", "Cuti", "Pengajuan Cuti"], senders: [], recipients: [], isSent: false, labelName: "Pengganti Tugas Cuti", archive: true },
-  { enabled: true, keywords: [], senders: ["drive-shares-dm-noreply@google.com", "drive-shares-noreply@google.com", "no-reply@accounts.google.com", "noreply-apps-scripts-notifications@google.com"], recipients: [], isSent: false, labelName: "Google Drive Notif", archive: true },
-  { enabled: true, keywords: [], senders: ["broadcast@example.com", "it_ops@example.com", "it_ops2@example.com", "helpdesk@example.com"], recipients: [], isSent: false, labelName: "IT Alert", archive: true },
-  { enabled: true, keywords: ["Konfirmasi Absensi Anda", "konfirmasi absensi", "Izin Absen", "Keterangan Absen", "medical", "Pengajuan Medical Reimbursement"], senders: [], recipients: [], isSent: false, labelName: "Konfirmasi Absen", archive: true },
-  { enabled: true, keywords: [], senders: ["all_staff@example.com"], recipients: [], isSent: false, labelName: "Kegiatan Internal", archive: true },
-  { enabled: true, keywords: [], senders: ["hrd@example.com","hub@example.com","benefit_admin@example.com"], recipients: [], isSent: false, labelName: "Info HRD", archive: true },
-  { enabled: true, keywords: ["samsung"], senders: [], recipients: [], isSent: false, labelName: "Samsung", archive: true },
-  { enabled: true, keywords: ["PEMBAYARAN DUTTY OFFICER"], senders: [], recipients: [], isSent: false, labelName: "PEMBAYARAN DUTTY OFFICER", archive: true },
-  { enabled: true, keywords: ["Payroll Slip Salary"], senders: [], recipients: [], isSent: false, labelName: "Payroll Slip Salary", archive: true },
-  { enabled: true, keywords: [], senders: ["internal_coop@example.com"], recipients: [], isSent: false, labelName: "Koperasi", archive: true },
-  { enabled: true, keywords: ["duka cita", "duka"], senders: [], recipients: [], isSent: false, labelName: "Duka Cita", archive: true }
+  // 2. Mail RECEIVED by a site mailbox (To, CC or BCC)
+  { enabled: true, keywords: [], senders: [], recipients: ["site-a@example.com"], labelName: "Site A", archive: true },
+  { enabled: true, keywords: [], senders: [], recipients: ["site-b@example.com"], labelName: "Site B", archive: true },
+
+  // 3. Other rules
+  { enabled: true, keywords: ["PENGAJUAN DUTTY OFFICER"], senders: [], recipients: [], labelName: "Duty Officer Approved", archive: true },
+  { enabled: true, keywords: ["Pengganti Tugas Cuti", "Cuti", "Pengajuan Cuti"], senders: [], recipients: [], labelName: "Leave Replacement", archive: true },
+  { enabled: true, keywords: [], senders: ["drive-shares-dm-noreply@google.com", "drive-shares-noreply@google.com", "no-reply@accounts.google.com", "noreply-apps-scripts-notifications@google.com"], recipients: [], labelName: "Google Drive Notifications", archive: true },
+  { enabled: true, keywords: [], senders: ["all-staff@example.com", "it-alerts@example.com", "helpdesk@example.com"], recipients: [], labelName: "IT Alerts", archive: true },
+  { enabled: true, keywords: ["Konfirmasi Absensi Anda", "konfirmasi absensi", "Izin Absen", "Keterangan Absen", "medical", "Pengajuan Medical Reimbursement"], senders: [], recipients: [], labelName: "Attendance Confirmation", archive: true },
+  { enabled: true, keywords: [], senders: ["all-users@example.com"], recipients: [], labelName: "Internal Announcements", archive: true },
+  { enabled: true, keywords: ["samsung"], senders: [], recipients: [], labelName: "Samsung", archive: true },
+  { enabled: true, keywords: ["PEMBAYARAN DUTTY OFFICER"], senders: [], recipients: [], labelName: "Duty Officer Payment", archive: true },
+  { enabled: true, keywords: ["Payroll Slip Salary"], senders: [], recipients: [], labelName: "Payroll Slip", archive: true },
+  { enabled: true, keywords: [], senders: ["cooperative@example.com"], recipients: [], labelName: "Cooperative", archive: true },
+  { enabled: true, keywords: ["duka cita", "duka"], senders: [], recipients: [], labelName: "Condolences", archive: true }
 ];
 
 // =========================================================================
-// 1. MANAJEMEN TRIGGER MASTER
+// 1. MAIN ENGINE
 // =========================================================================
-function AKTIFKAN_OTOMATISASI_MASTER() {
-  HENTIKAN_OTOMATISASI_MASTER();
-  
-  ScriptApp.newTrigger('sortEmailsMultiCriteria')
-    .timeBased()
-    .everyMinutes(5)
-    .create();
-    
-  Logger.log("âœ… Otomatisasi AKUN MASTER berhasil diaktifkan rutin 5 menit!");
-  sortEmailsMultiCriteria();
-}
 
-function HENTIKAN_OTOMATISASI_MASTER() {
-  var triggers = ScriptApp.getProjectTriggers();
-  for (var i = 0; i < triggers.length; i++) {
-    if (triggers[i].getHandlerFunction() === 'sortEmailsMultiCriteria') {
-      ScriptApp.deleteTrigger(triggers[i]);
-    }
-  }
-  Logger.log("ðŸ›‘ Trigger untuk akun Master dihentikan.");
-}
-
-// =========================================================================
-// 2. CORE ENGINE (HIGH PERFORMANCE & HEMAT KUOTA API)
-// =========================================================================
+/** Routine run (attach a time-driven trigger to this). */
 function sortEmailsMultiCriteria() {
   executeEmailSorting(USE_DATE_LIMIT_ON_TRIGGER);
 }
 
-// Fungsi manual untuk memproses seluruh riwayat email lama tanpa batas 30 hari
-function prosesSemuaRiwayatEmailLama() {
+/** One-off run over the whole mailbox history. */
+function processAllEmailHistory() {
   executeEmailSorting(false);
 }
 
@@ -75,7 +71,7 @@ function executeEmailSorting(useDateLimit) {
 
   for (var i = 0; i < RULES.length; i++) {
     if (Date.now() - startTime > MAX_EXEC_TIME) {
-      Logger.log("â³ Waktu eksekusi mencapai batas aman 4 menit. Dilanjutkan pada pindaian berikutnya.");
+      Logger.log("Time limit near 4 minutes. Run again to continue with the remaining mail.");
       break;
     }
 
@@ -83,62 +79,72 @@ function executeEmailSorting(useDateLimit) {
     if (rule.enabled === false) continue;
 
     var query = buildQuery(rule, RULES, useDateLimit);
-    var threads = GmailApp.search(query, 0, BATCH_SIZE);
+    var label = null;
 
-    if (threads.length > 0) {
-      var label = getOrCreateLabel(rule.labelName, labelCache);
+    while (Date.now() - startTime < MAX_EXEC_TIME) {
+      var threads = GmailApp.search(query, 0, BATCH_SIZE);
+      if (threads.length === 0) break;
 
-      // Hasil query sudah dieksklusi -label:, langsung proses dalam 1 batch tanpa looping per thread
+      if (!label) {
+        label = getOrCreateLabel(rule.labelName, labelCache);
+      }
+
       label.addToThreads(threads);
 
       if (rule.archive) {
         GmailApp.moveThreadsToArchive(threads);
       }
-      
-      Logger.log("âœ“ [" + rule.labelName + "] Berhasil memproses " + threads.length + " email.");
+
+      Logger.log("[" + rule.labelName + "] Processed " + threads.length + " threads.");
+
+      if (useDateLimit) break;
     }
   }
 }
 
 // =========================================================================
-// HELPER: BUILD QUERY (DENGAN LOGIKA ASLI ANDA)
+// 2. QUERY BUILDER
+// Uses exact-phrase subject search so common words are not matched loosely.
 // =========================================================================
 function buildQuery(rule, allRules, useDateLimit) {
   var queryParts = [];
 
-  // 1. Batasan waktu untuk pindaian rutin
   if (useDateLimit) {
     queryParts.push('newer_than:30d');
   }
 
-  // 2. Kecualikan label agar thread yang sudah diproses tidak diambil lagi
-  var excludeLabels = allRules.map(function(r) { return '-label:"' + r.labelName + '"'; }).join(" ");
+  // Skip threads that already carry any rule label (prevents double labeling)
+  var uniqueLabels = [];
+  for (var k = 0; k < allRules.length; k++) {
+    if (uniqueLabels.indexOf(allRules[k].labelName) === -1) {
+      uniqueLabels.push(allRules[k].labelName);
+    }
+  }
+  var excludeLabels = uniqueLabels.map(function (name) { return '-label:"' + name + '"'; }).join(" ");
   queryParts.push(excludeLabels);
 
-  // 3. Logika Asli Anda (Dipertahankan Persis)
+  // Sender filter
   if (rule.senders && rule.senders.length > 0) {
     queryParts.push('from:(' + rule.senders.join(' OR ') + ')');
-  } else if (rule.isSent) {
-    queryParts.push('from:me');
-  } else {
-    queryParts.push('-from:me');
   }
 
+  // Recipient filter (To, CC and BCC)
   if (rule.recipients && rule.recipients.length > 0) {
-    queryParts.push('to:(' + rule.recipients.join(' OR ') + ')');
+    var recList = rule.recipients.join(' OR ');
+    queryParts.push('(to:(' + recList + ') OR cc:(' + recList + ') OR bcc:(' + recList + '))');
   }
 
-  // 4. Kata Kunci Subjek
+  // Subject filter (whole phrases)
   if (rule.keywords && rule.keywords.length > 0) {
-    var formattedKw = rule.keywords.map(function(k) { return '"' + k + '"'; }).join(' OR ');
-    queryParts.push('subject:(' + formattedKw + ')');
+    var formattedKw = rule.keywords.map(function (k) { return 'subject:"' + k + '"'; }).join(' OR ');
+    queryParts.push('(' + formattedKw + ')');
   }
 
   return queryParts.join(" ");
 }
 
 // =========================================================================
-// HELPER: CACHE LABEL (Mencegah Pemanggilan API Berulang Kali)
+// 3. LABEL HELPERS
 // =========================================================================
 function initLabelCache() {
   var cache = {};
@@ -163,20 +169,33 @@ function getOrCreateLabel(labelName, cache) {
 }
 
 // =========================================================================
-// HELPER: PEMBERSIHAN LABEL LENGKAP SAMPAI HABIS
+// 4. FULL RESET: delete every rule label, then relabel all history
+// WARNING: removes these labels from ALL mail before relabeling.
 // =========================================================================
-function resetAndCleanLabels() {
-  var totalCleaned = 0;
+function resetAllLabelsAndRelabel() {
+  Logger.log("PHASE 1: Deleting all rule labels...");
+
+  var deletedCount = 0;
+  var seen = {};
   for (var i = 0; i < RULES.length; i++) {
-    var label = GmailApp.getUserLabelByName(RULES[i].labelName);
+    var name = RULES[i].labelName;
+    if (seen[name]) continue; // several rules can share one label
+    seen[name] = true;
+
+    var label = GmailApp.getUserLabelByName(name);
     if (label) {
-      var threads = label.getThreads(0, 100);
-      while (threads.length > 0) {
-        label.removeFromThreads(threads);
-        totalCleaned += threads.length;
-        threads = label.getThreads(0, 100); // Lanjutkan batch berikutnya sampai benar-benar bersih
-      }
+      label.deleteLabel();
+      deletedCount++;
+      Logger.log("Deleted label: " + name);
     }
   }
-  Logger.log("âœ… Pembersihan selesai. Total " + totalCleaned + " email dibersihkan dari label.");
+
+  Logger.log("PHASE 1 done (" + deletedCount + " labels deleted). Waiting 3 seconds for Gmail to sync...");
+  Utilities.sleep(3000);
+
+  Logger.log("PHASE 2: Relabeling the full mailbox history...");
+  executeEmailSorting(false);
+
+  Logger.log("DONE. All mail has been relabeled using the current rules.");
+  return "Done. All labels were reset and applied again from scratch.";
 }
