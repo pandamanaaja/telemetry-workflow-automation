@@ -124,6 +124,7 @@ Scripts in [`apps-script/`](apps-script/) run inside Google Sheets and Forms.
 | `05-gmail-automation/` | Rule-based email sorting. |
 | `06-form-webhooks/` | Form submit handlers that call n8n. |
 | `07-drive-maintenance/` | Cleanup of old images in Drive. |
+| `08-finance-automation/` | Operating-fund (RDO) web app: Telegram receipt intake, AI draft review, payment-proof matching and monthly PDF reports with n8n. |
 
 Notable behaviors:
 
@@ -175,7 +176,7 @@ Verified: `nginx.service` is enabled and running, NGINX listens on `0.0.0.0:80` 
 telemetry-workflow-automation/
 ├── .github/workflows/ci.yml   # CI: runs the tests
 ├── n8n-workflows/             # 14 sanitized n8n workflows
-├── apps-script/               # Google Apps Script modules (01-07)
+├── apps-script/               # Google Apps Script modules (01-08)
 ├── standalone-backend/        # FastAPI service, Docker, NGINX and systemd files
 ├── src/                       # Core algorithms used by the tests
 ├── tests/                     # Automated tests (node --test)
