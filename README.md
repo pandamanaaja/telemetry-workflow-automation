@@ -106,7 +106,7 @@ flowchart TD
 
 ## 📦 Live n8n Workflow Exports (`n8n-workflows/live-export/`)
 
-Sanitized exports of 11 additional production workflows. Workflows 02, 03, 05 and 07 in the parent folder were replaced with their latest live versions. Credentials, tokens, chat IDs, document IDs and deployment URLs are replaced with placeholders (`YOUR_...`), and all workflows are exported as **inactive**. Site and customer codes are generalized (Site A–D, Customer A/B). After importing, re-attach your own credentials and replace the placeholders.
+Sanitized exports of 10 additional production workflows. Workflows 02, 03, 05, 07 and 08 in the parent folder were replaced with their latest live versions. Credentials, tokens, chat IDs, document IDs and deployment URLs are replaced with placeholders (`YOUR_...`), and all workflows are exported as **inactive**. Site and customer codes are generalized (Site A–D, Customer A/B). After importing, re-attach your own credentials and replace the placeholders.
 
 | # | File | Purpose |
 |---|------|---------|
@@ -118,7 +118,6 @@ Sanitized exports of 11 additional production workflows. Workflows 02, 03, 05 an
 | 20 | `20-pressure-gauge-ocr-site-b.json` | Gauge reading OCR and audit for Site B |
 | 21 | `21-metering-audit-site-a.json` | Multi-agent metering audit for Site A |
 | 22 | `22-metering-audit-site-b.json` | Multi-agent metering audit for Site B |
-| 23 | `23-excel-metering-backup-site-b.json` | Excel metering backup for Site B |
 | 24 | `24-delivery-order-auto-generator-a.json` | Delivery order auto-generation for Customer A |
 | 25 | `25-delivery-order-auto-generator-b.json` | Delivery order auto-generation for Customer B |
 
