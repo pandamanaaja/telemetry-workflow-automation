@@ -1,6 +1,6 @@
-/**
+﻿/**
  * ============================================================================
- * MASTER RESPONSE MET WEBAPP v8.4 — SITE B AUDIT, AUTO-FIX & n8n BRIDGE
+ * MASTER RESPONSE MET WEBAPP v8.4 â€” SITE B AUDIT, AUTO-FIX & n8n BRIDGE
  * WebApp endpoint (doGet/doPost) and statistical audit/auto-fix engine for Site B telemetry backups.
  * ----------------------------------------------------------------------------
  * Sanitized for GitHub: replace YOUR_* placeholders with your own IDs/secrets.
@@ -39,35 +39,35 @@ const COLOR_PREDICTED  = "#D9EAD3"; // Hijau Pastel: Hasil Perbaikan Otomatis / 
 const COLOR_VERIFIED   = "#FFF2CC"; // Kuning Pastel: Terverifikasi Fisik (SESUAI)
 
 const N8N_WEBHOOK_URL  = "https://your-n8n-host.example.com/webhook/master-response-met-audit";
-const N8N_SECRET_TOKEN = "STJOGLO_2026";
+const N8N_SECRET_TOKEN = "YOUR_SECRET_TOKEN";
 
 
 function onOpen() {
   const ui = getSafeUi();
   if (!ui) return;
 
-  ui.createMenu('⚡ Audit & Perbaikan v8.4')
-    .addItem('🚀 Audit AI n8n — Baris Terakhir (Input Manual)', 'auditBarisTerakhirKeN8n')
-    .addItem('🎯 Audit AI n8n — Baris Sedang Dipilih (Kursor)', 'auditBarisAktifKeN8n')
+  ui.createMenu('âš¡ Audit & Perbaikan v8.4')
+    .addItem('ðŸš€ Audit AI n8n â€” Baris Terakhir (Input Manual)', 'auditBarisTerakhirKeN8n')
+    .addItem('ðŸŽ¯ Audit AI n8n â€” Baris Sedang Dipilih (Kursor)', 'auditBarisAktifKeN8n')
     .addSeparator()
-    .addItem('1. 🔍 Pindai SEMUA Anomali (Sertakan Nilai Rekomendasi)', 'pindaiSemuaAnomali')
-    .addItem('2. ⚡ PERBAIKI SEMUA ANOMALI OTOMATIS (Terapkan Rekomendasi)', 'perbaikiSemuaAnomaliOtomatis')
+    .addItem('1. ðŸ” Pindai SEMUA Anomali (Sertakan Nilai Rekomendasi)', 'pindaiSemuaAnomali')
+    .addItem('2. âš¡ PERBAIKI SEMUA ANOMALI OTOMATIS (Terapkan Rekomendasi)', 'perbaikiSemuaAnomaliOtomatis')
     .addSeparator()
-    .addItem('3. 🧹 Bersihkan Penanda Warna & Catatan', 'bersihkanPenanda')
-    .addItem('   ✨ Reset Total Semua Warna Data', 'resetTotalSemuaWarnaData')
+    .addItem('3. ðŸ§¹ Bersihkan Penanda Warna & Catatan', 'bersihkanPenanda')
+    .addItem('   âœ¨ Reset Total Semua Warna Data', 'resetTotalSemuaWarnaData')
     .addSeparator()
-    .addItem('4. 📅 Urutkan Kronologis Waktu (Waktu Riil)', 'urutkanBarisKronologis')
+    .addItem('4. ðŸ“… Urutkan Kronologis Waktu (Waktu Riil)', 'urutkanBarisKronologis')
     .addSeparator()
-    .addItem('⚙️ Backup Otomatis (2 Bulan Lalu)', 'backupOtomatis2BulanLalu')
-    .addItem('⚙️ Backup Manual Berdasarkan Bulan (YYYY-MM)', 'backupManualSesuaiBulan')
-    .addItem('⚙️ Backup Manual (Tanggal YYYY-MM-DD)', 'backupManualSesuaiTanggal')
-    .addItem('⚙️ Backup LENGKAP Semua Data', 'backupLengkapSemuaData')
+    .addItem('âš™ï¸ Backup Otomatis (2 Bulan Lalu)', 'backupOtomatis2BulanLalu')
+    .addItem('âš™ï¸ Backup Manual Berdasarkan Bulan (YYYY-MM)', 'backupManualSesuaiBulan')
+    .addItem('âš™ï¸ Backup Manual (Tanggal YYYY-MM-DD)', 'backupManualSesuaiTanggal')
+    .addItem('âš™ï¸ Backup LENGKAP Semua Data', 'backupLengkapSemuaData')
     .addToUi();
 }
 
 /**
  * ==============================================================================
- * 1. 🔍 PINDAI SEMUA ANOMALI
+ * 1. ðŸ” PINDAI SEMUA ANOMALI
  * ==============================================================================
  */
 function pindaiSemuaAnomali() {
@@ -76,19 +76,19 @@ function pindaiSemuaAnomali() {
 
 /**
  * ==============================================================================
- * 2. ⚡ PERBAIKI SEMUA ANOMALI OTOMATIS
+ * 2. âš¡ PERBAIKI SEMUA ANOMALI OTOMATIS
  * ==============================================================================
  */
 function perbaikiSemuaAnomaliOtomatis() {
   const ui = getSafeUi();
   if (ui) {
     const konfirmasi = ui.alert(
-      "⚡ Konfirmasi Perbaikan Menyeluruh (v8.4)",
+      "âš¡ Konfirmasi Perbaikan Menyeluruh (v8.4)",
       "Sistem akan langsung menerapkan nilai rekomendasi ke seluruh sel anomali:\n\n" +
-      "• Typo Non-Numerik: spasi, titik/minus ganda, huruf nyasar\n" +
-      "• Counter & KWH: MODE UPS, TIMING (desimal/drop/spike), KWH, E DEL\n" +
-      "• Non-KWH & Utility: Frekuensi, tegangan/arus 3 fasa, outlier adaptif IQR/MAD, setpoint tertukar\n" +
-      "• Proteksi Khusus: Kolom konstan murni (Min=Max) terlindungi aman\n\n" +
+      "â€¢ Typo Non-Numerik: spasi, titik/minus ganda, huruf nyasar\n" +
+      "â€¢ Counter & KWH: MODE UPS, TIMING (desimal/drop/spike), KWH, E DEL\n" +
+      "â€¢ Non-KWH & Utility: Frekuensi, tegangan/arus 3 fasa, outlier adaptif IQR/MAD, setpoint tertukar\n" +
+      "â€¢ Proteksi Khusus: Kolom konstan murni (Min=Max) terlindungi aman\n\n" +
       "Lanjutkan perbaikan otomatis sekarang?",
       ui.ButtonSet.YES_NO
     );
@@ -129,26 +129,26 @@ function eksekusiAuditDanPerbaikan(isApply = false) {
   if (ui) {
     if (isApply) {
       ui.alert(
-        "✅ Perbaikan Otomatis Selesai (v8.4)",
+        "âœ… Perbaikan Otomatis Selesai (v8.4)",
         `Berhasil menormalkan ${result.totalDiperbaiki} sel anomali pada seluruh data:\n\n` +
-        `• Typo Non-Numerik         : ${result.statNonNumCount} sel\n` +
-        `• Anomali KWH / Counter    : ${result.statKwhCount} sel\n` +
-        `• Anomali Non-KWH & Utility    : ${result.statNonKwhCount} sel\n\n` +
+        `â€¢ Typo Non-Numerik         : ${result.statNonNumCount} sel\n` +
+        `â€¢ Anomali KWH / Counter    : ${result.statKwhCount} sel\n` +
+        `â€¢ Anomali Non-KWH & Utility    : ${result.statNonKwhCount} sel\n\n` +
         `Rincian Kolom Terkoreksi:\n` +
-        `• ${result.ringkasanKolom.slice(0, 15).join('\n• ')}` +
+        `â€¢ ${result.ringkasanKolom.slice(0, 15).join('\nâ€¢ ')}` +
         (result.ringkasanKolom.length > 15 ? `\n...dan ${result.ringkasanKolom.length - 15} kolom lainnya.` : '') +
         `\n\nSeluruh nilai rekomendasi telah diterapkan dan ditandai Hijau Pastel (${COLOR_PREDICTED}).`,
         ui.ButtonSet.OK
       );
     } else {
       ui.alert(
-        "🔍 Pemindaian Selesai (v8.4)",
+        "ðŸ” Pemindaian Selesai (v8.4)",
         `Ditemukan total ${result.totalDitemukan} sel anomali pada seluruh sheet:\n\n` +
-        `• Typo Non-Numerik : ${result.statNonNumCount} sel (spasi, titik/minus ganda, huruf)\n` +
-        `• KWH & Counter    : ${result.statKwhCount} sel (MODE UPS, TIMING, KWH, E DEL)\n` +
-        `• Non-KWH & Utility    : ${result.statNonKwhCount} sel (Frekuensi, korelasi, outlier MAD/IQR)\n\n` +
+        `â€¢ Typo Non-Numerik : ${result.statNonNumCount} sel (spasi, titik/minus ganda, huruf)\n` +
+        `â€¢ KWH & Counter    : ${result.statKwhCount} sel (MODE UPS, TIMING, KWH, E DEL)\n` +
+        `â€¢ Non-KWH & Utility    : ${result.statNonKwhCount} sel (Frekuensi, korelasi, outlier MAD/IQR)\n\n` +
         `Catatan rekomendasi telah disematkan pada setiap sel yang ditandai Merah (${COLOR_ANOMALY}).\n\n` +
-        "Klik menu '2. ⚡ PERBAIKI SEMUA ANOMALI OTOMATIS' untuk menerapkan nilai rekomendasi.",
+        "Klik menu '2. âš¡ PERBAIKI SEMUA ANOMALI OTOMATIS' untuk menerapkan nilai rekomendasi.",
         ui.ButtonSet.OK
       );
     }
@@ -522,10 +522,10 @@ function jalankanEngineAudit(headers, values, backgrounds, notes, isApply) {
         if (!isApply) {
           backgrounds[r][c] = COLOR_ANOMALY;
           notes[r][c] = `[ANOMALI TERDETEKSI v8.4]\n` +
-                        `• Parameter: ${h}\n` +
-                        `• Nilai Terbaca: ${rawStr}\n` +
-                        `• Nilai Rekomendasi: ${recomFormatted}\n` +
-                        `• Keterangan: ${badReasons[r]}`;
+                        `â€¢ Parameter: ${h}\n` +
+                        `â€¢ Nilai Terbaca: ${rawStr}\n` +
+                        `â€¢ Nilai Rekomendasi: ${recomFormatted}\n` +
+                        `â€¢ Keterangan: ${badReasons[r]}`;
         }
       }
     }
@@ -580,10 +580,10 @@ function jalankanEngineAudit(headers, values, backgrounds, notes, isApply) {
             values[k][c] = finalVal;
             backgrounds[k][c] = COLOR_PREDICTED;
             notes[k][c] = `[TERKOREKSI OTOMATIS v8.4]\n` +
-                          `• Parameter: ${h}\n` +
-                          `• Nilai Lama: ${oldVal}\n` +
-                          `• Nilai Baru (Rekomendasi): ${finalVal}\n` +
-                          `• Alasan: ${badReasons[k]}`;
+                          `â€¢ Parameter: ${h}\n` +
+                          `â€¢ Nilai Lama: ${oldVal}\n` +
+                          `â€¢ Nilai Baru (Rekomendasi): ${finalVal}\n` +
+                          `â€¢ Alasan: ${badReasons[k]}`;
             colFixed++;
             totalDiperbaiki++;
           }
@@ -608,7 +608,7 @@ function jalankanEngineAudit(headers, values, backgrounds, notes, isApply) {
 
 /**
  * ==============================================================================
- * 3. 🧹 BERSIHKAN PENANDA WARNA & CATATAN
+ * 3. ðŸ§¹ BERSIHKAN PENANDA WARNA & CATATAN
  * ==============================================================================
  */
 function bersihkanPenanda() {
@@ -638,7 +638,7 @@ function bersihkanPenanda() {
   }
 
   range.setBackgrounds(bgs);
-  if (ui) ui.alert("🧹 Pembersihan Selesai", `Berhasil membersihkan ${count} sel penanda warna dan menghapus seluruh catatan sel.`, ui.ButtonSet.OK);
+  if (ui) ui.alert("ðŸ§¹ Pembersihan Selesai", `Berhasil membersihkan ${count} sel penanda warna dan menghapus seluruh catatan sel.`, ui.ButtonSet.OK);
 }
 
 function resetTotalSemuaWarnaData() {
@@ -659,7 +659,7 @@ function resetTotalSemuaWarnaData() {
 
 /**
  * ==============================================================================
- * 4. 📅 PENGURUTAN BARIS KRONOLOGIS
+ * 4. ðŸ“… PENGURUTAN BARIS KRONOLOGIS
  * ==============================================================================
  */
 function urutkanBarisKronologis() {
@@ -705,7 +705,7 @@ function urutkanBarisKronologis() {
 
 /**
  * ==============================================================================
- * 5. ⚙️ BACKUP DATA
+ * 5. âš™ï¸ BACKUP DATA
  * ==============================================================================
  */
 function backupLengkapSemuaData() {
@@ -723,12 +723,12 @@ function backupManualSesuaiBulan() {
   if (!ui) return;
 
   const res = ui.prompt(
-    "⚙️ Backup Manual Berdasarkan Bulan",
+    "âš™ï¸ Backup Manual Berdasarkan Bulan",
     "Masukkan Bulan & Tahun yang ingin dipindahkan ke Backup:\n\n" +
     "Format yang didukung:\n" +
-    "• YYYY-MM (misal: 2026-10)\n" +
-    "• MM/YYYY (misal: 10/2026)\n" +
-    "• Nama Bulan (misal: Oktober 2026)",
+    "â€¢ YYYY-MM (misal: 2026-10)\n" +
+    "â€¢ MM/YYYY (misal: 10/2026)\n" +
+    "â€¢ Nama Bulan (misal: Oktober 2026)",
     ui.ButtonSet.OK_CANCEL
   );
 
@@ -781,7 +781,7 @@ function backupManualSesuaiBulan() {
   const labelBulan = `${targetYear}-${paddedMonth}`;
 
   const konfirmasi = ui.alert(
-    "⚠️ Konfirmasi Pemindahan Backup",
+    "âš ï¸ Konfirmasi Pemindahan Backup",
     `Apakah Anda yakin ingin memindahkan seluruh data bulan [${labelBulan}] ke file Backup?\n\n` +
     `Data yang dipindahkan akan dihapus dari sheet Master dan disimpan permanen di sheet Backup.`,
     ui.ButtonSet.YES_NO
@@ -1126,7 +1126,7 @@ function getOrCreateAuditLogSheet(ss) {
 
 /**
  * WebApp POST Endpoint untuk n8n:
- * 1) Batch payload v8.4: { secret: "STJOGLO_2026", target_sheet, patches: [...], escalations: [...], manual_verifications: [...] }
+ * 1) Batch payload v8.4: { secret: "YOUR_SECRET_TOKEN", target_sheet, patches: [...], escalations: [...], manual_verifications: [...] }
  * 2) Legacy v8.3: action="scan_metering" & action="update_metering_cell"
  */
 function doPost(e) {
@@ -1170,11 +1170,11 @@ function doPost(e) {
       cell.setBackground(COLOR_PREDICTED);
       cell.setNote(
         `[TERKOREKSI AI n8n v8.4]\n` +
-        `• Parameter: ${colName} [${colLetter}]\n` +
-        `• Nilai Lama: ${oldVal}\n` +
-        `• Nilai Baru: ${newVal}\n` +
-        `• Alasan: ${reason}\n` +
-        `• Waktu: ${nowStr}`
+        `â€¢ Parameter: ${colName} [${colLetter}]\n` +
+        `â€¢ Nilai Lama: ${oldVal}\n` +
+        `â€¢ Nilai Baru: ${newVal}\n` +
+        `â€¢ Alasan: ${reason}\n` +
+        `â€¢ Waktu: ${nowStr}`
       );
       logRows.push([nowStr, rowNum, colLetter, colName, oldVal, newVal, "AUTO_FIX", reason]);
       appliedPatches++;
@@ -1196,10 +1196,10 @@ function doPost(e) {
       cell.setBackground(COLOR_ANOMALY);
       cell.setNote(
         `[NEED HUMAN - CEK FISIK]\n` +
-        `• Parameter: ${colName} [${colLetter}]\n` +
-        `• Nilai Terbaca: ${curVal === "" ? "(KOSONG)" : curVal}\n` +
-        `• Alasan: ${reason}\n` +
-        `• Waktu: ${nowStr}`
+        `â€¢ Parameter: ${colName} [${colLetter}]\n` +
+        `â€¢ Nilai Terbaca: ${curVal === "" ? "(KOSONG)" : curVal}\n` +
+        `â€¢ Alasan: ${reason}\n` +
+        `â€¢ Waktu: ${nowStr}`
       );
       logRows.push([nowStr, rowNum, colLetter, colName, curVal, "", "NEED_HUMAN", reason]);
       markedEscalations++;
@@ -1221,10 +1221,10 @@ function doPost(e) {
       cell.setBackground(COLOR_VERIFIED);
       cell.setNote(
         `[TERVERIFIKASI FISIK]\n` +
-        `• Parameter: ${colName} [${colLetter}]\n` +
-        `• Nilai: ${curVal}\n` +
-        `• Catatan: ${note}\n` +
-        `• Waktu: ${nowStr}`
+        `â€¢ Parameter: ${colName} [${colLetter}]\n` +
+        `â€¢ Nilai: ${curVal}\n` +
+        `â€¢ Catatan: ${note}\n` +
+        `â€¢ Waktu: ${nowStr}`
       );
       logRows.push([nowStr, rowNum, colLetter, colName, curVal, curVal, "VERIFIED_SESUAI", note]);
       appliedVerifs++;
@@ -1309,7 +1309,7 @@ function doPost(e) {
     const numVal = Number(body.new_value);
     cell.setValue(isNaN(numVal) ? body.new_value : numVal);
     cell.setBackground(COLOR_PREDICTED);
-    cell.setNote(`[TERKOREKSI AI + v8.4]\n• Parameter: ${colName}\n• Nilai Lama: ${oldVal}\n• Nilai Baru: ${body.new_value}`);
+    cell.setNote(`[TERKOREKSI AI + v8.4]\nâ€¢ Parameter: ${colName}\nâ€¢ Nilai Lama: ${oldVal}\nâ€¢ Nilai Baru: ${body.new_value}`);
 
     return jsonOut({
       status: "ok",
@@ -1489,11 +1489,11 @@ function cekBatasFisik(hl, val) {
     return { isError: false };
   }
   if (hl.includes("cooling status") || hl.includes("coolant tank pv")) {
-    if (val < 20 || val > 55) return { isError: true, reason: `Suhu Coolant TX abnormal (${val}°C, normal 30-45°C)` };
+    if (val < 20 || val > 55) return { isError: true, reason: `Suhu Coolant TX abnormal (${val}Â°C, normal 30-45Â°C)` };
     return { isError: false };
   }
   if (hl.includes("temp") || hl.includes("elbow") || hl.includes("rigid")) {
-    if (val < 14 || val > 35) return { isError: true, reason: `Suhu Ruang/Elbow abnormal (${val}°C, normal 18-28°C)` };
+    if (val < 14 || val > 35) return { isError: true, reason: `Suhu Ruang/Elbow abnormal (${val}Â°C, normal 18-28Â°C)` };
     return { isError: false };
   }
   if (hl.includes("preassure") || hl.includes("pressure")) {
@@ -1549,7 +1549,7 @@ function parseJam(val) {
 
 /**
  * ==============================================================================
- * 1B. 🚀 PICU AI AUDIT N8N LANGSUNG DARI MENU SHEETS (UNTUK INPUT MANUAL ADMIN)
+ * 1B. ðŸš€ PICU AI AUDIT N8N LANGSUNG DARI MENU SHEETS (UNTUK INPUT MANUAL ADMIN)
  * ==============================================================================
  */
 function auditBarisTerakhirKeN8n() {
@@ -1593,12 +1593,12 @@ function kirimBarisManualKeN8n(rowNumber) {
   if (ui) {
     if (code >= 200 && code < 300) {
       ui.alert(
-        "🚀 AI Audit n8n Berjalan",
+        "ðŸš€ AI Audit n8n Berjalan",
         `Baris R${rowNumber} berhasil dikirim ke workflow AI Audit n8n.\nSilakan pantau hasil & notifikasi di grup Telegram Metering Site B.`,
         ui.ButtonSet.OK
       );
     } else {
-      ui.alert("⚠️ Gagal Memicu n8n", `HTTP ${code}: ${res.getContentText()}`, ui.ButtonSet.OK);
+      ui.alert("âš ï¸ Gagal Memicu n8n", `HTTP ${code}: ${res.getContentText()}`, ui.ButtonSet.OK);
     }
   }
 }

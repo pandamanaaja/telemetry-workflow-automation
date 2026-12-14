@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * TELEMETRY EXCEL MANUAL BACKUP TRIGGER (SITE A)
  * Custom Sheets menu to manually trigger daily, weekly, or monthly Excel backup exports for Site A.
@@ -165,3 +165,4 @@ function sendSheetToN8n(ss, sourceSheet, reportType) {
     throw new Error(`Gagal kirim ke n8n (HTTP ${code}): ${response.getContentText().slice(0, 300)}`);
   }
 }
+

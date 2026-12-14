@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * INCREMENTAL POINTER-BASED PDF REPORT GENERATOR (GUESTBOOK & GENERATOR)
  * Tracks LAST_PROCESSED_ROW to incrementally export new rows to PDF in Google Drive with LockService protection.
@@ -329,12 +329,12 @@ function buatPDFDariSheet_(ss, siteConfig, rowNumber, reportType) {
  */
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('⚙️ Otomasi PDF')
-    .addItem('▶️ Jalankan Cek Data Sekarang', 'testPDFManual')
+    .createMenu('âš™ï¸ Otomasi PDF')
+    .addItem('â–¶ï¸ Jalankan Cek Data Sekarang', 'testPDFManual')
     .addSeparator()
-    .addItem('🎯 Set Baseline Baris (Dialog)', 'setBaselineManualUI')
-    .addItem('🔄 Reset Baseline (Default)', 'resetLastProcessedRow')
-    .addItem('📊 Cek Status Baseline', 'cekStatusBaseline')
+    .addItem('ðŸŽ¯ Set Baseline Baris (Dialog)', 'setBaselineManualUI')
+    .addItem('ðŸ”„ Reset Baseline (Default)', 'resetLastProcessedRow')
+    .addItem('ðŸ“Š Cek Status Baseline', 'cekStatusBaseline')
     .addToUi();
 }
 

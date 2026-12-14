@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * ATTENDANCE & WORK SCHEDULE REPORT ENGINE v5.2
  * Generates bi-monthly attendance reports (1-15, 16-end) and standalone work schedule workbooks using GID tab isolation.
@@ -8,7 +8,7 @@
  */
 
 /**
- * ABSENSI IVM TRANSMISSION STATION — V5.2 SAFE / CONTROLLED TEST CANDIDATE
+ * ABSENSI IVM TRANSMISSION STATION â€” V5.2 SAFE / CONTROLLED TEST CANDIDATE
  * FITUR DUAL-TAB OTOMATIS BERDASARKAN GID RESMI:
  *   - Periode 1 (1 - 15)  -> GID: 1811891430 (Memperbarui tab ini, menghapus GID 89720944)
  *   - Periode 2 (16 - 31) -> GID: 89720944   (Memperbarui tab ini, menghapus GID 1811891430)
@@ -706,3 +706,4 @@ function ivmV5CreateJadwalKerja_(year, month, forceRecreate) {
 function testBuatJadwalKerjaDesember() {
   return ivmV5CreateJadwalKerja_(2026, 12);
 }
+

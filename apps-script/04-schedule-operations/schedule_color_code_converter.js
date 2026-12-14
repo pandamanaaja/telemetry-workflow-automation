@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * SCHEDULE CELL COLOR-TO-SHIFT CODE CUSTOM FUNCTION
  * Google Sheets custom function that maps cell text and background color to standardized shift codes.

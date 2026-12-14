@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * CELL BACKGROUND HEX COLOR CUSTOM FUNCTION
  * Google Sheets custom function returning the background hex color of a cell.

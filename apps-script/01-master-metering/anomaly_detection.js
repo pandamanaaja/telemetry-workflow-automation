@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ==============================================================================
  * [LEGACY STANDALONE COMPONENT] STATISTICAL ANOMALY DETECTION ENGINE
  * ==============================================================================
@@ -23,14 +23,14 @@ function onOpen() {
   const ui = getSafeUi();
   if (!ui) return;
 
-  ui.createMenu('🔍 Deteksi & Backup')
+  ui.createMenu('ðŸ”Â Deteksi & Backup')
     .addItem('Pindai Anomali Angka (Abaikan Teks)', 'detectNumericAnomaliesOnly')
     .addSeparator()
     .addItem('Backup Otomatis (2 Bulan Lalu Full)', 'backupOtomatis2BulanLalu')
     .addItem('Backup Manual (Berdasarkan Tanggal)', 'backupManualSesuaiTanggal')
     .addItem('Backup Manual (Berdasarkan Bulan)', 'backupManualSesuaiBulan')
     .addSeparator()
-    .addItem('⚡ Backup LENGKAP (Semua Data Master)', 'backupLengkapSemuaData')
+    .addItem('âš¡ Backup LENGKAP (Semua Data Master)', 'backupLengkapSemuaData')
     .addToUi();
 }
 
@@ -459,3 +459,4 @@ function parseTanggal(val) {
   }
   return null;
 }
+

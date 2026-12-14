@@ -1,6 +1,6 @@
-/**
+﻿/**
  * ============================================================================
- * MASTER RESPONSE MET SUITE v8.5 — ZERO-TOUCH METADATA AUDIT & BACKUP
+ * MASTER RESPONSE MET SUITE v8.5 â€” ZERO-TOUCH METADATA AUDIT & BACKUP
  * Audits 168+ telemetry columns while protecting metadata columns (Timestamp, Technician, Metering Hour) and creating monthly backup tabs.
  * ----------------------------------------------------------------------------
  * Sanitized for GitHub: replace YOUR_* placeholders with your own IDs/secrets.
@@ -31,21 +31,21 @@ function onOpen() {
   var ui = getSafeUi();
   if (!ui) return;
 
-  ui.createMenu('⚡ Audit & Perbaikan (Backup Edition)')
-    .addItem('1. 🔍 Pindai SEMUA Anomali di Tab Ini (Sertakan Rekomendasi)', 'pindaiSemuaAnomali')
-    .addItem('2. ⚡ PERBAIKI SEMUA ANOMALI OTOMATIS (Terapkan Rekomendasi)', 'perbaikiSemuaAnomaliOtomatis')
+  ui.createMenu('âš¡ Audit & Perbaikan (Backup Edition)')
+    .addItem('1. ðŸ” Pindai SEMUA Anomali di Tab Ini (Sertakan Rekomendasi)', 'pindaiSemuaAnomali')
+    .addItem('2. âš¡ PERBAIKI SEMUA ANOMALI OTOMATIS (Terapkan Rekomendasi)', 'perbaikiSemuaAnomaliOtomatis')
     .addSeparator()
-    .addItem('🕒 Kembalikan Format Jam Metering Asli (HH:mm)', 'kembalikanFormatJamMeteringAsli')
-    .addItem('3. 🧹 Bersihkan Penanda Warna & Catatan', 'bersihkanPenanda')
-    .addItem('   ✨ Reset Total Semua Warna Data', 'resetTotalSemuaWarnaData')
+    .addItem('ðŸ•’ Kembalikan Format Jam Metering Asli (HH:mm)', 'kembalikanFormatJamMeteringAsli')
+    .addItem('3. ðŸ§¹ Bersihkan Penanda Warna & Catatan', 'bersihkanPenanda')
+    .addItem('   âœ¨ Reset Total Semua Warna Data', 'resetTotalSemuaWarnaData')
     .addSeparator()
-    .addItem('4. 📅 Urutkan Kronologis Waktu (Waktu Riil)', 'urutkanBarisKronologis')
+    .addItem('4. ðŸ“… Urutkan Kronologis Waktu (Waktu Riil)', 'urutkanBarisKronologis')
     .addSeparator()
-    .addItem('📁 1. Pecah / Pindahkan Bulan (YYYY-MM) ➔ Sheet Baru', 'backupManualSesuaiBulan')
-    .addItem('📁 2. Pecah / Pindahkan Tanggal (YYYY-MM-DD) ➔ Sheet Baru', 'backupManualSesuaiTanggal')
-    .addItem('📁 3. Backup Otomatis (2 Bulan Lalu) ➔ Sheet Baru', 'backupOtomatis2BulanLalu')
+    .addItem('ðŸ“ 1. Pecah / Pindahkan Bulan (YYYY-MM) âž” Sheet Baru', 'backupManualSesuaiBulan')
+    .addItem('ðŸ“ 2. Pecah / Pindahkan Tanggal (YYYY-MM-DD) âž” Sheet Baru', 'backupManualSesuaiTanggal')
+    .addItem('ðŸ“ 3. Backup Otomatis (2 Bulan Lalu) âž” Sheet Baru', 'backupOtomatis2BulanLalu')
     .addSeparator()
-    .addItem('📥 Tarik Data Bulan dari File Master ➔ Sheet Baru', 'tarikDataDariMaster')
+    .addItem('ðŸ“¥ Tarik Data Bulan dari File Master âž” Sheet Baru', 'tarikDataDariMaster')
     .addToUi();
 }
 
@@ -82,7 +82,7 @@ function kembalikanFormatJamMeteringAsli() {
 
   if (ui) {
     ui.alert(
-      "🕒 Format Jam Metering Pulih!",
+      "ðŸ•’ Format Jam Metering Pulih!",
       "Format kolom 'Jam Metering' berhasil dikembalikan ke format waktu asli (HH:mm).\n\n" +
       "Nilai seperti 11:00, 13:00, 15:00 kini tampil normal kembali.",
       ui.ButtonSet.OK
@@ -92,7 +92,7 @@ function kembalikanFormatJamMeteringAsli() {
 
 /**
  * ==============================================================================
- * 1. 🔍 PINDAI SEMUA ANOMALI
+ * 1. ðŸ” PINDAI SEMUA ANOMALI
  * ==============================================================================
  */
 function pindaiSemuaAnomali() {
@@ -101,18 +101,18 @@ function pindaiSemuaAnomali() {
 
 /**
  * ==============================================================================
- * 2. ⚡ PERBAIKI SEMUA ANOMALI OTOMATIS
+ * 2. âš¡ PERBAIKI SEMUA ANOMALI OTOMATIS
  * ==============================================================================
  */
 function perbaikiSemuaAnomaliOtomatis() {
   var ui = getSafeUi();
   if (ui) {
     var konfirmasi = ui.alert(
-      "⚡ Konfirmasi Perbaikan Menyeluruh",
+      "âš¡ Konfirmasi Perbaikan Menyeluruh",
       "Sistem akan langsung menerapkan nilai rekomendasi ke seluruh sel anomali di tab ini:\n\n" +
-      "• KWH: Typo digit depan, desimal 10x, drop, macet, lonjakan prematur\n" +
-      "• Non-KWH: Typo angka ratusan/desimal, spike lonjakan/anjlok, drop sensor 0.00\n" +
-      "• Proteksi: Jam Metering, Timestamp & Nama Teknisi DIJAMIN TIDAK BERUBAH\n\n" +
+      "â€¢ KWH: Typo digit depan, desimal 10x, drop, macet, lonjakan prematur\n" +
+      "â€¢ Non-KWH: Typo angka ratusan/desimal, spike lonjakan/anjlok, drop sensor 0.00\n" +
+      "â€¢ Proteksi: Jam Metering, Timestamp & Nama Teknisi DIJAMIN TIDAK BERUBAH\n\n" +
       "Lanjutkan perbaikan otomatis sekarang?",
       ui.ButtonSet.YES_NO
     );
@@ -401,10 +401,10 @@ function eksekusiAuditDanPerbaikan(isApply) {
         if (!isApply) {
           backgrounds[r][c] = COLOR_ANOMALY;
           notes[r][c] = "[ANOMALI TERDETEKSI]\n" +
-                        "• Parameter: " + h + "\n" +
-                        "• Nilai Terbaca: " + cur + "\n" +
-                        "• Nilai Rekomendasi: " + recomFormatted + "\n" +
-                        "• Keterangan: " + badReasons[r];
+                        "â€¢ Parameter: " + h + "\n" +
+                        "â€¢ Nilai Terbaca: " + cur + "\n" +
+                        "â€¢ Nilai Rekomendasi: " + recomFormatted + "\n" +
+                        "â€¢ Keterangan: " + badReasons[r];
         }
       }
     }
@@ -449,10 +449,10 @@ function eksekusiAuditDanPerbaikan(isApply) {
               values[k][c] = finalVal;
               backgrounds[k][c] = COLOR_PREDICTED;
               notes[k][c] = "[TERKOREKSI OTOMATIS]\n" +
-                            "• Parameter: " + h + "\n" +
-                            "• Nilai Lama: " + oldVal + "\n" +
-                            "• Nilai Baru (Rekomendasi): " + finalVal + "\n" +
-                            "• Status: Normalisasi Linier (Sesuai Tren & Standar Utility)";
+                            "â€¢ Parameter: " + h + "\n" +
+                            "â€¢ Nilai Lama: " + oldVal + "\n" +
+                            "â€¢ Nilai Baru (Rekomendasi): " + finalVal + "\n" +
+                            "â€¢ Status: Normalisasi Linier (Sesuai Tren & Standar Utility)";
               colFixed++;
               totalDiperbaiki++;
             }
@@ -482,24 +482,24 @@ function eksekusiAuditDanPerbaikan(isApply) {
   if (ui) {
     if (isApply) {
       ui.alert(
-        "✅ Perbaikan Otomatis Selesai",
+        "âœ… Perbaikan Otomatis Selesai",
         "Berhasil menormalkan " + totalDiperbaiki + " sel anomali pada tab ini:\n\n" +
-        "• Anomali KWH / Akumulator : " + statKwhCount + " sel\n" +
-        "• Anomali Non-KWH & Utility    : " + statNonKwhCount + " sel\n\n" +
+        "â€¢ Anomali KWH / Akumulator : " + statKwhCount + " sel\n" +
+        "â€¢ Anomali Non-KWH & Utility    : " + statNonKwhCount + " sel\n\n" +
         "Rincian Kolom Terkoreksi:\n" +
-        "• " + ringkasanKolom.slice(0, 15).join('\n• ') +
+        "â€¢ " + ringkasanKolom.slice(0, 15).join('\nâ€¢ ') +
         (ringkasanKolom.length > 15 ? "\n...dan " + (ringkasanKolom.length - 15) + " kolom lainnya." : "") +
         "\n\nKolom Jam Metering & Timestamp tetap 100% terlindungi dalam format aslinya.",
         ui.ButtonSet.OK
       );
     } else {
       ui.alert(
-        "🔍 Pemindaian Selesai",
+        "ðŸ” Pemindaian Selesai",
         "Ditemukan total " + totalDitemukan + " sel anomali pada tab ini:\n\n" +
-        "• KWH & Akumulator: " + statKwhCount + " sel (Typo digit depan, 10x, drop, macet)\n" +
-        "• Non-KWH & Utility   : " + statNonKwhCount + " sel (Spike, batas mutu Utility, typo desimal)\n\n" +
+        "â€¢ KWH & Akumulator: " + statKwhCount + " sel (Typo digit depan, 10x, drop, macet)\n" +
+        "â€¢ Non-KWH & Utility   : " + statNonKwhCount + " sel (Spike, batas mutu Utility, typo desimal)\n\n" +
         "Catatan rekomendasi telah disematkan pada setiap sel yang ditandai Merah (" + COLOR_ANOMALY + ").\n\n" +
-        "Klik menu '2. ⚡ PERBAIKI SEMUA ANOMALI OTOMATIS' untuk menerapkan nilai rekomendasi.",
+        "Klik menu '2. âš¡ PERBAIKI SEMUA ANOMALI OTOMATIS' untuk menerapkan nilai rekomendasi.",
         ui.ButtonSet.OK
       );
     }
@@ -508,7 +508,7 @@ function eksekusiAuditDanPerbaikan(isApply) {
 
 /**
  * ==============================================================================
- * 3. 🧹 BERSIHKAN PENANDA WARNA & CATATAN
+ * 3. ðŸ§¹ BERSIHKAN PENANDA WARNA & CATATAN
  * ==============================================================================
  */
 function bersihkanPenanda() {
@@ -538,7 +538,7 @@ function bersihkanPenanda() {
   }
 
   range.setBackgrounds(bgs);
-  if (ui) ui.alert("🧹 Pembersihan Selesai", "Berhasil membersihkan " + count + " sel penanda warna dan menghapus seluruh catatan sel.", ui.ButtonSet.OK);
+  if (ui) ui.alert("ðŸ§¹ Pembersihan Selesai", "Berhasil membersihkan " + count + " sel penanda warna dan menghapus seluruh catatan sel.", ui.ButtonSet.OK);
 }
 
 function resetTotalSemuaWarnaData() {
@@ -559,7 +559,7 @@ function resetTotalSemuaWarnaData() {
 
 /**
  * ==============================================================================
- * 4. 📅 PENGURUTAN BARIS KRONOLOGIS
+ * 4. ðŸ“… PENGURUTAN BARIS KRONOLOGIS
  * ==============================================================================
  */
 function urutkanBarisKronologis() {
@@ -604,7 +604,7 @@ function urutkanBarisKronologis() {
 
 /**
  * ==============================================================================
- * 5. 📁 FITUR BACKUP: MEMBUAT SHEET BARU LANGSUNG DI WORKBOOK INI
+ * 5. ðŸ“ FITUR BACKUP: MEMBUAT SHEET BARU LANGSUNG DI WORKBOOK INI
  * ==============================================================================
  */
 function backupManualSesuaiBulan() {
@@ -612,11 +612,11 @@ function backupManualSesuaiBulan() {
   if (!ui) return;
 
   var res = ui.prompt(
-    "⚙️ Pecah / Backup Bulan ke Sheet Baru",
+    "âš™ï¸ Pecah / Backup Bulan ke Sheet Baru",
     "Masukkan Bulan & Tahun yang ingin dipindahkan ke tab Sheet baru:\n\n" +
     "Format:\n" +
-    "• YYYY-MM (misal: 2026-08)\n" +
-    "• Nama Bulan (misal: Agustus 2026)",
+    "â€¢ YYYY-MM (misal: 2026-08)\n" +
+    "â€¢ Nama Bulan (misal: Agustus 2026)",
     ui.ButtonSet.OK_CANCEL
   );
 
@@ -735,11 +735,11 @@ function prosesPecahSheet(filterFn, label, targetSheetName) {
 
   if (ui) {
     ui.alert(
-      "✅ Berhasil Membuat Sheet Baru!",
+      "âœ… Berhasil Membuat Sheet Baru!",
       "[" + label + "]:\n\n" +
-      "• Nama Sheet Baru: [" + targetSheetName + "]\n" +
-      "• Jumlah baris dipindahkan: " + toBackup.length + " baris\n" +
-      "• Sisa baris di sheet asal: " + (toKeep.length - 1) + " baris\n\n" +
+      "â€¢ Nama Sheet Baru: [" + targetSheetName + "]\n" +
+      "â€¢ Jumlah baris dipindahkan: " + toBackup.length + " baris\n" +
+      "â€¢ Sisa baris di sheet asal: " + (toKeep.length - 1) + " baris\n\n" +
       "Tab baru telah dibuat di sebelah tab saat ini.",
       ui.ButtonSet.OK
     );
@@ -754,7 +754,7 @@ function tarikDataDariMaster() {
   if (!ui) return;
 
   var res = ui.prompt(
-    "📥 Tarik Data dari Master",
+    "ðŸ“¥ Tarik Data dari Master",
     "Masukkan Bulan & Tahun dari file Master (YYYY-MM, misal: 2026-08):",
     ui.ButtonSet.OK_CANCEL
   );
@@ -817,7 +817,7 @@ function tarikDataDariMaster() {
   masterSheet.clearContents();
   masterSheet.getRange(1, 1, toKeep.length, toKeep[0].length).setValues(toKeep);
 
-  ui.alert("✅ Sukses Tarik dari Master", "Berhasil menarik " + toBackup.length + " baris dari Master dan membuat tab [" + newSheetName + "] di file Backup ini.", ui.ButtonSet.OK);
+  ui.alert("âœ… Sukses Tarik dari Master", "Berhasil menarik " + toBackup.length + " baris dari Master dan membuat tab [" + newSheetName + "] di file Backup ini.", ui.ButtonSet.OK);
 }
 
 /**
@@ -918,11 +918,11 @@ function cekBatasFisik(hl, val) {
     return { isError: false };
   }
   if (hl.includes("cooling status") || hl.includes("coolant tank pv")) {
-    if (val < 20 || val > 55) return { isError: true, reason: "Suhu Coolant TX abnormal (" + val + "°C, normal 30-45°C)" };
+    if (val < 20 || val > 55) return { isError: true, reason: "Suhu Coolant TX abnormal (" + val + "Â°C, normal 30-45Â°C)" };
     return { isError: false };
   }
   if (hl.includes("temp") || hl.includes("elbow") || hl.includes("rigid")) {
-    if (val < 14 || val > 35) return { isError: true, reason: "Suhu Ruang/Elbow abnormal (" + val + "°C, normal 18-28°C)" };
+    if (val < 14 || val > 35) return { isError: true, reason: "Suhu Ruang/Elbow abnormal (" + val + "Â°C, normal 18-28Â°C)" };
     return { isError: false };
   }
   if (hl.includes("preassure") || hl.includes("pressure")) {

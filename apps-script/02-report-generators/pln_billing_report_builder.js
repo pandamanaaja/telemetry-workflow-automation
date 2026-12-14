@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ==============================================================================
  * ENGINE OTOMATISASI LAPORAN TAGIHAN LISTRIK PLN
  * ==============================================================================
@@ -38,11 +38,11 @@ const PLN_CONFIG = {
  */
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu("⚡ Laporan PLN")
-    .addItem("🔄 Perbarui Laporan Sekarang (Semua Periode)", "menuRefreshAllReports")
-    .addItem("📅 Filter Laporan Berdasarkan Bulan...", "menuFilterByMonth")
+    .createMenu("âš¡ Laporan PLN")
+    .addItem("ðŸ”„ Perbarui Laporan Sekarang (Semua Periode)", "menuRefreshAllReports")
+    .addItem("ðŸ“… Filter Laporan Berdasarkan Bulan...", "menuFilterByMonth")
     .addSeparator()
-    .addItem("⚙️ Pasang Otomatisasi (Auto-Update saat n8n input)", "menuSetupAutoTrigger")
+    .addItem("âš™ï¸ Pasang Otomatisasi (Auto-Update saat n8n input)", "menuSetupAutoTrigger")
     .addToUi();
 }
 
@@ -167,7 +167,7 @@ function generatePlnReport(filterBulan) {
 
   // 1. HEADER UTAMA LAPORAN
   reportSheet.getRange("B1:N1").merge()
-    .setValue("⚡ LAPORAN REKAPITULASI BIAYA & KONSUMSI LISTRIK PLN")
+    .setValue("âš¡ LAPORAN REKAPITULASI BIAYA & KONSUMSI LISTRIK PLN")
     .setFontSize(14)
     .setFontWeight("bold")
     .setFontColor("#1e293b")
@@ -249,7 +249,7 @@ function generatePlnReport(filterBulan) {
     const isEven = (idx % 2 === 1);
     const defaultBg = isEven ? PLN_CONFIG.BG_ZEBRA_EVEN : PLN_CONFIG.BG_ZEBRA_ODD;
 
-    const strukDisplay = item.driveUrl ? "Lihat PDF ↗" : "-";
+    const strukDisplay = item.driveUrl ? "Lihat PDF â†—" : "-";
 
     tableData.push([
       idx + 1,
@@ -307,7 +307,7 @@ function generatePlnReport(filterBulan) {
   // Tambahkan Hyperlink ke Dokumen Drive
   for (let idx = 0; idx < rows.length; idx++) {
     if (rows[idx].driveUrl) {
-      reportSheet.getRange(startTableRow + 1 + idx, 15).setFormula(`=HYPERLINK("${rows[idx].driveUrl}", "Lihat PDF ↗")`);
+      reportSheet.getRange(startTableRow + 1 + idx, 15).setFormula(`=HYPERLINK("${rows[idx].driveUrl}", "Lihat PDF â†—")`);
     }
   }
 
@@ -390,7 +390,7 @@ function formatDateSafe(val) {
 // ==============================================================================
 function menuRefreshAllReports() {
   generatePlnReport(null);
-  SpreadsheetApp.getActiveSpreadsheet().toast("Laporan PLN berhasil diperbarui!", "⚡ Sukses", 3);
+  SpreadsheetApp.getActiveSpreadsheet().toast("Laporan PLN berhasil diperbarui!", "âš¡ Sukses", 3);
 }
 
 function menuFilterByMonth() {
@@ -405,7 +405,7 @@ function menuFilterByMonth() {
     const input = response.getResponseText().trim();
     if (input) {
       generatePlnReport(input);
-      SpreadsheetApp.getActiveSpreadsheet().toast(`Laporan untuk periode '${input}' berhasil dibuat!`, "⚡ Sukses", 4);
+      SpreadsheetApp.getActiveSpreadsheet().toast(`Laporan untuk periode '${input}' berhasil dibuat!`, "âš¡ Sukses", 4);
     }
   }
 }
@@ -443,5 +443,6 @@ function menuSetupAutoTrigger() {
     .onChange()
     .create();
 
-  SpreadsheetApp.getUi().alert("✅ Otomatisasi Berhasil Diaktifkan!\n\nSetiap kali alur kerja n8n selesai memproses PDF dan menambahkan baris ke sheet Master, tab 'Laporan_PLN' akan diperbarui otomatis.");
+  SpreadsheetApp.getUi().alert("âœ… Otomatisasi Berhasil Diaktifkan!\n\nSetiap kali alur kerja n8n selesai memproses PDF dan menambahkan baris ke sheet Master, tab 'Laporan_PLN' akan diperbarui otomatis.");
 }
+

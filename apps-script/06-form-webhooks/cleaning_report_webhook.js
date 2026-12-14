@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * CLEANING REPORT FORM-TO-n8n WEBHOOK DISPATCHER
  * Sends cleaning report form submissions to n8n and handles doPost status callbacks.
@@ -14,7 +14,7 @@ const LOCK_COL = 'Execution Lock ID';
 const PDF_COL = 'Link PDF';
 
 // Secret callback dari n8n ke Apps Script
-const CALLBACK_SECRET = 'cleaning_Visit@2026_secure!';
+const CALLBACK_SECRET = 'YOUR_CALLBACK_SECRET';
 
 function onFormSubmit(e) {
   try {

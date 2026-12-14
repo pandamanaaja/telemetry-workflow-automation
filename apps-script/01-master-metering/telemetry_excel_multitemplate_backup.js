@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * TELEMETRY EXCEL MULTI-TEMPLATE BACKUP (SITE B)
  * Exports daily, weekly, and monthly telemetry snapshots via n8n webhook to multi-template Excel workbooks.
@@ -22,14 +22,14 @@ const MONTH_NAMES_ID = [
 
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu("🚀 Backup Excel (n8n)")
-    .addItem("⚡ Backup Sheet yang Sedang Dibuka (Auto Deteksi)", "menuBackupActiveAuto")
+    .createMenu("ðŸš€ Backup Excel (n8n)")
+    .addItem("âš¡ Backup Sheet yang Sedang Dibuka (Auto Deteksi)", "menuBackupActiveAuto")
     .addSeparator()
-    .addItem("📅 Backup Data Kemarin (Daily T-1)", "menuBackupYesterday")
-    .addItem("📊 Backup Data Minggu Lalu (Last Week)", "menuBackupWeekly")
-    .addItem("🗓️ Backup Data Bulan Lalu (Last Month)", "menuBackupMonthly")
+    .addItem("ðŸ“… Backup Data Kemarin (Daily T-1)", "menuBackupYesterday")
+    .addItem("ðŸ“Š Backup Data Minggu Lalu (Last Week)", "menuBackupWeekly")
+    .addItem("ðŸ—“ï¸ Backup Data Bulan Lalu (Last Month)", "menuBackupMonthly")
     .addSeparator()
-    .addItem("⏱️ Pasang Jadwal Otomatis (Triggers)", "setupAutomaticTriggers")
+    .addItem("â±ï¸ Pasang Jadwal Otomatis (Triggers)", "setupAutomaticTriggers")
     .addToUi();
 }
 
@@ -75,9 +75,9 @@ function menuBackupActiveAuto() {
   ss.toast("Mengekspor: " + name + " (" + reportType + ")...", "Proses Backup", 5);
   try {
     const res = sendSheetToN8n(sheet, reportType);
-    ss.toast("✅ Berhasil dikirim ke n8n! File: " + res.fileName, "Sukses", 8);
+    ss.toast("âœ… Berhasil dikirim ke n8n! File: " + res.fileName, "Sukses", 8);
   } catch (err) {
-    ss.toast("❌ Gagal: " + err.message, "Error", 8);
+    ss.toast("âŒ Gagal: " + err.message, "Error", 8);
   }
 }
 
@@ -94,9 +94,9 @@ function menuBackupYesterday() {
   ss.toast("Mengekspor data kemarin: " + sheet.getName() + "...", "Proses Backup", 5);
   try {
     const res = sendSheetToN8n(sheet, "DAILY");
-    ss.toast("✅ Berhasil dikirim ke n8n! File: " + res.fileName, "Sukses", 8);
+    ss.toast("âœ… Berhasil dikirim ke n8n! File: " + res.fileName, "Sukses", 8);
   } catch (err) {
-    ss.toast("❌ Gagal: " + err.message, "Error", 8);
+    ss.toast("âŒ Gagal: " + err.message, "Error", 8);
   }
 }
 
@@ -112,9 +112,9 @@ function menuBackupWeekly() {
   ss.toast("Mengekspor data minggu lalu: " + lastWeekSheet.getName() + "...", "Proses Backup", 5);
   try {
     const res = sendSheetToN8n(lastWeekSheet, "WEEKLY");
-    ss.toast("✅ Berhasil dikirim ke n8n! File: " + res.fileName, "Sukses", 8);
+    ss.toast("âœ… Berhasil dikirim ke n8n! File: " + res.fileName, "Sukses", 8);
   } catch (err) {
-    ss.toast("❌ Gagal: " + err.message, "Error", 8);
+    ss.toast("âŒ Gagal: " + err.message, "Error", 8);
   }
 }
 
@@ -131,9 +131,9 @@ function menuBackupMonthly() {
   ss.toast("Mengekspor data bulanan: " + targetSheet.getName() + " (" + reportType + ")...", "Proses Backup", 5);
   try {
     const res = sendSheetToN8n(targetSheet, reportType);
-    ss.toast("✅ Berhasil dikirim ke n8n! File: " + res.fileName, "Sukses", 8);
+    ss.toast("âœ… Berhasil dikirim ke n8n! File: " + res.fileName, "Sukses", 8);
   } catch (err) {
-    ss.toast("❌ Gagal: " + err.message, "Error", 8);
+    ss.toast("âŒ Gagal: " + err.message, "Error", 8);
   }
 }
 
@@ -189,7 +189,7 @@ function setupAutomaticTriggers() {
   ScriptApp.newTrigger("scheduledMonthly").timeBased().onMonthDay(1).atHour(3).create();
 
   SpreadsheetApp.getActiveSpreadsheet().toast(
-    "✅ Jadwal otomatis terpasang (Daily 01:00, Weekly Minggu 02:00, Monthly tgl 1 03:00).",
+    "âœ… Jadwal otomatis terpasang (Daily 01:00, Weekly Minggu 02:00, Monthly tgl 1 03:00).",
     "Triggers Aktif",
     8
   );
@@ -254,9 +254,9 @@ function fetchAndSendViaRestApi(ssId, sheetName, reportType, templateId) {
       muteHttpExceptions: true
     });
 
-    console.log("✅ SUKSES! Backup otomatis terkirim: " + fileName);
+    console.log("âœ… SUKSES! Backup otomatis terkirim: " + fileName);
   } catch (err) {
-    console.log("❌ Gagal backup otomatis: " + err.message);
+    console.log("âŒ Gagal backup otomatis: " + err.message);
   }
 }
 

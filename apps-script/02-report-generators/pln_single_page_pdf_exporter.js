@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================
  * PLN REPORT - SINGLE PAGE PDF EXPORT UTILITY
  * ============================================================
@@ -105,3 +105,4 @@ function exportPLNSinglePagePDF(
     orientation: isLandscape ? 'LANDSCAPE' : 'PORTRAIT'
   };
 }
+

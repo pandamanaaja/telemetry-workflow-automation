@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * UTILITY BILLING AUTO REPORT ENGINE v16.7
  * Multi-customer utility billing report generator with meter continuity scan, approval guards, and PDF export orchestration.
@@ -457,11 +457,11 @@ function plnCleanAllPlaceholders_(sheet, customer, duePeriod, technician, option
   try {
     sheet.createTextFinder('<<\\s*Bulan\\s*Jatuh\\s*Tempo\\s*dalam\\s*angka\\s*>>')
       .useRegularExpression(true).matchCase(false).replaceAllWith(dueMonthNum);
-    sheet.createTextFinder('<<\\s*Bulan\\s*Jatuh\\s*Tempo\\s*>>\\s*["“”]*\\s*dalam\\s*angka\\s*romawi\\s*["“”]*')
+    sheet.createTextFinder('<<\\s*Bulan\\s*Jatuh\\s*Tempo\\s*>>\\s*["â€œâ€]*\\s*dalam\\s*angka\\s*romawi\\s*["â€œâ€]*')
       .useRegularExpression(true).matchCase(false).replaceAllWith(roman);
-    sheet.createTextFinder('[A-Za-z]+\\s*["“”]*\\s*dalam\\s*angka\\s*romawi\\s*["“”]*')
+    sheet.createTextFinder('[A-Za-z]+\\s*["â€œâ€]*\\s*dalam\\s*angka\\s*romawi\\s*["â€œâ€]*')
       .useRegularExpression(true).matchCase(false).replaceAllWith(roman);
-    sheet.createTextFinder('["“”]*\\s*dalam\\s*angka\\s*romawi\\s*["“”]*')
+    sheet.createTextFinder('["â€œâ€]*\\s*dalam\\s*angka\\s*romawi\\s*["â€œâ€]*')
       .useRegularExpression(true).matchCase(false).replaceAllWith(roman);
     sheet.createTextFinder('<<\\s*tanggal\\s*saat\\s*laporan\\s*dibuat\\s*>>')
       .useRegularExpression(true).matchCase(false).replaceAllWith(reportDateLabel);
@@ -496,9 +496,9 @@ function plnCleanAllPlaceholders_(sheet, customer, duePeriod, technician, option
 
           // Format No Surat: awal angka biasa (10), bagian romawi tetap angka romawi (X)
           s = s.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*dalam\s*angka\s*>>/gi, dueMonthNum);
-          s = s.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*>>\s*["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
-          s = s.replace(/[A-Za-z]+\s*["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
-          s = s.replace(/["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
+          s = s.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*>>\s*["â€œâ€]*\s*dalam\s*angka\s*romawi\s*["â€œâ€]*/gi, roman);
+          s = s.replace(/[A-Za-z]+\s*["â€œâ€]*\s*dalam\s*angka\s*romawi\s*["â€œâ€]*/gi, roman);
+          s = s.replace(/["â€œâ€]*\s*dalam\s*angka\s*romawi\s*["â€œâ€]*/gi, roman);
 
           s = s.replace(/<<\s*Tagihan 1 bulan sebelum\s*>>/gi, prevMonthName + ' ' + prevYear);
           s = s.replace(/Bulan\s*<<\s*Bulan Jatuh Tempo\s*>>/gi, 'Bulan ' + dueMonthName);
@@ -710,9 +710,9 @@ function plnFillDocumentMetadata_(sheet, customer, duePeriod, technician) {
         val = val.replace(/(^:?\s*)(?:<{1,2}\s*Bulan\s*Jatuh\s*Tempo\s*dalam\s*angka\s*>{1,2}|<{1,2}\s*Bulan\s*Jatuh\s*Tempo\s*>{1,2}|\d{1,2})(\/)/i, '$1' + dueMonthNum + '$2');
 
         // 2. Ganti placeholder romawi (baik placeholder maupun angka romawi/nama bulan lama)
-        val = val.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*>>\s*["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
-        val = val.replace(/[A-Za-z]+\s*["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
-        val = val.replace(/["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
+        val = val.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*>>\s*["â€œâ€]*\s*dalam\s*angka\s*romawi\s*["â€œâ€]*/gi, roman);
+        val = val.replace(/[A-Za-z]+\s*["â€œâ€]*\s*dalam\s*angka\s*romawi\s*["â€œâ€]*/gi, roman);
+        val = val.replace(/["â€œâ€]*\s*dalam\s*angka\s*romawi\s*["â€œâ€]*/gi, roman);
         val = val.replace(/(\/)(?:[IVXLCDM]+|[A-Za-z]+)(\/\d{4})/i, '$1' + roman + '$2');
 
         PLN_CONFIG.MONTHS.forEach(m => {
@@ -736,9 +736,9 @@ function plnFillDocumentMetadata_(sheet, customer, duePeriod, technician) {
       // 2. Untuk sel non-Nomor Surat (misal baris PERIODE, judul, dll.)
       if (/dalam angka/i.test(val) || /<<\s*Bulan\s*Jatuh\s*Tempo/i.test(val)) {
         val = val.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*dalam\s*angka\s*>>/gi, dueMonthNum);
-        val = val.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*>>\s*["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
-        val = val.replace(/[A-Za-z]+\s*["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
-        val = val.replace(/["“”]*\s*dalam\s*angka\s*romawi\s*["“”]*/gi, roman);
+        val = val.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*>>\s*["â€œâ€]*\s*dalam\s*angka\s*romawi\s*["â€œâ€]*/gi, roman);
+        val = val.replace(/[A-Za-z]+\s*["â€œâ€]*\s*dalam\s*angka\s*romawi\s*["â€œâ€]*/gi, roman);
+        val = val.replace(/["â€œâ€]*\s*dalam\s*angka\s*romawi\s*["â€œâ€]*/gi, roman);
         val = val.replace(/<<\s*Bulan\s*Jatuh\s*Tempo\s*>>/gi, monthUpper);
         val = val.replace(/<<\s*Tahun\s*Jatuh\s*Tempo\s*>>/gi, String(year));
         values[r][c] = val;
@@ -2403,3 +2403,4 @@ function tempelTtdDiSheetAktif() {
 
   SpreadsheetApp.flush();
 }
+

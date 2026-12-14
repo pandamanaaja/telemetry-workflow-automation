@@ -1,0 +1,313 @@
+﻿{
+    "name":  "Delivery Order Auto Generator (Customer B)",
+    "active":  false,
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "binaryMode":  "separate",
+                     "availableInMCP":  true
+                 },
+    "connections":  {
+                        "Trigger Tgl 16 (08.00 WIB) - Periode 1":  {
+                                                                       "main":  [
+                                                                                    [
+                                                                                        {
+                                                                                            "node":  "1 - 15",
+                                                                                            "type":  "main",
+                                                                                            "index":  0
+                                                                                        }
+                                                                                    ]
+                                                                                ]
+                                                                   },
+                        "Trigger Tgl 28 (08.00 WIB) - Periode 2":  {
+                                                                       "main":  [
+                                                                                    [
+                                                                                        {
+                                                                                            "node":  "16 - 28/29/30/31",
+                                                                                            "type":  "main",
+                                                                                            "index":  0
+                                                                                        }
+                                                                                    ]
+                                                                                ]
+                                                                   },
+                        "Tombol Tarik Manual":  {
+                                                    "main":  [
+                                                                 [
+                                                                     {
+                                                                         "node":  "Pilih Bulan \u0026 Periode (Manual)",
+                                                                         "type":  "main",
+                                                                         "index":  0
+                                                                     }
+                                                                 ]
+                                                             ]
+                                                },
+                        "Pilih Bulan \u0026 Periode (Manual)":  {
+                                                                    "main":  [
+                                                                                 [
+                                                                                     {
+                                                                                         "node":  "KONFIG - URL Web App",
+                                                                                         "type":  "main",
+                                                                                         "index":  0
+                                                                                     }
+                                                                                 ]
+                                                                             ]
+                                                                },
+                        "KONFIG - URL Web App":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Validasi URL Web App",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Validasi URL Web App":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "POST Apps Script - Buat File Baru",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "POST Apps Script - Buat File Baru":  {
+                                                                  "main":  [
+                                                                               [
+                                                                                   {
+                                                                                       "node":  "Validasi Hasil dan Link File",
+                                                                                       "type":  "main",
+                                                                                       "index":  0
+                                                                                   }
+                                                                               ]
+                                                                           ]
+                                                              },
+                        "1 - 15":  {
+                                       "main":  [
+                                                    [
+                                                        {
+                                                            "node":  "KONFIG - URL Web App",
+                                                            "type":  "main",
+                                                            "index":  0
+                                                        }
+                                                    ]
+                                                ]
+                                   },
+                        "16 - 28/29/30/31":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "KONFIG - URL Web App",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             }
+                    },
+    "nodes":  [
+                  {
+                      "parameters":  {
+                                         "rule":  {
+                                                      "interval":  [
+                                                                       {
+                                                                           "field":  "cronExpression",
+                                                                           "expression":  "0 6 16 * *"
+                                                                       }
+                                                                   ]
+                                                  }
+                                     },
+                      "id":  "YOUR_GOOGLE_ID",
+                      "name":  "Trigger Tgl 16 (08.00 WIB) - Periode 1",
+                      "type":  "n8n-nodes-base.scheduleTrigger",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       -112,
+                                       -16
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "rule":  {
+                                                      "interval":  [
+                                                                       {
+                                                                           "field":  "cronExpression",
+                                                                           "expression":  "0 6 28 * *"
+                                                                       }
+                                                                   ]
+                                                  }
+                                     },
+                      "id":  "d7a3c821-2506-416b-84f7-9d1f8e4dae63",
+                      "name":  "Trigger Tgl 28 (08.00 WIB) - Periode 2",
+                      "type":  "n8n-nodes-base.scheduleTrigger",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       -112,
+                                       176
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+
+                                     },
+                      "id":  "259576f1-3d14-4110-8d95-9a33552bfc9f",
+                      "name":  "Tombol Tarik Manual",
+                      "type":  "n8n-nodes-base.manualTrigger",
+                      "typeVersion":  1,
+                      "position":  [
+                                       -112,
+                                       368
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "// ========================================================\n// ðŸ› ï¸ ATUR BULAN \u0026 PERIODE YANG INGIN DITARIK MANUAL:\n// ========================================================\nconst TAHUN   = 2026;       // Contoh: 2026, 2027\nconst BULAN   = 12;         // 1=Jan, ..., 11=Nov, 12=Des\nconst PERIODE = \u0027SECOND\u0027;    // \u0027FIRST\u0027 (1-15) atau \u0027SECOND\u0027 (16-Akhir Bulan)\n// ========================================================\n\nreturn [{\n  json: {\n    action: \u0027create_absensi_file\u0027,\n    year: TAHUN,\n    month: BULAN,\n    period: PERIODE,\n    mode: \u0027MANUAL_TEST\u0027,     // Menggunakan MANUAL_TEST agar tanggal 25 diizinkan\n    force_recreate: true     // Selalu paksa buat file baru yang segar\n  }\n}];"
+                                     },
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       112,
+                                       368
+                                   ],
+                      "id":  "28122fcb-2ceb-4ae2-b27b-294a5e3d81b3",
+                      "name":  "Pilih Bulan \u0026 Periode (Manual)"
+                  },
+                  {
+                      "parameters":  {
+                                         "assignments":  {
+                                                             "assignments":  [
+                                                                                 {
+                                                                                     "id":  "assign-url",
+                                                                                     "name":  "web_app_url",
+                                                                                     "type":  "string",
+                                                                                     "value":  "https://script.google.com/macros/s/YOUR_APPS_SCRIPT_DEPLOYMENT_ID/exec"
+                                                                                 },
+                                                                                 {
+                                                                                     "id":  "assign-action",
+                                                                                     "name":  "action",
+                                                                                     "value":  "={{ $json.action }}",
+                                                                                     "type":  "string"
+                                                                                 },
+                                                                                 {
+                                                                                     "id":  "assign-period",
+                                                                                     "name":  "period",
+                                                                                     "value":  "={{ $json.period }}",
+                                                                                     "type":  "string"
+                                                                                 },
+                                                                                 {
+                                                                                     "id":  "assign-year",
+                                                                                     "name":  "year",
+                                                                                     "value":  "={{ $json.year }}",
+                                                                                     "type":  "number"
+                                                                                 },
+                                                                                 {
+                                                                                     "id":  "assign-month",
+                                                                                     "name":  "month",
+                                                                                     "value":  "={{ $json.month }}",
+                                                                                     "type":  "number"
+                                                                                 }
+                                                                             ]
+                                                         },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "9cfca80c-0dc9-4909-9a4b-695cbfb61dce",
+                      "name":  "KONFIG - URL Web App",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       336,
+                                       176
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "const d = $input.first().json;\nif (typeof d.web_app_url !== \u0027string\u0027 || !d.web_app_url.trim() || d.web_app_url.includes(\u0027MASUKKAN_URL\u0027)) {\n  throw new Error(\u0027Masukkan URL Web App Google Apps Script pada node KONFIG.\u0027);\n}\nreturn $input.all();"
+                                     },
+                      "id":  "c33cdb63-5da7-4104-9a5f-cf491283b147",
+                      "name":  "Validasi URL Web App",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       560,
+                                       176
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "={{ $json.web_app_url }}",
+                                         "sendBody":  true,
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={{ JSON.stringify({\n  action: $json.action,\n  token: \u0027YOUR_API_TOKEN\u0027,\n  period: $json.period,\n  year: $json.year,\n  month: $json.month,\n  mode: \u0027MANUAL_TEST\u0027,\n  force_recreate: true\n}) }}",
+                                         "options":  {
+                                                         "redirect":  {
+                                                                          "redirect":  {
+                                                                                           "maxRedirects":  10
+                                                                                       }
+                                                                      },
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "responseFormat":  "json"
+                                                                                       }
+                                                                      }
+                                                     }
+                                     },
+                      "id":  "37351a0e-2fcd-4fc2-83f9-caf7b3a20fce",
+                      "name":  "POST Apps Script - Buat File Baru",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       784,
+                                       176
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "const d = $input.first().json;\nif (d.ok !== true) {\n  throw new Error(\u0027Apps Script gagal: \u0027 + (d.error || d.status || \u0027unknown\u0027));\n}\nif (d.status === \u0027skipped\u0027) {\n  return [{ json: { status: \u0027skipped\u0027, message: d.note || \u0027Bukan jadwal pembuatan laporan.\u0027 } }];\n}\nreturn [{\n  json: {\n    status: d.status,\n    file_name: d.file_name,\n    file_id: d.file_id,\n    file_url: d.file_url,\n    sheet_url: d.sheet_url || d.file_url,\n    periode: d.periode || null,\n    employees_processed: d.employees_processed ?? null,\n    rows_processed: d.rows_processed ?? null,\n    message: d.status === \u0027created\u0027 ? \u0027File laporan baru berhasil dibuat otomatis!\u0027 : \u0027File sudah ada; tidak diubah.\u0027\n  }\n}];"
+                                     },
+                      "id":  "5f621113-3947-458b-98b2-4b9fda0e6311",
+                      "name":  "Validasi Hasil dan Link File",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       1008,
+                                       176
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "// ========================================================\n// TEST MANUAL - OTOMATIS IKUT BULAN DI MASTER SPREADSHEET\n// ========================================================\n// Cukup tentukan periode:\n// \u0027FIRST\u0027  = Periode 1 (1 s/d 15)\n// \u0027SECOND\u0027 = Periode 2 (16 s/d akhir bulan)\nconst PERIODE = \u0027FIRST\u0027;\n// ========================================================\n\nreturn [{\n  json: {\n    action: \u0027create_absensi_file\u0027,\n    period: PERIODE,\n    mode: \u0027MANUAL_TEST\u0027,\n    force_recreate: true  // Selalu buat file baru segar saat test\n  }\n}];"
+                                     },
+                      "id":  "803e255b-71f2-49e8-a3c8-ed98121673bd",
+                      "name":  "1 - 15",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       112,
+                                       -16
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "// ========================================================\n// TEST MANUAL - OTOMATIS IKUT BULAN DI MASTER SPREADSHEET\n// ========================================================\n// Cukup tentukan periode:\n// \u0027FIRST\u0027  = Periode 1 (1 s/d 15)\n// \u0027SECOND\u0027 = Periode 2 (16 s/d akhir bulan)\nconst PERIODE = \u0027SECOND\u0027;\n// ========================================================\n\nreturn [{\n  json: {\n    action: \u0027create_absensi_file\u0027,\n    period: PERIODE,\n    mode: \u0027MANUAL_TEST\u0027,\n    force_recreate: true  // Selalu buat file baru segar saat test\n  }\n}];"
+                                     },
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       112,
+                                       176
+                                   ],
+                      "id":  "c495f3e3-efa4-49e7-a96a-8546d732fe97",
+                      "name":  "16 - 28/29/30/31"
+                  }
+              ],
+    "tags":  [
+
+             ],
+    "description":  null
+}
+

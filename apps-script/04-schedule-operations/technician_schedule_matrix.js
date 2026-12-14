@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * CENTRAL TECHNICIAN SCHEDULE MATRIX v5.5
  * Pulls monthly technician schedules, converts color-coded cells to shift codes, and builds daily transpose tables.
@@ -152,11 +152,11 @@ function cariBarisTeknisi_(targetName, rowMap, sourceValues, nameColIdx) {
 function onOpen() {
   const ui = getUiSafely_();
   if (!ui) return;
-  ui.createMenu('🔍 Jadwal IVM')
+  ui.createMenu('ðŸ” Jadwal IVM')
     .addItem('1. Tarik Jadwal (Pilih dari B1 / C2)', 'jadwalIVMB1')
     .addItem('2. Tarik Jadwal (Bulan Ini)', 'jadwalIVMBulanIni')
     .addSeparator()
-    .addItem('🛠️ Pulihkan / Reset Tab Draft Jadwal', 'pulihkanDraftJadwal')
+    .addItem('ðŸ› ï¸ Pulihkan / Reset Tab Draft Jadwal', 'pulihkanDraftJadwal')
     .addToUi();
 }
 

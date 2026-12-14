@@ -1,0 +1,241 @@
+﻿{
+    "name":  "Telegram Listener (Site B)",
+    "active":  false,
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true,
+                     "errorWorkflow":  "YOUR_ERROR_WORKFLOW_ID",
+                     "timezone":  "Asia/Jakarta",
+                     "saveDataSuccessExecution":  "none"
+                 },
+    "connections":  {
+                        "Every 10 Seconds":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Read Telegram Offset",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Read Telegram Offset":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Fetch Telegram Updates",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Fetch Telegram Updates":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Extract \u0026 Update Offset",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Extract \u0026 Update Offset":  {
+                                                             "main":  [
+                                                                          [
+                                                                              {
+                                                                                  "node":  "Save Reply to Queue",
+                                                                                  "type":  "main",
+                                                                                  "index":  0
+                                                                              }
+                                                                          ]
+                                                                      ]
+                                                         }
+                    },
+    "nodes":  [
+                  {
+                      "id":  "ffb87e67-159f-4f77-aeb0-544d583d3804",
+                      "name":  "Every 10 Seconds",
+                      "type":  "n8n-nodes-base.scheduleTrigger",
+                      "typeVersion":  1.3,
+                      "position":  [
+                                       0,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "rule":  {
+                                                      "interval":  [
+                                                                       {
+                                                                           "field":  "seconds",
+                                                                           "secondsInterval":  10
+                                                                       }
+                                                                   ]
+                                                  }
+                                     }
+                  },
+                  {
+                      "id":  "5ddc55b9-6985-4443-8efd-fbc6874feb56",
+                      "name":  "Read Telegram Offset",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       224,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "jsCode":  "const staticData = $getWorkflowStaticData(\u0027global\u0027);\nreturn [{ json: { offset: Number(staticData.last_offset || 0) } }];"
+                                     }
+                  },
+                  {
+                      "id":  "becaa7c0-cc2b-4bc3-bccb-50e80389def6",
+                      "name":  "Fetch Telegram Updates",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       448,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "method":  "GET",
+                                         "url":  "https://api.telegram.org/bot9178998911:AAEwoEEugAae6e0F66B-NPz_Nf7QuUPqFCs/getUpdates",
+                                         "sendQuery":  true,
+                                         "queryParameters":  {
+                                                                 "parameters":  [
+                                                                                    {
+                                                                                        "name":  "offset",
+                                                                                        "value":  "={{ $json.offset }}"
+                                                                                    },
+                                                                                    {
+                                                                                        "name":  "timeout",
+                                                                                        "value":  "0"
+                                                                                    },
+                                                                                    {
+                                                                                        "name":  "allowed_updates",
+                                                                                        "value":  "[\"message\",\"callback_query\"]"
+                                                                                    }
+                                                                                ]
+                                                             },
+                                         "options":  {
+                                                         "timeout":  10000
+                                                     }
+                                     },
+                      "onError":  "continueRegularOutput"
+                  },
+                  {
+                      "id":  "3c668cdd-a3c8-4e03-b4c8-f20c37ff4c15",
+                      "name":  "Extract \u0026 Update Offset",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       672,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "jsCode":  "const res = $input.first().json || {};\nconst updates = Array.isArray(res.result) ? res.result : [];\nif (!updates.length) return [];\n\nconst staticData = $getWorkflowStaticData(\u0027global\u0027);\nlet maxUpdateId = Number(staticData.last_offset || 0);\nconst out = [];\n\nfor (const u of updates) {\n  if (u.update_id \u003e= maxUpdateId) {\n    maxUpdateId = u.update_id + 1;\n  }\n  const cb = u.callback_query;\n  if (cb \u0026\u0026 cb.message \u0026\u0026 cb.data) {\n    const chatId = String(cb.message.chat?.id ?? \u0027\u0027);\n    if (chatId !== \u0027-5543515000\u0027) continue;\n    const sender = [cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(\u0027 \u0027) || cb.from?.username || \u0027Teknisi\u0027;\n    out.push({\n      json: {\n        updateId: Number(u.update_id),\n        chatId,\n        replyToMessageId: Number(cb.message.message_id || 0),\n        text: String(cb.data).trim(),\n        callbackQueryId: String(cb.id || \u0027\u0027),\n        senderName: sender,\n        isProcessed: false\n      }\n    });\n    continue;\n  }\n  const msg = u.message;\n  if (!msg || !msg.text || msg.from?.is_bot) continue;\n  const chatId = String(msg.chat?.id ?? \u0027\u0027);\n  if (chatId !== \u0027-5543515000\u0027) continue;\n  const sender = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(\u0027 \u0027) || msg.from?.username || \u0027Teknisi\u0027;\n  out.push({\n    json: {\n      updateId: Number(u.update_id),\n      chatId,\n      replyToMessageId: Number(msg.reply_to_message?.message_id || 0),\n      text: msg.text.trim(),\n      callbackQueryId: \u0027\u0027,\n      senderName: sender,\n      isProcessed: false\n    }\n  });\n}\n\nstaticData.last_offset = maxUpdateId;\nreturn out;"
+                                     }
+                  },
+                  {
+                      "id":  "ce1f900a-449b-4544-b9bd-80bcf6a8c0a8",
+                      "name":  "Save Reply to Queue",
+                      "type":  "n8n-nodes-base.dataTable",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       896,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "resource":  "row",
+                                         "operation":  "insert",
+                                         "dataTableId":  {
+                                                             "__rl":  true,
+                                                             "mode":  "id",
+                                                             "value":  "grxa2fvQy85OzSl8"
+                                                         },
+                                         "columns":  {
+                                                         "mappingMode":  "defineBelow",
+                                                         "value":  {
+                                                                       "updateId":  "={{ $json.updateId }}",
+                                                                       "chatId":  "={{ $json.chatId }}",
+                                                                       "replyToMessageId":  "={{ $json.replyToMessageId }}",
+                                                                       "text":  "={{ $json.text }}",
+                                                                       "callbackQueryId":  "={{ $json.callbackQueryId }}",
+                                                                       "senderName":  "={{ $json.senderName }}",
+                                                                       "isProcessed":  false
+                                                                   },
+                                                         "schema":  [
+                                                                        {
+                                                                            "id":  "updateId",
+                                                                            "displayName":  "updateId",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "number",
+                                                                            "canBeUsedToMatch":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "chatId",
+                                                                            "displayName":  "chatId",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "replyToMessageId",
+                                                                            "displayName":  "replyToMessageId",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "number",
+                                                                            "canBeUsedToMatch":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "text",
+                                                                            "displayName":  "text",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "callbackQueryId",
+                                                                            "displayName":  "callbackQueryId",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "senderName",
+                                                                            "displayName":  "senderName",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "string",
+                                                                            "canBeUsedToMatch":  true
+                                                                        },
+                                                                        {
+                                                                            "id":  "isProcessed",
+                                                                            "displayName":  "isProcessed",
+                                                                            "required":  false,
+                                                                            "defaultMatch":  false,
+                                                                            "display":  true,
+                                                                            "type":  "boolean",
+                                                                            "canBeUsedToMatch":  true
+                                                                        }
+                                                                    ]
+                                                     }
+                                     }
+                  }
+              ],
+    "tags":  [
+
+             ],
+    "description":  "Listener tunggal Telegram Metering Site B (polling terpusat setiap 10 detik) yang menyimpan balasan teknisi ke Data Table Site B Telegram Replies agar bebas bentrok 409 Conflict."
+}
+

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * OPERATING FUND (RDO) FINANCE AUTOMATION WEB APP v3 (Google Apps Script)
  * Transmission Station (Site A)
@@ -636,7 +636,7 @@ function peekNextPendingDraft_(draftSheet, chatId) {
   }
   if (!pending.length) return { has_next: false, remaining_count: 0, next_summary: '' };
   const nextObj = JSON.parse(pending[0][7] || '{}');
-  const fallbackText = '📅 Tanggal: ' + (nextObj.tanggal_nota || '-') + '\n🏪 Vendor: ' + (nextObj.vendor || '-') + '\n💰 Total: Rp ' + (nextObj.total_nota || 0);
+  const fallbackText = 'ðŸ“… Tanggal: ' + (nextObj.tanggal_nota || '-') + '\nðŸª Vendor: ' + (nextObj.vendor || '-') + '\nðŸ’° Total: Rp ' + (nextObj.total_nota || 0);
   return {
     has_next: true,
     remaining_count: pending.length,
@@ -816,7 +816,7 @@ const INTERNAL_DB_TABS = [
   'Database_Bukti_Bayar',
   'Master_Kategori',
   'Memori_Pola_Scan',
-  '✅ KONFIRMASI_EXPORT',
+  'âœ… KONFIRMASI_EXPORT',
   'Pengaturan_RDO'
 ];
 
@@ -946,11 +946,11 @@ function finalizeTutupBuku_(payload) {
     });
   });
 
-  // Create the "✅ KONFIRMASI_EXPORT" checkbox tab in the nominal sheet for manual review before the n8n PDF export
-  let chkTab = nominalSs.getSheetByName('✅ KONFIRMASI_EXPORT');
-  if (!chkTab) chkTab = nominalSs.insertSheet('✅ KONFIRMASI_EXPORT', 0);
+  // Create the "âœ… KONFIRMASI_EXPORT" checkbox tab in the nominal sheet for manual review before the n8n PDF export
+  let chkTab = nominalSs.getSheetByName('âœ… KONFIRMASI_EXPORT');
+  if (!chkTab) chkTab = nominalSs.insertSheet('âœ… KONFIRMASI_EXPORT', 0);
   chkTab.clear();
-  chkTab.getRange('A1:C1').merge().setValue('KONFIRMASI EXPORT PDF FINAL — PERIODE ' + periode)
+  chkTab.getRange('A1:C1').merge().setValue('KONFIRMASI EXPORT PDF FINAL â€” PERIODE ' + periode)
     .setFontWeight('bold').setFontSize(13).setBackground('#1a73e8').setFontColor('#ffffff');
   chkTab.getRange('A2:C2').merge().setValue('No. Surat: ' + metaOut.no_surat.replace(/^:\s*/, '') + ' | Teknisi: ' + (payload.nama_teknisi || '-'));
   chkTab.getRange('A4').setValue('CENTANG KOTAK DI KANAN JIKA SHEET SUDAH DICEK & SIAP EXPORT PDF ->').setFontWeight('bold');
@@ -990,8 +990,8 @@ function finalizeTutupBuku_(payload) {
     folder_bulan: { id: outputFolder.getId(), name: outputFolder.getName(), url: outputFolder.getUrl() },
     total_bon: bonPlan.length,
     file_1_nominal_sheet: { id: nominalCopy.getId(), url: nominalCopy.getUrl(), name: nominalCopy.getName() },
-    file_2_kwitansi_pdf: { id: '', url: '⏳ Klik tombol Export PDF Final di Telegram atau centang B4 di Sheet', name: '' },
-    file_3_gabungan_pdf: { id: '', url: '⏳ Klik tombol Export PDF Final di Telegram atau centang B4 di Sheet', name: '' }
+    file_2_kwitansi_pdf: { id: '', url: 'â³ Klik tombol Export PDF Final di Telegram atau centang B4 di Sheet', name: '' },
+    file_3_gabungan_pdf: { id: '', url: 'â³ Klik tombol Export PDF Final di Telegram atau centang B4 di Sheet', name: '' }
   };
 }
 
@@ -1401,13 +1401,13 @@ function handleTelegramCommand_(params) {
     return {
       ok: true,
       reply_text:
-        '📌 DAFTAR COMMAND BOT RDO\n\n' +
-        '• Kirim Foto/PDF → Input kwitansi baru\n' +
-        '• /rekap [YYYY-MM] → Total sementara per kategori\n' +
-        '• /list [YYYY-MM] → Daftar 15 kwitansi terakhir\n' +
-        '• /antrean → Cek draft yang belum disetujui\n' +
-        '• /hapus <receipt_id> → Hapus kwitansi tersimpan (contoh: /hapus RCP-202612-003)\n' +
-        '• /tutup_buku [YYYY-MM] → Auto-BON + buat 3 file final'
+        'ðŸ“Œ DAFTAR COMMAND BOT RDO\n\n' +
+        'â€¢ Kirim Foto/PDF â†’ Input kwitansi baru\n' +
+        'â€¢ /rekap [YYYY-MM] â†’ Total sementara per kategori\n' +
+        'â€¢ /list [YYYY-MM] â†’ Daftar 15 kwitansi terakhir\n' +
+        'â€¢ /antrean â†’ Cek draft yang belum disetujui\n' +
+        'â€¢ /hapus <receipt_id> â†’ Hapus kwitansi tersimpan (contoh: /hapus RCP-202612-003)\n' +
+        'â€¢ /tutup_buku [YYYY-MM] â†’ Auto-BON + buat 3 file final'
     };
   }
 
@@ -1431,20 +1431,20 @@ function handleTelegramCommand_(params) {
       grandTotal += amt;
     });
 
-    const lines = ['📊 REKAP SEMENTARA ' + periode + ' (' + kwRows.length + ' kwitansi)'];
+    const lines = ['ðŸ“Š REKAP SEMENTARA ' + periode + ' (' + kwRows.length + ' kwitansi)'];
     Object.keys(byCat).forEach(cat => {
-      lines.push('• ' + cat.replace('G&A Exp - ', '') + ': ' + fmtRp(byCat[cat]));
+      lines.push('â€¢ ' + cat.replace('G&A Exp - ', '') + ': ' + fmtRp(byCat[cat]));
     });
-    lines.push('\n💰 Grand Total: ' + fmtRp(grandTotal));
-    lines.push('💳 Bukti Bayar: ' + payRows.filter(p => p.status === 'LINKED').length + ' tertaut, ' +
+    lines.push('\nðŸ’° Grand Total: ' + fmtRp(grandTotal));
+    lines.push('ðŸ’³ Bukti Bayar: ' + payRows.filter(p => p.status === 'LINKED').length + ' tertaut, ' +
                payRows.filter(p => p.status === 'WAITING_INVOICE').length + ' menunggu invoice');
-    lines.push('⏳ Antrean Draft Belum Disetujui: ' + pendingDrafts);
+    lines.push('â³ Antrean Draft Belum Disetujui: ' + pendingDrafts);
     const monSh = ss.getSheetByName(CONFIG.SHEET_MONITORING);
     try {
       const liveF = getOrCreateLiveNominalFile_(periode);
-      lines.push('\n📄 Sheet Laporan Live (tn1 & Rincian):\n' + liveF.getUrl());
+      lines.push('\nðŸ“„ Sheet Laporan Live (tn1 & Rincian):\n' + liveF.getUrl());
     } catch (e) {}
-    if (monSh) lines.push('📋 Monitoring Tabel:\n' + ss.getUrl() + '#gid=' + monSh.getSheetId());
+    if (monSh) lines.push('ðŸ“‹ Monitoring Tabel:\n' + ss.getUrl() + '#gid=' + monSh.getSheetId());
     return { ok: true, reply_text: lines.join('\n') };
   }
 
@@ -1452,12 +1452,12 @@ function handleTelegramCommand_(params) {
     const kwRows = readTableAsObjects_(ss.getSheetByName(CONFIG.SHEET_KWITANSI))
       .filter(r => formatPeriode_(r.periode) === formatPeriode_(periode) && String(r.status) === 'APPROVED');
     if (!kwRows.length) {
-      return { ok: true, reply_text: '📭 Belum ada kwitansi tersimpan untuk periode ' + periode + '.' };
+      return { ok: true, reply_text: 'ðŸ“­ Belum ada kwitansi tersimpan untuk periode ' + periode + '.' };
     }
     const recent = kwRows.slice(-15);
-    const lines = ['🧾 DAFTAR KWITANSI ' + periode + ' (tampil ' + recent.length + ' dari ' + kwRows.length + '):'];
+    const lines = ['ðŸ§¾ DAFTAR KWITANSI ' + periode + ' (tampil ' + recent.length + ' dari ' + kwRows.length + '):'];
     recent.forEach(r => {
-      lines.push('• ' + r.receipt_id + ' | ' + formatDateISO_(r.tanggal_nota) + ' | ' +
+      lines.push('â€¢ ' + r.receipt_id + ' | ' + formatDateISO_(r.tanggal_nota) + ' | ' +
                  (r.vendor || '-') + ' | ' + fmtRp(r.total_nota) + ' [' +
                  String(r.primary_category || '').replace('G&A Exp - ', '') + ']');
     });
@@ -1470,9 +1470,9 @@ function handleTelegramCommand_(params) {
     const rows = readTableAsObjects_(draftSheet)
       .filter(r => String(r.chat_id) === chatId && String(r.status) === 'PENDING_APPROVAL');
     if (!rows.length) {
-      return { ok: true, reply_text: '✅ Tidak ada antrean draft. Semua kwitansi sudah selesai disetujui.' };
+      return { ok: true, reply_text: 'âœ… Tidak ada antrean draft. Semua kwitansi sudah selesai disetujui.' };
     }
-    const lines = ['⏳ ANTREAN DRAFT BELUM DISETUJUI (' + rows.length + ' kwitansi):'];
+    const lines = ['â³ ANTREAN DRAFT BELUM DISETUJUI (' + rows.length + ' kwitansi):'];
     rows.forEach((r, idx) => {
       const p = JSON.parse(r.payload_json || '{}');
       lines.push((idx + 1) + '. ' + (p.tanggal_nota || '-') + ' | ' + (p.vendor || '-') + ' | ' + fmtRp(p.total_nota || 0));
@@ -1482,7 +1482,7 @@ function handleTelegramCommand_(params) {
 
   if (cmd === '/hapus') {
     if (!arg) {
-      return { ok: true, reply_text: '⚠️ Format salah. Ketik: /hapus <receipt_id>\nContoh: /hapus RCP-202612-003\n(Lihat daftar ID lewat /list)' };
+      return { ok: true, reply_text: 'âš ï¸ Format salah. Ketik: /hapus <receipt_id>\nContoh: /hapus RCP-202612-003\n(Lihat daftar ID lewat /list)' };
     }
     const targetId = arg.toUpperCase();
     const delLock = LockService.getScriptLock();
@@ -1504,7 +1504,7 @@ function handleTelegramCommand_(params) {
         }
       }
       if (foundRow === -1) {
-        return { ok: true, reply_text: '❌ Receipt ID ' + targetId + ' tidak ditemukan, sudah dihapus, atau sudah CLOSED (tutup buku).' };
+        return { ok: true, reply_text: 'âŒ Receipt ID ' + targetId + ' tidak ditemukan, sudah dihapus, atau sudah CLOSED (tutup buku).' };
       }
       kwSheet.getRange(foundRow, 13).setValue('DELETED');
 
@@ -1536,11 +1536,11 @@ function handleTelegramCommand_(params) {
     try { syncLiveNominalSheet_(ss, periodeDel); } catch (e) {}
     return {
       ok: true,
-      reply_text: '🗑️ Kwitansi ' + targetId + ' (' + vendorDel + ' | ' + fmtRp(totalDel) + ') berhasil dihapus dari laporan.'
+      reply_text: 'ðŸ—‘ï¸ Kwitansi ' + targetId + ' (' + vendorDel + ' | ' + fmtRp(totalDel) + ') berhasil dihapus dari laporan.'
     };
   }
 
-  return { ok: true, reply_text: '❓ Command tidak dikenal. Ketik /help untuk melihat daftar command.' };
+  return { ok: true, reply_text: 'â“ Command tidak dikenal. Ketik /help untuk melihat daftar command.' };
 }
 
 // ============================================================================
@@ -1658,7 +1658,7 @@ function refreshMonitoringSheet_(ss, periode) {
   });
 
   sh.getRange('A1:I1').merge()
-    .setValue('MONITORING DATA KWITANSI MASUK — PERIODE ' + targetPeriode + ' (Update: ' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm') + ')')
+    .setValue('MONITORING DATA KWITANSI MASUK â€” PERIODE ' + targetPeriode + ' (Update: ' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm') + ')')
     .setFontWeight('bold').setFontSize(12).setBackground('#1a73e8').setFontColor('#ffffff');
 
   const totalNominal = kwRows.reduce((s, r) => s + Number(r.total_nota || 0), 0);
@@ -1875,7 +1875,7 @@ function checkPendingPdfExports_() {
       if (!info || !info.nominal_id || info.export_triggered_at && (Date.now() - info.export_triggered_at < 180000)) return;
       let nominalSs;
       try { nominalSs = SpreadsheetApp.openById(info.nominal_id); } catch (e) { props.deleteProperty(k); return; }
-      const chkTab = nominalSs.getSheetByName('✅ KONFIRMASI_EXPORT');
+      const chkTab = nominalSs.getSheetByName('âœ… KONFIRMASI_EXPORT');
       if (!chkTab || chkTab.getRange('B4').getValue() !== true) return;
 
       info.export_triggered_at = Date.now();
@@ -1913,7 +1913,7 @@ function preparePdfExportN8n_(payload) {
   const info = JSON.parse(raw);
 
   const nominalSs = SpreadsheetApp.openById(info.nominal_id);
-  const chkTab = nominalSs.getSheetByName('✅ KONFIRMASI_EXPORT');
+  const chkTab = nominalSs.getSheetByName('âœ… KONFIRMASI_EXPORT');
   if (chkTab) {
     chkTab.getRange('B4').setValue(true);
     chkTab.getRange('C4').setValue('Status: MERAKIT PDF DI N8N...');
@@ -2004,7 +2004,7 @@ function saveFinalMergedPdfs_(payload) {
   props.deleteProperty(key);
   try {
     const nominalSs = SpreadsheetApp.openById(info.nominal_id);
-    const chkTab = nominalSs.getSheetByName('✅ KONFIRMASI_EXPORT');
+    const chkTab = nominalSs.getSheetByName('âœ… KONFIRMASI_EXPORT');
     if (chkTab && nominalSs.getSheets().length > 1) nominalSs.deleteSheet(chkTab);
   } catch (e) {}
   try { refreshMonitoringSheet_(dbSs, cleanP); } catch (e) {}
@@ -2022,3 +2022,4 @@ function saveFinalMergedPdfs_(payload) {
     file3_url: gabunganPdfFile.getUrl()
   };
 }
+

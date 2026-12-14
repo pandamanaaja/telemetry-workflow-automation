@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * GOOGLE DRIVE IMAGE CLEANUP UTILITIES
  * Deletes temporary image files in My Drive while excluding specified protected folder IDs.

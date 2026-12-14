@@ -1,6 +1,6 @@
-/**
+﻿/**
  * ============================================================================
- * MASTER METERING SUITE v19.2 — TARIFF-AWARE TRIPLET & n8n 3-AI BRIDGE
+ * MASTER METERING SUITE v19.2 â€” TARIFF-AWARE TRIPLET & n8n 3-AI BRIDGE
  * Audits master metering sheets, validates kWh/WBP/LWBP triplets, and bridges to the n8n 3-AI audit pipeline.
  * ----------------------------------------------------------------------------
  * Sanitized for GitHub: replace YOUR_* placeholders with your own IDs/secrets.
@@ -14,10 +14,10 @@
 - Upgrade dari v19.1:
 -  - Menghentikan sementara pengecekan & perbaikan (manual maupun auto-fix/n8n)
 -    untuk 4 kolom KWH:
--    • Utility IVM KWH-1 (M)
--    • PANEL AIR CONDITIONING KWH (AP)
--    • PANEL AIR CONDITIONING WBP (AQ)
--    • PANEL AIR CONDITIONING LWBP (AR)
+-    â€¢ Utility IVM KWH-1 (M)
+-    â€¢ PANEL AIR CONDITIONING KWH (AP)
+-    â€¢ PANEL AIR CONDITIONING WBP (AQ)
+-    â€¢ PANEL AIR CONDITIONING LWBP (AR)
 -  - Memperkuat guard di CONFIG.WHITELIST_STATIC_COLS, CONFIG.WHITELIST_COL_LETTERS,
 -    pindaiSemuaAnomali(), perbaikiKwhDanWbpLwbp(), perbaikiNonKwh(), dan doPost().
 - ==============================================================================
@@ -75,32 +75,32 @@ function onOpen() {
   var ui = getSafeUi();
   if (!ui) return;
 
-  ui.createMenu('⚡ Master Metering Suite v19')
-    .addItem('🔍 1. Pindai SEMUA Data (v19: KWH/WBP/LWBP + Tarif Utility + Non-KWH)', 'pindaiSemuaAnomali')
-    .addItem('📅 2. Urutkan Waktu Riil Shift (Aman, Format Terjaga 100%)', 'sortRowsChronologicallyByDateTime')
+  ui.createMenu('âš¡ Master Metering Suite v19')
+    .addItem('ðŸ” 1. Pindai SEMUA Data (v19: KWH/WBP/LWBP + Tarif Utility + Non-KWH)', 'pindaiSemuaAnomali')
+    .addItem('ðŸ“… 2. Urutkan Waktu Riil Shift (Aman, Format Terjaga 100%)', 'sortRowsChronologicallyByDateTime')
     .addSeparator()
-    .addItem('⚡ 3. Perbaikan KWH & WBP/LWBP v19 (Tariff-Aware + KWH=WBP+LWBP)', 'perbaikiKwhDanWbpLwbp')
-    .addItem('🛠️ 4. Perbaikan Non-KWH & HOURS v19 (MAD/IQR + Typo 1 Digit)', 'perbaikiNonKwh')
-    .addItem('⏱️ 5. Perbaikan Hour Meter TX A & TX B (Bulat Murni)', 'perbaikiHourMeterBulat')
-    .addItem('⏰ 6. Pulihkan Format Waktu Metering (HH:mm)', 'pulihkanFormatWaktuMetering')
+    .addItem('âš¡ 3. Perbaikan KWH & WBP/LWBP v19 (Tariff-Aware + KWH=WBP+LWBP)', 'perbaikiKwhDanWbpLwbp')
+    .addItem('ðŸ› ï¸ 4. Perbaikan Non-KWH & HOURS v19 (MAD/IQR + Typo 1 Digit)', 'perbaikiNonKwh')
+    .addItem('â±ï¸ 5. Perbaikan Hour Meter TX A & TX B (Bulat Murni)', 'perbaikiHourMeterBulat')
+    .addItem('â° 6. Pulihkan Format Waktu Metering (HH:mm)', 'pulihkanFormatWaktuMetering')
     .addSeparator()
-    .addSubMenu(ui.createMenu('🤖 Integrasi n8n 3-AI Agent (Free Tier)')
-      .addItem('🚀 Kirim ke n8n 3-AI Agent Sekarang', 'kirimKeN8nAiAgent')
-      .addItem('⚡ Aktifkan Auto-Proses saat Teknisi Submit Form', 'aktifkanAutoKirimFormSubmit')
-      .addItem('⛔ Matikan Auto-Proses saat Submit Form', 'matikanAutoKirimFormSubmit')
-      .addItem('✅ Tandai Sel Merah Aktif Sudah Dicek Teknisi', 'tandaiSudahDicekManual')
-      .addItem('⚙️ Atur URL Webhook n8n', 'aturUrlWebhookN8n')
-      .addItem('🔐 Atur Secret Token Webhook', 'aturWebhookSecret'))
+    .addSubMenu(ui.createMenu('ðŸ¤– Integrasi n8n 3-AI Agent (Free Tier)')
+      .addItem('ðŸš€ Kirim ke n8n 3-AI Agent Sekarang', 'kirimKeN8nAiAgent')
+      .addItem('âš¡ Aktifkan Auto-Proses saat Teknisi Submit Form', 'aktifkanAutoKirimFormSubmit')
+      .addItem('â›” Matikan Auto-Proses saat Submit Form', 'matikanAutoKirimFormSubmit')
+      .addItem('âœ… Tandai Sel Merah Aktif Sudah Dicek Teknisi', 'tandaiSudahDicekManual')
+      .addItem('âš™ï¸ Atur URL Webhook n8n', 'aturUrlWebhookN8n')
+      .addItem('ðŸ” Atur Secret Token Webhook', 'aturWebhookSecret'))
     .addSeparator()
-    .addItem('🧹 7. Hapus Semua Tanda & Catatan Hasil Perbaikan', 'hapusSemuaTandaPerbaikan')
+    .addItem('ðŸ§¹ 7. Hapus Semua Tanda & Catatan Hasil Perbaikan', 'hapusSemuaTandaPerbaikan')
     .addSeparator()
-    .addSubMenu(ui.createMenu('📦 Suite Backup & Arsip Data')
-      .addItem('📅 Backup & Arsipkan Harian (Pindah & Hapus dari Master)', 'backupHarianManual')
-      .addItem('📆 Backup & Arsipkan Bulanan (Pindah & Hapus dari Master)', 'backupBulananManual')
-      .addItem('💾 Backup Lengkap File Spreadsheet', 'backupLengkapSemuaData')
+    .addSubMenu(ui.createMenu('ðŸ“¦ Suite Backup & Arsip Data')
+      .addItem('ðŸ“… Backup & Arsipkan Harian (Pindah & Hapus dari Master)', 'backupHarianManual')
+      .addItem('ðŸ“† Backup & Arsipkan Bulanan (Pindah & Hapus dari Master)', 'backupBulananManual')
+      .addItem('ðŸ’¾ Backup Lengkap File Spreadsheet', 'backupLengkapSemuaData')
       .addSeparator()
-      .addItem('⚙️ Atur ID Spreadsheet Tujuan Backup', 'aturIdSpreadsheetTujuan')
-      .addItem('📁 Atur ID Folder Drive Tujuan Backup', 'aturIdFolderDriveTujuan'))
+      .addItem('âš™ï¸ Atur ID Spreadsheet Tujuan Backup', 'aturIdSpreadsheetTujuan')
+      .addItem('ðŸ“ Atur ID Folder Drive Tujuan Backup', 'aturIdFolderDriveTujuan'))
     .addToUi();
 }
 
@@ -113,31 +113,31 @@ function aturUrlWebhookN8n() {
   var ui = getSafeUi();
   if (!ui) return;
   var cur = PropertiesService.getScriptProperties().getProperty('N8N_WEBHOOK_URL') || CONFIG.N8N_WEBHOOK_URL || '(Belum diatur)';
-  var resp = ui.prompt('⚙️ Atur URL Webhook n8n',
+  var resp = ui.prompt('âš™ï¸ Atur URL Webhook n8n',
     'URL saat ini: ' + cur + '\n\nMasukkan Production Webhook URL dari node "Webhook Trigger" di n8n:\nContoh: https://n8n.domainanda.com/webhook/master-metering-audit',
     ui.ButtonSet.OK_CANCEL);
   if (resp.getSelectedButton() !== ui.Button.OK) return;
   var val = resp.getResponseText().trim();
   PropertiesService.getScriptProperties().setProperty('N8N_WEBHOOK_URL', val);
-  showAlert('✅ URL Webhook n8n disimpan:\n' + val);
+  showAlert('âœ… URL Webhook n8n disimpan:\n' + val);
 }
 
 function aturWebhookSecret() {
   var ui = getSafeUi();
   if (!ui) return;
-  var resp = ui.prompt('🔐 Atur Secret Token Webhook',
+  var resp = ui.prompt('ðŸ” Atur Secret Token Webhook',
     'Masukkan secret token rahasia (harus sama dengan yang diisi di node HTTP Request n8n):',
     ui.ButtonSet.OK_CANCEL);
   if (resp.getSelectedButton() !== ui.Button.OK) return;
   var val = resp.getResponseText().trim();
   PropertiesService.getScriptProperties().setProperty('WEBHOOK_SECRET', val);
-  showAlert('✅ Secret Token berhasil disimpan.');
+  showAlert('âœ… Secret Token berhasil disimpan.');
 }
 
 function kirimKeN8nAiAgent() {
   var url = PropertiesService.getScriptProperties().getProperty('N8N_WEBHOOK_URL') || CONFIG.N8N_WEBHOOK_URL;
   if (!url || url.trim() === '') {
-    showAlert('⚠️ URL Webhook n8n belum diatur.\nSilakan atur dulu lewat menu: 🤖 Integrasi n8n 3-AI Agent -> ⚙️ Atur URL Webhook n8n.');
+    showAlert('âš ï¸ URL Webhook n8n belum diatur.\nSilakan atur dulu lewat menu: ðŸ¤– Integrasi n8n 3-AI Agent -> âš™ï¸ Atur URL Webhook n8n.');
     return;
   }
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -158,12 +158,12 @@ function kirimKeN8nAiAgent() {
     });
     var code = resp.getResponseCode();
     if (code >= 200 && code < 300) {
-      showAlert('🚀 Berhasil mengirim pemicu ke n8n 3-AI Agent!\n• HTTP Status: ' + code + '\n• Hasil audit & perbaikan akan tercatat di tab AUDIT_LOG dan Telegram.');
+      showAlert('ðŸš€ Berhasil mengirim pemicu ke n8n 3-AI Agent!\nâ€¢ HTTP Status: ' + code + '\nâ€¢ Hasil audit & perbaikan akan tercatat di tab AUDIT_LOG dan Telegram.');
     } else {
-      showAlert('⚠️ n8n merespon HTTP ' + code + ':\n' + resp.getContentText().substring(0, 300));
+      showAlert('âš ï¸ n8n merespon HTTP ' + code + ':\n' + resp.getContentText().substring(0, 300));
     }
   } catch (e) {
-    showAlert('❌ Gagal menghubungi Webhook n8n:\n' + e.message);
+    showAlert('âŒ Gagal menghubungi Webhook n8n:\n' + e.message);
   }
 }
 
@@ -202,12 +202,12 @@ function onFormSubmitKirimN8n(e) {
 function aktifkanAutoKirimFormSubmit() {
   var url = PropertiesService.getScriptProperties().getProperty('N8N_WEBHOOK_URL') || CONFIG.N8N_WEBHOOK_URL;
   if (!url || url.trim() === '') {
-    showAlert('⚠️ Atur dulu URL Webhook n8n (Production URL) lewat menu "⚙️ Atur URL Webhook n8n".');
+    showAlert('âš ï¸ Atur dulu URL Webhook n8n (Production URL) lewat menu "âš™ï¸ Atur URL Webhook n8n".');
     return;
   }
   matikanAutoKirimFormSubmit(true);
   ScriptApp.newTrigger('onFormSubmitKirimN8n').forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet()).onFormSubmit().create();
-  showAlert('✅ Auto-Proses aktif!\nSetiap teknisi klik SUBMIT di Google Form, n8n 3-AI Agent langsung berjalan dan hasilnya dikirim ke Telegram.');
+  showAlert('âœ… Auto-Proses aktif!\nSetiap teknisi klik SUBMIT di Google Form, n8n 3-AI Agent langsung berjalan dan hasilnya dikirim ke Telegram.');
 }
 
 function matikanAutoKirimFormSubmit(silent) {
@@ -215,19 +215,19 @@ function matikanAutoKirimFormSubmit(silent) {
   for (var i = 0; i < triggers.length; i++) {
     if (triggers[i].getHandlerFunction() === 'onFormSubmitKirimN8n') ScriptApp.deleteTrigger(triggers[i]);
   }
-  if (silent !== true) showAlert('⛔ Auto-Proses saat Submit Form dimatikan.');
+  if (silent !== true) showAlert('â›” Auto-Proses saat Submit Form dimatikan.');
 }
 
 function tandaiSudahDicekManual() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getActiveSheet();
   var range = sheet.getActiveRange();
-  if (!range) { showAlert('⚠️ Pilih dulu sel merah yang sudah dicek fisik.'); return; }
+  if (!range) { showAlert('âš ï¸ Pilih dulu sel merah yang sudah dicek fisik.'); return; }
 
   var ui = getSafeUi();
   var catatan = '';
   if (ui) {
-    var resp = ui.prompt('✅ Verifikasi Manual Teknisi',
+    var resp = ui.prompt('âœ… Verifikasi Manual Teknisi',
       'Masukkan catatan singkat hasil cek fisik (opsional, misal: "Jam meter OK, angka sudah dibetulkan"):',
       ui.ButtonSet.OK_CANCEL);
     if (resp.getSelectedButton() !== ui.Button.OK) return;
@@ -251,7 +251,7 @@ function tandaiSudahDicekManual() {
       var cell = sheet.getRange(rr, cc);
       var colLet = colIndexToLetter(cc);
       cell.setBackground(CONFIG.COLORS.PREDICTED);
-      cell.setNote('[VERIFIKASI MANUAL TEKNISI]\n• Waktu: ' + nowStr + '\n• Oleh: ' + userEmail + '\n• Nilai Terverifikasi: ' + vals[i][j] + (catatan ? '\n• Catatan: ' + catatan : ''));
+      cell.setNote('[VERIFIKASI MANUAL TEKNISI]\nâ€¢ Waktu: ' + nowStr + '\nâ€¢ Oleh: ' + userEmail + '\nâ€¢ Nilai Terverifikasi: ' + vals[i][j] + (catatan ? '\nâ€¢ Catatan: ' + catatan : ''));
       logRows.push([nowStr, sheet.getName(), rr, colLet, '', vals[i][j], 'MANUAL_VERIFIED', catatan || 'Diverifikasi manual oleh ' + userEmail, 'SELESAI']);
     }
   }
@@ -267,7 +267,7 @@ function tandaiSudahDicekManual() {
     logSheet.getRange(stRow, 1, logRows.length, 9).setValues(logRows).setBackground('#D9EAD3');
   }
 
-  showAlert('✅ ' + logRows.length + ' sel berhasil ditandai SUDAH DICEK TEKNISI dan dicatat ke AUDIT_LOG.');
+  showAlert('âœ… ' + logRows.length + ' sel berhasil ditandai SUDAH DICEK TEKNISI dan dicatat ke AUDIT_LOG.');
 }
 
 function colIndexToLetter(colIdx) {
@@ -515,7 +515,7 @@ function doPost(e) {
       var curVal = cell.getValue();
       cell.setValue(p.new_val);
       cell.setBackground(CONFIG.COLORS.PREDICTED);
-      cell.setNote('[n8n 3-AI AGENT v19 - AUTO_FIXED]\n• Semula: ' + curVal + '\n• Baru: ' + p.new_val + '\n• Alasan: ' + (p.reason || '-'));
+      cell.setNote('[n8n 3-AI AGENT v19 - AUTO_FIXED]\nâ€¢ Semula: ' + curVal + '\nâ€¢ Baru: ' + p.new_val + '\nâ€¢ Alasan: ' + (p.reason || '-'));
       applied++;
 
       logRows.push([nowStr, targetName, r, p.col, curVal, p.new_val, 'AUTO_FIXED', p.reason || '', 'SELESAI']);
@@ -537,9 +537,9 @@ function doPost(e) {
         eCell.setBackground(CONFIG.COLORS.ANOMALY);
         eCell.setNote(
           '[n8n 3-AI AGENT - NEED HUMAN / CEK FISIK]\n' +
-          '• Nilai Saat Ini: ' + curEscVal + '\n' +
-          '• Alasan: ' + (esc.reason || 'Perlu verifikasi fisik meter/peralatan') + '\n' +
-          '• Tindakan: Cek fisik lapangan, perbaiki manual jika perlu, lalu klik menu "✅ Tandai Sel Merah Aktif Sudah Dicek Teknisi".'
+          'â€¢ Nilai Saat Ini: ' + curEscVal + '\n' +
+          'â€¢ Alasan: ' + (esc.reason || 'Perlu verifikasi fisik meter/peralatan') + '\n' +
+          'â€¢ Tindakan: Cek fisik lapangan, perbaiki manual jika perlu, lalu klik menu "âœ… Tandai Sel Merah Aktif Sudah Dicek Teknisi".'
         );
         flaggedHuman++;
       }
@@ -557,7 +557,7 @@ function doPost(e) {
         var mCell = sheet.getRange(mr, mColIdx);
         var mVal = mCell.getValue();
         mCell.setBackground(CONFIG.COLORS.PREDICTED);
-        mCell.setNote('[VERIFIKASI FISIK VIA TELEGRAM]\n• Waktu: ' + nowStr + '\n• Nilai Terverifikasi: ' + mVal + '\n• Catatan: ' + (mv.note || 'Terkonfirmasi fisik oleh teknisi'));
+        mCell.setNote('[VERIFIKASI FISIK VIA TELEGRAM]\nâ€¢ Waktu: ' + nowStr + '\nâ€¢ Nilai Terverifikasi: ' + mVal + '\nâ€¢ Catatan: ' + (mv.note || 'Terkonfirmasi fisik oleh teknisi'));
         logRows.push([nowStr, targetName, mr, mv.col, mVal, mVal, 'MANUAL_VERIFIED_TG', mv.note || 'Terkonfirmasi fisik via Telegram', 'SELESAI']);
         verifiedTg++;
       }
@@ -658,7 +658,7 @@ function pindaiSemuaAnomali() {
       // A. Formula Error
       if (typeof raw === 'string' && /#DIV\/0!|#VALUE!|#REF!|#N\/A/i.test(raw)) {
         backgrounds[r][c] = CONFIG.COLORS.ANOMALY;
-        notes[r][c] = "[AUDIT v19 - FORMULA ERROR]\n• Nilai: '" + raw + "'";
+        notes[r][c] = "[AUDIT v19 - FORMULA ERROR]\nâ€¢ Nilai: '" + raw + "'";
         redCount++;
         continue;
       }
@@ -686,7 +686,7 @@ function pindaiSemuaAnomali() {
           var wVal = parseNum(values[r][grpRef.wbp]);
           var lVal = parseNum(values[r][grpRef.lwbp]);
           if (wVal !== null && lVal !== null && Math.abs(v - (wVal + lVal)) > CONFIG.PATTERN_SETTINGS.TOLERANCE_KWH_SUM) {
-            anomalyReason = "KWH ≠ WBP + LWBP (selisih " + kwhRound(v - (wVal + lVal)) + ").";
+            anomalyReason = "KWH â‰  WBP + LWBP (selisih " + kwhRound(v - (wVal + lVal)) + ").";
             recommendedVal = kwhRound(wVal + lVal);
           }
         } else if (prof === 'WBP' && hSlot !== null && prevV !== null) {
@@ -738,9 +738,9 @@ function pindaiSemuaAnomali() {
 
       if (anomalyReason) {
         backgrounds[r][c] = CONFIG.COLORS.ANOMALY;
-        notes[r][c] = "[AUDIT v19]\n• Nilai Saat Ini: " + raw +
-          (recommendedVal !== null ? "\n• Rekomendasi: " + recommendedVal : "") +
-          "\n• Alasan: " + anomalyReason;
+        notes[r][c] = "[AUDIT v19]\nâ€¢ Nilai Saat Ini: " + raw +
+          (recommendedVal !== null ? "\nâ€¢ Rekomendasi: " + recommendedVal : "") +
+          "\nâ€¢ Alasan: " + anomalyReason;
         redCount++;
       } else if (isOldAuditMarker) {
         backgrounds[r][c] = null;
@@ -754,11 +754,11 @@ function pindaiSemuaAnomali() {
   dataRange.setNotes(notes);
 
   showAlert(
-    "🔍 Hasil Pindai v19 Selesai!\n\n" +
-    "• Sheet Target: " + sheet.getName() + "\n" +
-    "• Total Sel Diproses: " + totalProcessed.toLocaleString('id-ID') + "\n" +
-    "• Anomali Ditemukan: " + redCount + " sel (Merah)\n" +
-    "• Penanda Lama Dibersihkan: " + cleanedCount + " sel"
+    "ðŸ” Hasil Pindai v19 Selesai!\n\n" +
+    "â€¢ Sheet Target: " + sheet.getName() + "\n" +
+    "â€¢ Total Sel Diproses: " + totalProcessed.toLocaleString('id-ID') + "\n" +
+    "â€¢ Anomali Ditemukan: " + redCount + " sel (Merah)\n" +
+    "â€¢ Penanda Lama Dibersihkan: " + cleanedCount + " sel"
   );
 }
 
@@ -885,10 +885,10 @@ function perbaikiKwhDanWbpLwbp() {
   dataRange.setBackgrounds(ctx.bgs);
   dataRange.setNotes(ctx.notes);
 
-  showAlert("⚡ Perbaikan KWH & WBP/LWBP v19.2 (Tariff-Aware) Selesai!\n" +
-            "• Grup meter diproses: " + processedGroups + " (dari " + groups.length + " grup; kolom whitelist dilewati)\n" +
-            "• Sel diperbaiki (hijau): " + ctx.fixed + "\n" +
-            "• Sel perlu cek manual (merah): " + ctx.flagged);
+  showAlert("âš¡ Perbaikan KWH & WBP/LWBP v19.2 (Tariff-Aware) Selesai!\n" +
+            "â€¢ Grup meter diproses: " + processedGroups + " (dari " + groups.length + " grup; kolom whitelist dilewati)\n" +
+            "â€¢ Sel diperbaiki (hijau): " + ctx.fixed + "\n" +
+            "â€¢ Sel perlu cek manual (merah): " + ctx.flagged);
 }
 
 /* ---------- Outlier v19: threshold ketat max(5, step * 4.5) ---------- */
@@ -992,12 +992,12 @@ function kwhEnforceTariffAndReconcileV19(ctx, g) {
             kwhMark(ctx, r, g.wbp, w, kwhRound(w + dL), "v19 Tarif Utility: Kenaikan slot 21:00 dialihkan ke WBP");
           } else {
             ctx.bgs[r][g.lwbp] = CONFIG.COLORS.ANOMALY;
-            ctx.notes[r][g.lwbp] = "[KWH v19 - CEK MANUAL / AI]\n• LWBP naik +" + dL + " di jam murni WBP (21:00).";
+            ctx.notes[r][g.lwbp] = "[KWH v19 - CEK MANUAL / AI]\nâ€¢ LWBP naik +" + dL + " di jam murni WBP (21:00).";
             ctx.flagged++;
           }
         } else if (h >= 1 && h <= 17 && (w - pW) > 0.01) {
           ctx.bgs[r][g.wbp] = CONFIG.COLORS.ANOMALY;
-          ctx.notes[r][g.wbp] = "[KWH v19 - CEK MANUAL / AI]\n• WBP naik +" + kwhRound(w - pW) + " di jam LWBP (" + pad2(h) + ":00). Cek jam internal meter atau jalankan n8n AI Agent.";
+          ctx.notes[r][g.wbp] = "[KWH v19 - CEK MANUAL / AI]\nâ€¢ WBP naik +" + kwhRound(w - pW) + " di jam LWBP (" + pad2(h) + ":00). Cek jam internal meter atau jalankan n8n AI Agent.";
           ctx.flagged++;
         }
       }
@@ -1055,7 +1055,7 @@ function perbaikiNonKwh() {
       if (fix && fix.recommended !== null && fix.recommended !== v) {
         values[r][c] = fix.recommended;
         bgs[r][c] = CONFIG.COLORS.PREDICTED;
-        notes[r][c] = "[PERBAIKAN NON-KWH v19]\n• Semula: " + v + "\n• Baru: " + fix.recommended + "\n• Alasan: " + fix.reason;
+        notes[r][c] = "[PERBAIKAN NON-KWH v19]\nâ€¢ Semula: " + v + "\nâ€¢ Baru: " + fix.recommended + "\nâ€¢ Alasan: " + fix.reason;
         fixedCount++;
       }
     }
@@ -1064,7 +1064,7 @@ function perbaikiNonKwh() {
   dataRange.setValues(values);
   dataRange.setBackgrounds(bgs);
   dataRange.setNotes(notes);
-  showAlert("🛠️ Perbaikan Non-KWH & HOURS v19 Selesai:\n" + fixedCount + " sel diperbaiki.");
+  showAlert("ðŸ› ï¸ Perbaikan Non-KWH & HOURS v19 Selesai:\n" + fixedCount + " sel diperbaiki.");
 }
 
 /* ---------- Helper KWH & Statistik (termasuk MAD untuk v19) ---------- */
@@ -1129,9 +1129,9 @@ function kwhMark(ctx, r, c, oldV, newV, reason) {
   ctx.bgs[r][c] = CONFIG.COLORS.PREDICTED;
   var prevNote = String(ctx.notes[r][c] || '');
   if (prevNote.indexOf('[KWH v19]') === 0) {
-    ctx.notes[r][c] = prevNote + "\n• Lanjutan: " + oldV + " → " + newV + " (" + reason + ")";
+    ctx.notes[r][c] = prevNote + "\nâ€¢ Lanjutan: " + oldV + " â†’ " + newV + " (" + reason + ")";
   } else {
-    ctx.notes[r][c] = "[KWH v19]\n• Semula: " + oldV + "\n• Baru: " + newV + "\n• Alasan: " + reason;
+    ctx.notes[r][c] = "[KWH v19]\nâ€¢ Semula: " + oldV + "\nâ€¢ Baru: " + newV + "\nâ€¢ Alasan: " + reason;
     ctx.fixed++;
   }
 }
@@ -1156,7 +1156,7 @@ function kwhFlagStagnant(ctx, c) {
     if (runStart !== -1 && endIdx - runStart + 1 >= 3) {
       for (var r = runStart + 1; r <= endIdx; r++) {
         ctx.bgs[r][c] = CONFIG.COLORS.ANOMALY;
-        ctx.notes[r][c] = "[KWH v19 - CEK MANUAL]\n• Nilai " + runVal + " macet " + (endIdx - runStart + 1) + " baris.";
+        ctx.notes[r][c] = "[KWH v19 - CEK MANUAL]\nâ€¢ Nilai " + runVal + " macet " + (endIdx - runStart + 1) + " baris.";
         ctx.flagged++;
       }
     }
@@ -1190,7 +1190,7 @@ function sortRowsChronologicallyByDateTime() {
   dataRange.setValues(rows.map(function(x) { return x.rowValues; }));
   dataRange.setBackgrounds(rows.map(function(x) { return x.rowBgs; }));
   dataRange.setNotes(rows.map(function(x) { return x.rowNotes; }));
-  showAlert("📅 Pengurutan Selesai!");
+  showAlert("ðŸ“… Pengurutan Selesai!");
 }
 
 function getExactShiftEpoch(tsVal, jamVal) {
@@ -1220,14 +1220,14 @@ function perbaikiHourMeterBulat() {
       var existVal = parseNum(values[f][colIdx]);
       if (existVal === null || existVal < curVal || Math.abs(existVal - expected) > 6 || Math.abs(existVal - Math.round(existVal)) > 0.001) {
         values[f][colIdx] = expected; bgs[f][colIdx] = CONFIG.COLORS.PREDICTED;
-        notes[f][colIdx] = "[HOUR METER BULAT]\n• Semula: " + existVal + "\n• Baru: " + expected;
+        notes[f][colIdx] = "[HOUR METER BULAT]\nâ€¢ Semula: " + existVal + "\nâ€¢ Baru: " + expected;
         curVal = expected; fixedCount++;
       } else { curVal = Math.round(existVal); }
     }
   }
   syncCol(colA, 94685); if (colB !== -1) syncCol(colB, 98596);
   dataRange.setValues(values); dataRange.setBackgrounds(bgs); dataRange.setNotes(notes);
-  showAlert("⏱️ Perbaikan Hour Meter Selesai: " + fixedCount + " sel.");
+  showAlert("â±ï¸ Perbaikan Hour Meter Selesai: " + fixedCount + " sel.");
 }
 
 function formatTimeHHmm(val) {
@@ -1253,20 +1253,20 @@ function pulihkanFormatWaktuMetering() {
   var rJam = sheet.getRange(2, colJam + 1, lastRow - 1, 1);
   var fixedVals = rJam.getValues().map(function(row) { return [formatTimeHHmm(row[0])]; });
   rJam.setNumberFormat("@").setValues(fixedVals);
-  showAlert("⏰ Format WAKTU METERING dipulihkan (" + fixedVals.length + " baris).");
+  showAlert("â° Format WAKTU METERING dipulihkan (" + fixedVals.length + " baris).");
 }
 
 function aturIdSpreadsheetTujuan() {
   var ui = getSafeUi(); if (!ui) return;
   var cur = PropertiesService.getScriptProperties().getProperty('BACKUP_SPREADSHEET_ID') || CONFIG.BACKUP_SPREADSHEET_ID;
-  var r = ui.prompt('⚙️ Atur ID Spreadsheet Tujuan Backup', 'ID saat ini: ' + cur, ui.ButtonSet.OK_CANCEL);
+  var r = ui.prompt('âš™ï¸ Atur ID Spreadsheet Tujuan Backup', 'ID saat ini: ' + cur, ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() === ui.Button.OK) PropertiesService.getScriptProperties().setProperty('BACKUP_SPREADSHEET_ID', r.getResponseText().trim());
 }
 
 function aturIdFolderDriveTujuan() {
   var ui = getSafeUi(); if (!ui) return;
   var cur = PropertiesService.getScriptProperties().getProperty('BACKUP_FOLDER_ID') || CONFIG.BACKUP_FOLDER_ID;
-  var r = ui.prompt('📁 Atur ID Folder Drive Tujuan', 'ID saat ini: ' + cur, ui.ButtonSet.OK_CANCEL);
+  var r = ui.prompt('ðŸ“ Atur ID Folder Drive Tujuan', 'ID saat ini: ' + cur, ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() === ui.Button.OK) PropertiesService.getScriptProperties().setProperty('BACKUP_FOLDER_ID', r.getResponseText().trim());
 }
 
@@ -1279,20 +1279,20 @@ function getBackupDestinationSpreadsheet() {
 function backupHarianManual() {
   var sheet = getActiveTargetSheet(); if (!sheet || sheet.getLastRow() < 2) return;
   var ui = SpreadsheetApp.getUi();
-  var resp = ui.prompt("📅 Backup & Arsipkan Harian", "Masukkan tanggal (YYYY-MM-DD / DD/MM/YYYY):", ui.ButtonSet.OK_CANCEL);
+  var resp = ui.prompt("ðŸ“… Backup & Arsipkan Harian", "Masukkan tanggal (YYYY-MM-DD / DD/MM/YYYY):", ui.ButtonSet.OK_CANCEL);
   if (resp.getSelectedButton() !== ui.Button.OK) return;
   var t = parseUserDailyInput(resp.getResponseText().trim());
-  if (!t) { showAlert("⚠️ Format tanggal tidak dikenali."); return; }
+  if (!t) { showAlert("âš ï¸ Format tanggal tidak dikenali."); return; }
   runArchiveBackup(sheet, function(d) { return d && d.year === t.year && d.month === t.month && d.day === t.day; }, "BACKUP_HARI_" + t.year + pad2(t.month) + pad2(t.day));
 }
 
 function backupBulananManual() {
   var sheet = getActiveTargetSheet(); if (!sheet || sheet.getLastRow() < 2) return;
   var ui = SpreadsheetApp.getUi();
-  var resp = ui.prompt("📆 Backup & Arsipkan Bulanan", "Masukkan bulan (YYYY-MM / nama bulan):", ui.ButtonSet.OK_CANCEL);
+  var resp = ui.prompt("ðŸ“† Backup & Arsipkan Bulanan", "Masukkan bulan (YYYY-MM / nama bulan):", ui.ButtonSet.OK_CANCEL);
   if (resp.getSelectedButton() !== ui.Button.OK) return;
   var t = parseUserMonthlyInput(resp.getResponseText().trim(), 2026);
-  if (!t) { showAlert("⚠️ Format bulan tidak dikenali."); return; }
+  if (!t) { showAlert("âš ï¸ Format bulan tidak dikenali."); return; }
   runArchiveBackup(sheet, function(d) { return d && d.year === t.year && d.month === t.month; }, "BACKUP_BULAN_" + t.year + pad2(t.month));
 }
 
@@ -1309,7 +1309,7 @@ function runArchiveBackup(sheet, matcherFn, tabName) {
     if (matcherFn(extractRowDate(vals[r][colTs]))) matched.push(vals[r]);
     else { remV.push(vals[r]); remB.push(bgs[r]); remN.push(notes[r]); }
   }
-  if (!matched.length) { showAlert("⚠️ Tidak ada data yang cocok."); return; }
+  if (!matched.length) { showAlert("âš ï¸ Tidak ada data yang cocok."); return; }
   var ui = SpreadsheetApp.getUi();
   if (ui.alert("Konfirmasi Cut-Off", "Pindahkan " + matched.length + " baris ke " + tabName + " dan hapus dari master?", ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
   var destSs = getBackupDestinationSpreadsheet();
@@ -1324,7 +1324,7 @@ function runArchiveBackup(sheet, matcherFn, tabName) {
     nr.setValues(remV); nr.setBackgrounds(remB); nr.setNotes(remN);
     if (colJam !== -1) sheet.getRange(2, colJam + 1, remV.length, 1).setNumberFormat("@");
   }
-  showAlert("✅ Backup selesai: " + matched.length + " baris dipindahkan ke " + tabName + ".");
+  showAlert("âœ… Backup selesai: " + matched.length + " baris dipindahkan ke " + tabName + ".");
 }
 
 function backupLengkapSemuaData() {
@@ -1333,9 +1333,9 @@ function backupLengkapSemuaData() {
   var folderId = PropertiesService.getScriptProperties().getProperty('BACKUP_FOLDER_ID') || CONFIG.BACKUP_FOLDER_ID;
   if (folderId && folderId.trim() !== "") {
     var f = DriveApp.getFileById(ss.getId()).makeCopy(copyName, DriveApp.getFolderById(folderId.trim()));
-    showAlert("💾 Backup disimpan: " + f.getUrl()); return;
+    showAlert("ðŸ’¾ Backup disimpan: " + f.getUrl()); return;
   }
-  showAlert("💾 Backup disimpan: " + ss.copy(copyName).getUrl());
+  showAlert("ðŸ’¾ Backup disimpan: " + ss.copy(copyName).getUrl());
 }
 
 function hapusSemuaTandaPerbaikan() {
@@ -1348,7 +1348,7 @@ function hapusSemuaTandaPerbaikan() {
     if (col === CONFIG.COLORS.ANOMALY || col === CONFIG.COLORS.PREDICTED || notes[r][c]) { bgs[r][c] = null; notes[r][c] = ''; cnt++; }
   }
   dr.setBackgrounds(bgs); dr.setNotes(notes);
-  showAlert("🧹 " + cnt + " penanda dibersihkan.");
+  showAlert("ðŸ§¹ " + cnt + " penanda dibersihkan.");
 }
 
 function parseNum(val) {

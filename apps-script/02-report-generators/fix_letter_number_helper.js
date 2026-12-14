@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * UTILITY BILL LETTER NUMBER FIX HELPER
  * Helper script to replace unmerged month placeholders in letter numbers.

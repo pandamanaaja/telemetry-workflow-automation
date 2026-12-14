@@ -1,4 +1,4 @@
-// =====================================================
+﻿// =====================================================
 // KONFIGURASI UTAMA
 // =====================================================
 const SPREADSHEET_ID = "YOUR_SOURCE_SPREADSHEET_ID";
@@ -426,3 +426,4 @@ function exportSingleSheet(sourceSheet) {
     lock.releaseLock();
   }
 }
+

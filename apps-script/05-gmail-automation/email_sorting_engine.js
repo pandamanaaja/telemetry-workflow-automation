@@ -1,4 +1,4 @@
-/**
+﻿/**
  * =========================================================================
  * GMAIL AUTO-LABEL ENGINE (Google Apps Script)
  * Script ID: YOUR_SCRIPT_ID
@@ -40,7 +40,7 @@ var RULES = [
   // 3. Other rules
   { enabled: true, keywords: ["PENGAJUAN DUTTY OFFICER"], senders: [], recipients: [], labelName: "Duty Officer Approved", archive: true },
   { enabled: true, keywords: ["Pengganti Tugas Cuti", "Cuti", "Pengajuan Cuti"], senders: [], recipients: [], labelName: "Leave Replacement", archive: true },
-  { enabled: true, keywords: [], senders: ["drive-shares-dm-noreply@google.com", "drive-shares-noreply@google.com", "no-reply@accounts.google.com", "noreply-apps-scripts-notifications@google.com"], recipients: [], labelName: "Google Drive Notifications", archive: true },
+  { enabled: true, keywords: [], senders: ["user@example.com", "user@example.com", "user@example.com", "user@example.com"], recipients: [], labelName: "Google Drive Notifications", archive: true },
   { enabled: true, keywords: [], senders: ["all-staff@example.com", "it-alerts@example.com", "helpdesk@example.com"], recipients: [], labelName: "IT Alerts", archive: true },
   { enabled: true, keywords: ["Konfirmasi Absensi Anda", "konfirmasi absensi", "Izin Absen", "Keterangan Absen", "medical", "Pengajuan Medical Reimbursement"], senders: [], recipients: [], labelName: "Attendance Confirmation", archive: true },
   { enabled: true, keywords: [], senders: ["all-users@example.com"], recipients: [], labelName: "Internal Announcements", archive: true },
@@ -199,3 +199,4 @@ function resetAllLabelsAndRelabel() {
   Logger.log("DONE. All mail has been relabeled using the current rules.");
   return "Done. All labels were reset and applied again from scratch.";
 }
+

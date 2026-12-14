@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * MULTI-SHEET PA/TELEMETRY DUPLICATE CHECKER
  * Scans all monthly sheets in a backup workbook to highlight or remove duplicate PA/telemetry rows.
@@ -21,7 +21,7 @@ var HEADER_JAM       = ["jam_laporan", "jam laporan", "jamlaporan", "jam"];
  */
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('🔍 FITUR DETEKSI DUPLIKAT')
+    .createMenu('ðŸ” FITUR DETEKSI DUPLIKAT')
     .addItem('1. Tandai Data Double (Warna Merah)', 'tandaiDataDoubleSemuaSheet')
     .addItem('2. Hapus Data Double', 'hapusDataDoubleSemuaSheet')
     .addToUi();

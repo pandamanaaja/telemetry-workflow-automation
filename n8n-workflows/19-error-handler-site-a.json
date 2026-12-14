@@ -1,0 +1,65 @@
+﻿{
+    "name":  "Error Handler (Site A)",
+    "active":  false,
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "availableInMCP":  true
+                 },
+    "connections":  {
+                        "On Workflow Error":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Send Error Alert to Telegram",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              }
+                    },
+    "nodes":  [
+                  {
+                      "id":  "34b9c7de-2dff-4d36-8023-c9603104da75",
+                      "name":  "On Workflow Error",
+                      "type":  "n8n-nodes-base.errorTrigger",
+                      "typeVersion":  1,
+                      "position":  [
+                                       0,
+                                       0
+                                   ],
+                      "parameters":  {
+
+                                     }
+                  },
+                  {
+                      "id":  "b2ce687f-31f1-4313-adae-51b2985375a4",
+                      "name":  "Send Error Alert to Telegram",
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       224,
+                                       0
+                                   ],
+                      "parameters":  {
+                                         "resource":  "message",
+                                         "operation":  "sendMessage",
+                                         "chatId":  "YOUR_TELEGRAM_CHAT_ID",
+                                         "text":  "=ðŸš¨ *WORKFLOW ERROR â€” {{ $json.workflow.name }}*\n\nâ€¢ *Workflow ID:* `{{ $json.workflow.id }}`\nâ€¢ *Node Gagal:* `{{ $json.execution.lastNodeExecuted || \"-\" }}`\nâ€¢ *Error:* {{ $json.execution.error.message }}\nâ€¢ *Detail:* {{ $json.execution.error.description || \"-\" }}\nâ€¢ *Waktu:* {{ DateTime.fromMillis($json.execution.error.timestamp || Date.now()).setZone(\"Asia/Jakarta\").toFormat(\"yyyy-MM-dd HH:mm:ss\") }} WIB\nâ€¢ *Buka Eksekusi:* {{ $json.execution.url }}\nâ€¢ *Buka Workflow:* {{ $json.execution.url ? $json.execution.url.split(\"/executions/\")[0] : \"-\" }}",
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false,
+                                                                  "parse_mode":  "Markdown"
+                                                              }
+                                     },
+                      "retryOnFail":  true,
+                      "maxTries":  3,
+                      "waitBetweenTries":  3000,
+                      "webhookId":  "YOUR_WEBHOOK_ID"
+                  }
+              ],
+    "tags":  [
+
+             ],
+    "description":  "Menangkap error eksekusi yang tidak tertangani dari workflow Metering Site A dan mengirim notifikasi detail kegagalan beserta tautan eksekusi ke Telegram."
+}
+

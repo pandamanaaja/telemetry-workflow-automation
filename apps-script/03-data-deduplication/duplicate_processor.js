@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * HIGH-PERFORMANCE DUPLICATE ROW HIGHLIGHTER & CLEANER
  * Highlights and removes duplicate form submission rows on edit/submit without lag.
@@ -202,8 +202,8 @@ function removeDuplicates() {
 
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('🧹 Kelola Duplikat')
-    .addItem('🎨 Warnai Data Duplikat', 'highlightDuplicates')
-    .addItem('🗑️ Hapus Data Duplikat', 'removeDuplicates')
+    .createMenu('ðŸ§¹ Kelola Duplikat')
+    .addItem('ðŸŽ¨ Warnai Data Duplikat', 'highlightDuplicates')
+    .addItem('ðŸ—‘ï¸ Hapus Data Duplikat', 'removeDuplicates')
     .addToUi();
 }

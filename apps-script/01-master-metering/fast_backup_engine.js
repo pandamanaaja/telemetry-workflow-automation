@@ -1,4 +1,4 @@
-/**
+﻿/**
  * =========================================================================
  * [LEGACY STANDALONE COMPONENT] FAST BACKUP ENGINE
  * =========================================================================
@@ -405,7 +405,7 @@ function processBackupData(filterCriteria, titleInfo, isStrict = false) {
 
     if (rowsToBackup.length === 0) {
       const msg = isStrict 
-        ? `âš ï¸ DATA BELUM TERSEDIA!\n\nData untuk kriteria: "${titleInfo}" tidak ditemukan pada Sheet Master Metering.\n\nProses backup DIBATALKAN.`
+        ? `Ã¢Å¡Â Ã¯Â¸Â DATA BELUM TERSEDIA!\n\nData untuk kriteria: "${titleInfo}" tidak ditemukan pada Sheet Master Metering.\n\nProses backup DIBATALKAN.`
         : `${titleInfo}\n\nSelesai: Tidak ada baris data yang cocok dengan kriteria filter.`;
       Logger.log(msg);
       if (ui) ui.alert(msg);
@@ -627,16 +627,17 @@ function onOpen() {
   const ui = getSafeUi();
   if (!ui) return;
 
-  ui.createMenu('ðŸ” Deteksi & Backup Master')
+  ui.createMenu('Ã°Å¸â€Â Deteksi & Backup Master')
     .addItem('Pindai Master Metering (Atas ke Bawah)', 'detectNumericAnomaliesMasterMetering')
     .addSeparator()
-    .addItem('âš™ï¸ Backup Manual (Dialog UI)', 'backupManualChooser')
-    .addItem('ðŸ“¦ Backup Otomatis 2 Bulan Lalu', 'backupTwoMonthsPriorData')
+    .addItem('Ã¢Å¡â„¢Ã¯Â¸Â Backup Manual (Dialog UI)', 'backupManualChooser')
+    .addItem('Ã°Å¸â€œÂ¦ Backup Otomatis 2 Bulan Lalu', 'backupTwoMonthsPriorData')
     .addSeparator()
-    .addItem('âœï¸ Run Backup Manual (By Variable Date)', 'runManualBackupByCustomDate')
-    .addItem('âœï¸ Run Backup Manual (By Variable Month)', 'runManualBackupByCustomMonth')
+    .addItem('Ã¢Å“ÂÃ¯Â¸Â Run Backup Manual (By Variable Date)', 'runManualBackupByCustomDate')
+    .addItem('Ã¢Å“ÂÃ¯Â¸Â Run Backup Manual (By Variable Month)', 'runManualBackupByCustomMonth')
     .addSeparator()
-    .addItem('ðŸŽ¨ Warnai Data Duplikat', 'highlightDuplicates')
-    .addItem('ðŸ—‘ï¸ Hapus Data Duplikat', 'removeDuplicates')
+    .addItem('Ã°Å¸Å½Â¨ Warnai Data Duplikat', 'highlightDuplicates')
+    .addItem('Ã°Å¸â€”â€˜Ã¯Â¸Â Hapus Data Duplikat', 'removeDuplicates')
     .addToUi();
 }
+

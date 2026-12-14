@@ -1,4 +1,4 @@
-const N8N_WEBHOOK_URL = 'https://your-n8n-instance.example.com/webhook/YOUR_WEBHOOK_UUID';
+﻿const N8N_WEBHOOK_URL = 'https://your-n8n-instance.example.com/webhook/YOUR_WEBHOOK_UUID';
 
 const FORM_TITLE = 'N8N Form PA Transmitter Site';
 const QUESTION_JAM_LAPORAN = 'Jam Laporan';
@@ -54,7 +54,7 @@ function onFormSubmit(e) {
     lock.waitLock(30000);
 
     if (!e || !e.namedValues) {
-      throw new Error('Event object tidak valid. Pastikan trigger: From spreadsheet â†’ On form submit.');
+      throw new Error('Event object tidak valid. Pastikan trigger: From spreadsheet Ã¢â€ â€™ On form submit.');
     }
 
     const now = new Date();
@@ -165,3 +165,4 @@ function onFormSubmit(e) {
     }
   }
 }
+

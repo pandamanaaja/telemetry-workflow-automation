@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * TELEMETRY EVENING HOURS (19/21/23) RESEND HELPER
  * Resends recent evening telemetry form rows (19:00, 21:00, 23:00) to the n8n webhook.
