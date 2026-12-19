@@ -1,0 +1,395 @@
+{
+  "name": "Generator Telegram Listener (Site A)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "c2e62fed-2156-5848-a977-5ce46c3f18a0",
+      "name": "Every 10 Seconds",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "36a43794-b8d7-572e-89f7-08d43d862d89",
+      "name": "Read Telegram Offset",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nreturn [{ json: { offset: Number(staticData.last_offset || 0) } }];"
+      }
+    },
+    {
+      "id": "0b3bae45-a3d5-5246-8730-ca90848474b6",
+      "name": "Fetch Telegram Updates",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.telegram.org/botYOUR_TELEGRAM_TOKEN/getUpdates",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "offset",
+              "value": "={{ $json.offset }}"
+            },
+            {
+              "name": "timeout",
+              "value": "0"
+            },
+            {
+              "name": "allowed_updates",
+              "value": "[\"message\",\"callback_query\"]"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "onError": "stopWorkflow",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "8fad1bc2-6ae3-568c-9119-5dfccbf1c1b0",
+      "name": "Extract & Update Offset",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const res = $input.first().json || {};\nif (res.ok !== true || !Array.isArray(res.result)) {\n  throw new Error('Telegram getUpdates gagal: ' + (res.error_code || 'respons tidak valid'));\n}\nconst updates = res.result;\nif (!updates.length) return [{json:{monitorNoReply:true}}];\n\nconst staticData = $getWorkflowStaticData('global');\nlet maxUpdateId = Number(staticData.last_offset || 0);\nconst out = [];\n\nfor (const u of updates) {\n  if (u.update_id >= maxUpdateId) {\n    maxUpdateId = u.update_id + 1;\n  }\n  const cb = u.callback_query;\n  if (cb && cb.message && cb.data) {\n    const chatId = String(cb.message.chat?.id ?? '');\n    if (chatId !== 'YOUR_CHAT_02_ID') continue;\n    const sender = [cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(' ') || cb.from?.username || 'Teknisi';\n    out.push({\n      json: {\n        updateId: Number(u.update_id),\n        chatId,\n        replyToMessageId: Number(cb.message.message_id || 0),\n        text: String(cb.data).trim(),\n        callbackQueryId: String(cb.id || ''),\n        senderName: sender,\n        isProcessed: false\n      }\n    });\n    continue;\n  }\n  const msg = u.message;\n  if (!msg || !msg.text || msg.from?.is_bot) continue;\n  const chatId = String(msg.chat?.id ?? '');\n  if (chatId !== 'YOUR_CHAT_02_ID') continue;\n  const replyToId = Number(msg.reply_to_message?.message_id || 0);\n  const text = msg.text.trim();\n  if (replyToId === 0 && !/^(\\d+|SESUAI\\b|normal\\b|kurang\\b|cukup\\b|penuh\\b|low\\b|ok\\b)/i.test(text)) continue;\n  const sender = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || msg.from?.username || 'Teknisi';\n  out.push({\n    json: {\n      updateId: Number(u.update_id),\n      chatId,\n      replyToMessageId: replyToId,\n      text,\n      callbackQueryId: '',\n      senderName: sender,\n      isProcessed: false\n    }\n  });\n}\n\nstaticData.last_offset = maxUpdateId;\nreturn out.length ? out : [{json:{monitorNoReply:true}}];"
+      }
+    },
+    {
+      "id": "01e1872e-2841-5a87-ad0d-8322b0061289",
+      "name": "Save Reply to Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1104,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_TABLE_01_ID"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "updateId",
+              "condition": "eq",
+              "keyValue": "={{ $json.updateId }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "updateId": "={{ $json.updateId }}",
+            "chatId": "={{ $json.chatId }}",
+            "replyToMessageId": "={{ $json.replyToMessageId }}",
+            "text": "={{ $json.text }}",
+            "callbackQueryId": "={{ $json.callbackQueryId }}",
+            "senderName": "={{ $json.senderName }}",
+            "isProcessed": false
+          }
+        }
+      }
+    },
+    {
+      "id": "e57d1410-3d69-5713-9971-609650e95afe",
+      "name": "Panduan teknisi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -432
+      ],
+      "parameters": {
+        "width": 464,
+        "height": 320,
+        "color": 5,
+        "content": "## Telegram Listener — Genset Site A\n\nSetiap 10 detik → ambil update Telegram → saring grup → simpan balasan.\n\n**Pemeriksaan hasil**\n\nPeriksa updateId terbaru di tabel antrean dan kesesuaian chatId dengan workflow audit."
+      }
+    },
+    {
+      "id": "5acdd951-18cf-5806-8344-fa4be567e019",
+      "name": "Lokasi konfigurasi akses",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        432,
+        -448
+      ],
+      "parameters": {
+        "width": 688,
+        "height": 336,
+        "color": 3,
+        "content": "## Token, secret dan credential\n\n- `Fetch Telegram Updates` → URL → ganti bagian di antara `/bot` dan `/getUpdates` dengan token bot lokasi ini.\n- Saat rotasi, perbarui juga Telegram API → `Access Token` di workflow pengirim yang memakai bot yang sama.\n- `Extract & Update Offset` → JavaScript → filter chatId. `Save Reply to Queue` → Data Table tujuan.\n\n**Handover** · Berikan akses melalui pengelola sandi. Jangan tulis nilai rahasia di catatan ini."
+      }
+    },
+    {
+      "id": "29fe6311-d0be-5e12-8664-4a9e34dcd546",
+      "name": "Polling tanpa balasan antrean?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        904,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-file-not-exists",
+              "leftValue": "={{ $json.monitorNoReply ? 0 : 1 }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4becfd95-4745-57ed-8a14-74d26cb19e4c",
+      "name": "Siapkan heartbeat per jam",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        220
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const now = new Date();\nconst hour = Math.floor(now.getTime() / 3600000);\nif ($getWorkflowStaticData('global').monitorHeartbeatHour === hour) return [];\nreturn [{json:{workflow_id:$workflow.id,workflow_name:$workflow.name,observed_at:now.toISOString(),hour}}];"
+      }
+    },
+    {
+      "id": "f3e879c1-1d6c-5c75-977e-d3971722a972",
+      "name": "Simpan heartbeat Monitoring",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1584,
+        220
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_TABLE_04_ID"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow_id": "={{ $json.workflow_id }}",
+            "workflow_name": "={{ $json.workflow_name }}",
+            "observed_at": "={{ $json.observed_at }}"
+          },
+          "schema": [
+            {
+              "id": "workflow_id",
+              "displayName": "workflow_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "observed_at",
+              "displayName": "observed_at",
+              "type": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "workflow_id",
+              "keyValue": "={{ $json.workflow_id }}"
+            }
+          ]
+        },
+        "matchType": "allConditions"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "76f86e8d-cc3d-56a4-a696-f23e179e3ffa",
+      "name": "Catat heartbeat tersimpan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1824,
+        220
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if (!$input.first().json.error) {\n  $getWorkflowStaticData('global').monitorHeartbeatHour = $('Siapkan heartbeat per jam').first().json.hour;\n}\nreturn $input.all();"
+      }
+    }
+  ],
+  "connections": {
+    "Every 10 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Read Telegram Offset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Telegram Offset": {
+      "main": [
+        [
+          {
+            "node": "Fetch Telegram Updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Telegram Updates": {
+      "main": [
+        [
+          {
+            "node": "Extract & Update Offset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract & Update Offset": {
+      "main": [
+        [
+          {
+            "node": "Polling tanpa balasan antrean?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Polling tanpa balasan antrean?": {
+      "main": [
+        [
+          {
+            "node": "Siapkan heartbeat per jam",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save Reply to Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Reply to Queue": {
+      "main": [
+        [
+          {
+            "node": "Siapkan heartbeat per jam",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Siapkan heartbeat per jam": {
+      "main": [
+        [
+          {
+            "node": "Simpan heartbeat Monitoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simpan heartbeat Monitoring": {
+      "main": [
+        [
+          {
+            "node": "Catat heartbeat tersimpan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_WORKFLOW_19_ID",
+    "timezone": "Asia/Jakarta",
+    "saveDataSuccessExecution": "none"
+  },
+  "nodeGroups": []
+}

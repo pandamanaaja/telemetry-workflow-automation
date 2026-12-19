@@ -1,0 +1,239 @@
+{
+  "name": "Telegram Reply Queue Cleanup",
+  "active": false,
+  "nodes": [
+    {
+      "id": "YOUR_DRIVE_83_ID",
+      "name": "Daily 03:00 WIB",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        128
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 3,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d6f5e5be-fac7-558a-9f24-85c8410f0d2d",
+      "name": "Purge Stale SITE_A Replies (>24h)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        272,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_TABLE_02_ID"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "createdAt",
+              "condition": "lt",
+              "keyValue": "={{ $now.minus({ hours: 24 }).toISO() }}"
+            }
+          ]
+        }
+      },
+      "onError": "stopWorkflow",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "36de0fa5-55b4-53f6-8381-4ae049e91888",
+      "name": "Purge Stale SITE_B Replies (>24h)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_TABLE_03_ID"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "createdAt",
+              "condition": "lt",
+              "keyValue": "={{ $now.minus({ hours: 24 }).toISO() }}"
+            }
+          ]
+        }
+      },
+      "onError": "stopWorkflow",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "3034f88d-fefc-59d6-b02d-a862409b890c",
+      "name": "Purge Stale Genset SITE_A Replies (>24h)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_TABLE_01_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "lt",
+              "keyName": "createdAt",
+              "keyValue": "={{ $now.minus({ hours: 24 }).toISO() }}"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "operation": "deleteRows",
+        "resource": "row"
+      },
+      "onError": "stopWorkflow",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "a9592347-9e25-5481-820b-9184bd24687f",
+      "name": "Panduan teknisi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -432
+      ],
+      "parameters": {
+        "width": 464,
+        "height": 320,
+        "color": 5,
+        "content": "## Cleanup — Telegram Replies Queue\n\nSetiap pukul 03.00 WIB → bersihkan antrean SITE_A, SITE_B dan Genset.\n\n**Pemeriksaan hasil**\n\nCek ketiga cabang dan pastikan baris dalam 24 jam terakhir tetap tersedia."
+      }
+    },
+    {
+      "id": "469a8a7a-8e4c-5ace-a728-acfd72ef013b",
+      "name": "Lokasi konfigurasi akses",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        432,
+        -432
+      ],
+      "parameters": {
+        "width": 688,
+        "height": 320,
+        "color": 3,
+        "content": "## Akses tabel\n\n- Workflow memakai Data Table internal n8n. Tidak diperlukan token eksternal.\n- Buka setiap `Purge Stale…` → Data Table → pilih tabel lokasi yang sesuai. Periksa filter `createdAt` sebelum menjalankan penghapusan.\n\n**Handover** · Berikan akses melalui pengelola sandi. Jangan tulis nilai rahasia di catatan ini."
+      }
+    },
+    {
+      "id": "b9fd95b9-e5f1-5f14-9259-3f2c2eacadb5",
+      "name": "Telegram — Monitoring Sukses",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        944,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ [\"✅ BERHASIL\" + ' · ' + $workflow.name, 'Hasil · ' + (\"Ketiga antrean Telegram selesai diperiksa dan dibersihkan\"), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join('\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Daily 03:00 WIB": {
+      "main": [
+        [
+          {
+            "node": "Purge Stale SITE_A Replies (>24h)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Purge Stale SITE_A Replies (>24h)": {
+      "main": [
+        [
+          {
+            "node": "Purge Stale SITE_B Replies (>24h)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Purge Stale SITE_B Replies (>24h)": {
+      "main": [
+        [
+          {
+            "node": "Purge Stale Genset SITE_A Replies (>24h)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Purge Stale Genset SITE_A Replies (>24h)": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Sukses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta",
+    "saveDataSuccessExecution": "none"
+  },
+  "nodeGroups": []
+}

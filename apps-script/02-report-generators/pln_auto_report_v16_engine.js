@@ -38,7 +38,7 @@ const PLN_CONFIG = {
   ALL_PDFS_FOLDER_ID:
     'YOUR_GOOGLE_ID',
 
-  // Folder Database Tanda Tangan Teknisi (Drive Link: 1e6Focg9uJb6iriC0SyPTtXRk3J6UlHxT)
+  // Folder Database Tanda Tangan Teknisi (Drive Link: YOUR_DRIVE_92_ID)
   SIGNATURE_FOLDER_ID:
     'YOUR_GOOGLE_ID',
 
@@ -67,7 +67,7 @@ const PLN_CONFIG = {
     'YOUR_GOOGLE_ID',
 
   FINALIZE_WEBHOOK:
-    'https://your-n8n-host.example.com/webhook/utility-site-b-finalize-v133',
+    'https://n8n.example.com/webhook/YOUR_WEBHOOK_PATH',
 
   MONTHS: [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',

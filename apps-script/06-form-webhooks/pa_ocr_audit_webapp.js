@@ -1,7 +1,7 @@
 ﻿// ==============================================================================
 // PA OCR Site B: WEBHOOK FORM + 4-STAGE AUTO-FIX + N8N AI AUDIT WEBAPP (v2.2 Fast)
 // ==============================================================================
-const N8N_WEBHOOK_URL = 'https://your-n8n-host.example.com/webhook/eea82b7a-94c6-4d4e-89e5-167e47966f88';
+const N8N_WEBHOOK_URL = 'https://n8n.example.com/webhook/YOUR_WEBHOOK_PATH';
 const FORM_TITLE = 'N8N Form PA Site B';
 const QUESTION_JAM_LAPORAN = 'Jam Laporan';
 

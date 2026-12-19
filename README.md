@@ -7,7 +7,7 @@ Automation for field telemetry and maintenance operations: collecting meter read
 **Author:** Pramadhita Arfiamanda
 **Repository:** [pandamanaaja/telemetry-workflow-automation](https://github.com/pandamanaaja/telemetry-workflow-automation)
 
-> All company-specific names, credentials, document IDs, chat IDs, URLs and server identifiers are replaced with generic labels or `YOUR_*` placeholders. Sites are called Site A–D and customers Customer A/B.
+> These are inactive templates. Site A–D and Customer A/B are generic labels. Configure each integration privately before running it.
 
 ---
 
@@ -66,7 +66,7 @@ Google Apps Script collects data and sends it to n8n by webhook. n8n handles the
 
 ## n8n workflows
 
-The 20 workflows live in [`n8n-workflows/`](n8n-workflows/). They are exports of the production workflows, with credentials removed, and every workflow is **inactive** until you enable it.
+The 25 workflows live in [`n8n-workflows/`](n8n-workflows/). They are exports of the production workflows, with credentials removed, and every workflow is **inactive** until you enable it.
 
 ### Reporting
 
@@ -74,7 +74,9 @@ The 20 workflows live in [`n8n-workflows/`](n8n-workflows/). They are exports of
 |---|------|--------------|
 | 01 | `01-master-metering-builder.json` | Builds the monthly master metering spreadsheet from a template (Site A). Works out the number of weeks (4 or 5) and the template to use. |
 | 15 | `15-master-metering-builder-site-b.json` | Builds the monthly master metering spreadsheet from a template (Site B). |
-| 04 | `04-daily-operations-report.json` | Builds the daily operations report, runs an AI audit and asks for approval in Telegram. |
+| 04 | `04-daily-operations-report.json` | Processes Site A receipts, requests Telegram approval and assembles PDF reports. |
+| 25 | `25-daily-operations-report-site-b.json` | Runs the receipt and approval flow for Site B. |
+| 21 | `21-generator-master-builder-site-a.json` | Builds the Site A generator master spreadsheet. |
 | 05 | `05-cleaning-report-sites-c-d.json` | Generates cleaning reports for Sites C and D from form submissions. |
 | 08 | `08-routine-visit-report-sites-c-d.json` | Generates routine site visit reports as PDF through the Google Docs API. |
 | 13 | `13-delivery-order-auto-generator.json` | Generates delivery orders automatically for Customer A. |
@@ -93,7 +95,7 @@ The 20 workflows live in [`n8n-workflows/`](n8n-workflows/). They are exports of
 | # | File | What it does |
 |---|------|--------------|
 | 07 | `07-utility-bill-pdf-all-sites.json` | Merges bill documents (comparison sheet, calculation and supplier invoice) into one PDF per customer. |
-| 09 | `09-utility-bill-report-all-sites.json` | Reads utility bills with Gemini OCR and fills a report sheet. Still in development. |
+| 09 | `09-utility-bill-report-all-sites.json` | Reads utility bills with Gemini OCR and fills a report sheet. |
 | 10 | `10-gauge-reading-ocr-site-b.json` | Reads gauge values from photos (OCR), checks them and sends the audit result to Telegram. |
 
 ### Backup and maintenance
@@ -107,13 +109,36 @@ The 20 workflows live in [`n8n-workflows/`](n8n-workflows/). They are exports of
 | 18 | `18-telegram-listener-site-b.json` | Listens for Telegram approval/review callbacks for Site B metering. |
 | 19 | `19-error-handler-site-a.json` | Catches unhandled workflow errors for Site A and sends Telegram alerts. |
 | 20 | `20-error-handler-site-b.json` | Catches unhandled workflow errors for Site B and sends Telegram alerts. |
+| 22 | `22-telegram-reply-cleanup.json` | Cleans up processed replies across three queues. |
+| 23 | `23-telegram-listener-generator-site-a.json` | Routes Site A generator replies to the audit queue. |
+| 24 | `24-telegram-listener-daily-summary.json` | Reports listener activity to Telegram at 23:55 WIB (16:55 UTC). |
 
 ### Using a workflow
 
-1. In n8n, choose **Import from file** and select the JSON file.
-2. Connect your own credentials (Google Drive, Docs and Sheets, Gemini, Telegram).
-3. Replace every `YOUR_*` placeholder, such as the Apps Script URL, the secret, the spreadsheet and folder IDs, and the Telegram chat ID.
-4. Run it once manually, then activate it.
+1. Check the file number against your existing installation. Update the matching workflow or import it once. Keep it inactive during setup.
+2. Read the sticky notes and reconnect each node to its own n8n credentials. Use a private secret store for inline keys and shared secrets. Match webhook paths and authentication settings with the calling scripts. For 04 and 25, configure the Telegram webhook secret on both sides.
+3. Search the JSON and embedded code for `YOUR_`. Map each numbered Drive, sheet, chat and workflow ID to the corresponding resource. Use the same value for repeated references to that resource. Unnumbered tokens and secrets are specific to each integration.
+4. Test with a private chat and sample documents. Review `force_recreate` in the manual test for 16 before running it. Enable schedules and webhooks only after checking the outputs.
+
+### Telegram monitoring
+
+Use a dedicated bot credential and set `YOUR_CHAT_01_ID` to the monitoring group. Keep site approval chats separate. Configure **Error workflow** in n8n after import and replace `YOUR_WORKFLOW_NN_ID` inside the handler filters and summary with the new local workflow IDs.
+
+| Error workflow | Source workflows |
+|---|---|
+| 19 (Site A) | 01, 02, 06, 11, 17, 21, 23 |
+| 20 (Site B and shared services) | 03, 05, 07, 08, 09, 10, 12, 13, 14, 15, 16, 18, 22 |
+
+The shared monitoring filter excludes PA, RDO, backups and audits. Site error handling can still apply to excluded workflows. Listeners 17, 18 and 23 record heartbeats for the daily summary. Test an automatic failure in a sandbox and verify that the group receives one alert.
+
+| n8n Data Table | Used by | Purpose |
+|---|---|---|
+| `YOUR_TABLE_01_ID` | 06, 22, 23 | Generator replies for Site A |
+| `YOUR_TABLE_02_ID` | 11, 17, 22 | Metering replies for Site A |
+| `YOUR_TABLE_03_ID` | 12, 18, 22 | Metering replies for Site B |
+| `YOUR_TABLE_04_ID` | 17, 18, 23, 24 | Listener heartbeats |
+
+Create reply queues with numeric `updateId` and `replyToMessageId`, boolean `isProcessed`, and string fields `chatId`, `text`, `callbackQueryId` and `senderName`. Heartbeats use strings `workflow_id` and `workflow_name` and a date field `observed_at`.
 
 ---
 
@@ -181,7 +206,7 @@ Verified: `nginx.service` is enabled and running, NGINX listens on `0.0.0.0:80` 
 ```text
 telemetry-workflow-automation/
 ├── .github/workflows/ci.yml   # CI: runs the tests
-├── n8n-workflows/             # 14 sanitized n8n workflows
+├── n8n-workflows/             # 25 sanitized n8n workflows
 ├── apps-script/               # Google Apps Script modules (01-08)
 ├── standalone-backend/        # FastAPI service, Docker, NGINX and systemd files
 ├── src/                       # Core algorithms used by the tests
@@ -229,7 +254,7 @@ The tests cover anomaly bounds, OCR character correction, schedule matrix logic,
 
 ## Security
 
-- No real credentials, tokens, chat IDs, spreadsheet or folder IDs, deployment URLs, e-mail addresses or phone numbers are stored in this repository.
+- Keep configured exports private. Review Code nodes, HTTP URLs, headers and sticky notes before committing templates.
 - Workflows are exported without credentials, run history or test data.
 - Rotate any secret that was ever stored in a workflow or script before sharing it elsewhere.
 - Re-create credentials in your own n8n instance after importing.

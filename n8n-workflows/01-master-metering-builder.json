@@ -1,547 +1,692 @@
-﻿{
-    "name":  "Master Metering Builder (Site A)",
-    "active":  false,
-    "settings":  {
-                     "executionOrder":  "v1",
-                     "binaryMode":  "separate",
-                     "availableInMCP":  true,
-                     "errorWorkflow":  "YOUR_ERROR_WORKFLOW_ID"
-                 },
-    "connections":  {
-                        "Trigger Manual (Pilih Bulan \u0026 Tahun)":  {
-                                                                          "main":  [
-                                                                                       [
-                                                                                           {
-                                                                                               "node":  "Hitung Jadwal Dinamis (4/5 Minggu)",
-                                                                                               "type":  "main",
-                                                                                               "index":  0
-                                                                                           }
-                                                                                       ]
-                                                                                   ]
-                                                                      },
-                        "Setiap Tanggal 28 (08:00 WIB)":  {
-                                                              "main":  [
-                                                                           [
-                                                                               {
-                                                                                   "node":  "Hitung Jadwal Dinamis (4/5 Minggu)",
-                                                                                   "type":  "main",
-                                                                                   "index":  0
-                                                                               }
-                                                                           ]
-                                                                       ]
-                                                          },
-                        "Hitung Jadwal Dinamis (4/5 Minggu)":  {
-                                                                   "main":  [
-                                                                                [
-                                                                                    {
-                                                                                        "node":  "Cek File di Folder Drive",
-                                                                                        "type":  "main",
-                                                                                        "index":  0
-                                                                                    }
-                                                                                ]
-                                                                            ]
-                                                               },
-                        "Cek File di Folder Drive":  {
-                                                         "main":  [
-                                                                      [
-                                                                          {
-                                                                              "node":  "File Laporan Belum Ada?",
-                                                                              "type":  "main",
-                                                                              "index":  0
-                                                                          }
-                                                                      ]
-                                                                  ]
-                                                     },
-                        "File Laporan Belum Ada?":  {
-                                                        "main":  [
-                                                                     [
-                                                                         {
-                                                                             "node":  "Copy Template Master Metering ke Drive",
-                                                                             "type":  "main",
-                                                                             "index":  0
-                                                                         }
-                                                                     ]
-                                                                 ]
-                                                    },
-                        "Copy Template Master Metering ke Drive":  {
-                                                                       "main":  [
-                                                                                    [
-                                                                                        {
-                                                                                            "node":  "Baca Daftar Sheet di File Baru",
-                                                                                            "type":  "main",
-                                                                                            "index":  0
-                                                                                        }
-                                                                                    ]
-                                                                                ]
-                                                                   },
-                        "Baca Daftar Sheet di File Baru":  {
-                                                               "main":  [
-                                                                            [
-                                                                                {
-                                                                                    "node":  "Siapkan Rename In-Place (Tanpa Dobel)",
-                                                                                    "type":  "main",
-                                                                                    "index":  0
-                                                                                }
-                                                                            ]
-                                                                        ]
-                                                           },
-                        "Siapkan Rename In-Place (Tanpa Dobel)":  {
-                                                                      "main":  [
-                                                                                   [
-                                                                                       {
-                                                                                           "node":  "1. Rename \u0026 Rapikan Tab",
-                                                                                           "type":  "main",
-                                                                                           "index":  0
-                                                                                       }
-                                                                                   ]
-                                                                               ]
-                                                                  },
-                        "1. Rename \u0026 Rapikan Tab":  {
-                                                             "main":  [
-                                                                          [
-                                                                              {
-                                                                                  "node":  "2. Update Semua Tanggal \u0026 Header",
-                                                                                  "type":  "main",
-                                                                                  "index":  0
-                                                                              }
-                                                                          ]
-                                                                      ]
-                                                         },
-                        "2. Update Semua Tanggal \u0026 Header":  {
-                                                                      "main":  [
-                                                                                   [
-                                                                                       {
-                                                                                           "node":  "3A. Baca Rumus Mingguan \u0026 Bulanan",
-                                                                                           "type":  "main",
-                                                                                           "index":  0
-                                                                                       }
-                                                                                   ]
-                                                                               ]
-                                                                  },
-                        "3A. Baca Rumus Mingguan \u0026 Bulanan":  {
-                                                                       "main":  [
-                                                                                    [
-                                                                                        {
-                                                                                            "node":  "Siapkan Update Rumus Per Kolom",
-                                                                                            "type":  "main",
-                                                                                            "index":  0
-                                                                                        }
-                                                                                    ]
-                                                                                ]
-                                                                   },
-                        "Siapkan Update Rumus Per Kolom":  {
-                                                               "main":  [
-                                                                            [
-                                                                                {
-                                                                                    "node":  "Ada Rumus yang Perlu Diupdate?",
-                                                                                    "type":  "main",
-                                                                                    "index":  0
-                                                                                }
-                                                                            ]
-                                                                        ]
-                                                           },
-                        "Ada Rumus yang Perlu Diupdate?":  {
-                                                               "main":  [
-                                                                            [
-                                                                                {
-                                                                                    "node":  "3B. Tulis Rumus Mingguan \u0026 Bulanan",
-                                                                                    "type":  "main",
-                                                                                    "index":  0
-                                                                                }
-                                                                            ],
-                                                                            [
-                                                                                {
-                                                                                    "node":  "Selesai (Ringkasan File Baru)",
-                                                                                    "type":  "main",
-                                                                                    "index":  0
-                                                                                }
-                                                                            ]
-                                                                        ]
-                                                           }
-                    },
-    "nodes":  [
+{
+  "name": "Master Metering Builder (Site A)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Buat Laporan Metering Bulanan Site A",
+        "formDescription": "Pilih bulan dan tahun. Jumlah minggu (4 atau 5 minggu, Minggu-Sabtu) serta pilihan template (Bulanan 4 Minggu / Bulanan 5 Minggu) otomatis mengikuti kalender.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Bulan",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
                   {
-                      "parameters":  {
-                                         "formTitle":  "Buat Laporan Metering Bulanan Site A",
-                                         "formDescription":  "Pilih bulan dan tahun. Jumlah minggu (4 atau 5 minggu, Minggu-Sabtu) serta pilihan template (Bulanan 4 Minggu / Bulanan 5 Minggu) otomatis mengikuti kalender.",
-                                         "formFields":  {
-                                                            "values":  [
-                                                                           {
-                                                                               "fieldLabel":  "Bulan",
-                                                                               "fieldType":  "dropdown",
-                                                                               "fieldOptions":  {
-                                                                                                    "values":  [
-                                                                                                                   {
-                                                                                                                       "option":  "Januari"
-                                                                                                                   },
-                                                                                                                   {
-                                                                                                                       "option":  "Februari"
-                                                                                                                   },
-                                                                                                                   {
-                                                                                                                       "option":  "Maret"
-                                                                                                                   },
-                                                                                                                   {
-                                                                                                                       "option":  "April"
-                                                                                                                   },
-                                                                                                                   {
-                                                                                                                       "option":  "Mei"
-                                                                                                                   },
-                                                                                                                   {
-                                                                                                                       "option":  "Juni"
-                                                                                                                   },
-                                                                                                                   {
-                                                                                                                       "option":  "Juli"
-                                                                                                                   },
-                                                                                                                   {
-                                                                                                                       "option":  "Agustus"
-                                                                                                                   },
-                                                                                                                   {
-                                                                                                                       "option":  "September"
-                                                                                                                   },
-                                                                                                                   {
-                                                                                                                       "option":  "Oktober"
-                                                                                                                   },
-                                                                                                                   {
-                                                                                                                       "option":  "November"
-                                                                                                                   },
-                                                                                                                   {
-                                                                                                                       "option":  "Desember"
-                                                                                                                   }
-                                                                                                               ]
-                                                                                                },
-                                                                               "requiredField":  true
-                                                                           },
-                                                                           {
-                                                                               "fieldLabel":  "Tahun",
-                                                                               "fieldType":  "number",
-                                                                               "placeholder":  "2027",
-                                                                               "requiredField":  true
-                                                                           }
-                                                                       ]
-                                                        },
-                                         "options":  {
-
-                                                     }
-                                     },
-                      "id":  "47bb4795-5056-4aba-821d-8b0c96e9f822",
-                      "name":  "Trigger Manual (Pilih Bulan \u0026 Tahun)",
-                      "type":  "n8n-nodes-base.formTrigger",
-                      "typeVersion":  2.2,
-                      "position":  [
-                                       -2896,
-                                       32
-                                   ],
-                      "webhookId":  "YOUR_WEBHOOK_ID"
+                    "option": "Januari"
                   },
                   {
-                      "parameters":  {
-                                         "rule":  {
-                                                      "interval":  [
-                                                                       {
-                                                                           "field":  "months",
-                                                                           "triggerAtDayOfMonth":  28,
-                                                                           "triggerAtHour":  8
-                                                                       }
-                                                                   ]
-                                                  }
-                                     },
-                      "id":  "84569d80-1569-437b-81c8-11a3bc883715",
-                      "name":  "Setiap Tanggal 28 (08:00 WIB)",
-                      "type":  "n8n-nodes-base.scheduleTrigger",
-                      "typeVersion":  1.2,
-                      "position":  [
-                                       -2896,
-                                       240
-                                   ]
+                    "option": "Februari"
                   },
                   {
-                      "parameters":  {
-                                         "jsCode":  "// === KONFIGURASI SITE Site A ===\nconst TEMPLATE_FILE_ID = \u00271uYmLJUY4nO6MUzKiH5apk3G09dBvliNRe9MVvoIeBGU\u0027; // Metering Master Site A\nconst TARGET_FOLDER_ID = \u00271V70bfoBfODFMj2tHV8MoxWaTGOG3J5fR\u0027; // Folder Drive tujuan Site A\n\nconst TEMPLATE_MONTHLY_4W_TITLE = \u0027Bulanan 4 Minggu\u0027;\nconst TEMPLATE_MONTHLY_5W_TITLE = \u0027Bulanan 5 Minggu\u0027;\n\n// Tab data mentah yang TETAP dipertahankan\nconst KEEP_TAB_TITLES = [\u0027MASTER METERING\u0027];\n\n// Untuk Schedule Trigger: +1 = buat laporan BULAN BERIKUTNYA (mis. 28 Des 2026 -\u003e Januari 2027)\nconst OFFSET_BULAN = 1;\n\nconst NAMA_BULAN = [\n  \u0027Januari\u0027, \u0027Februari\u0027, \u0027Maret\u0027, \u0027April\u0027, \u0027Mei\u0027, \u0027Juni\u0027,\n  \u0027Juli\u0027, \u0027Agustus\u0027, \u0027September\u0027, \u0027Oktober\u0027, \u0027November\u0027, \u0027Desember\u0027\n];\n\nconst pad2 = (n) =\u003e String(n).padStart(2, \u00270\u0027);\nconst fmtIso = (d) =\u003e `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;\nconst fmtDailyTab = (d) =\u003e `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;\n\n// Deteksi sumber trigger: Manual (Form) vs Otomatis (Schedule tgl 28)\nconst input = $input.first()?.json || {};\nconst manualMonthIdx = NAMA_BULAN.findIndex(\n  (b) =\u003e b.toLowerCase() === String(input.Bulan || \u0027\u0027).trim().toLowerCase()\n);\nconst manualYear = Number(input.Tahun);\n\nlet targetYear;\nlet targetMonth; // 1..12\nlet triggerSource;\n\nif (manualMonthIdx !== -1 \u0026\u0026 Number.isInteger(manualYear) \u0026\u0026 manualYear \u003e= 2020 \u0026\u0026 manualYear \u003c= 2100) {\n  targetYear = manualYear;\n  targetMonth = manualMonthIdx + 1;\n  triggerSource = \u0027manual\u0027;\n} else {\n  const nowWib = new Date(new Date().toLocaleString(\u0027en-US\u0027, { timeZone: \u0027Asia/Jakarta\u0027 }));\n  const targetFirst = new Date(nowWib.getFullYear(), nowWib.getMonth() + OFFSET_BULAN, 1);\n  targetYear = targetFirst.getFullYear();\n  targetMonth = targetFirst.getMonth() + 1;\n  triggerSource = \u0027schedule\u0027;\n}\n\nconst targetMonthPadded = pad2(targetMonth);\nconst targetMonthName = NAMA_BULAN[targetMonth - 1];\nconst daysInMonth = new Date(targetYear, targetMonth, 0).getDate();\n\n// DINAMIS MENGIKUTI KALENDER: cari semua hari Minggu (getDay() === 0) di bulan target\n// Setiap pekan dimulai Minggu (offset 0) s.d. Sabtu (offset +6) -\u003e otomatis 4 atau 5 minggu\nconst weeks = [];\nfor (let day = 1; day \u003c= daysInMonth; day++) {\n  const d = new Date(targetYear, targetMonth - 1, day);\n  if (d.getDay() === 0) {\n    const weekNumber = weeks.length + 1;\n    const daysIso = [];\n    const targetDays = [];\n    for (let offset = 0; offset \u003c 7; offset++) {\n      const cur = new Date(targetYear, targetMonth - 1, day + offset);\n      daysIso.push(fmtIso(cur));\n      targetDays.push(fmtDailyTab(cur));\n    }\n    weeks.push({\n      weekNumber,\n      sheetName: `MINGGU ${weekNumber} /${targetMonth}/${targetYear}`,\n      headerLabel: `MINGGU ${weekNumber} /${targetMonth}/${targetYear}`,\n      startDateIso: daysIso[0],\n      endDateIso: daysIso[6],\n      daysIso,\n      targetDays\n    });\n  }\n}\n\n// Tab harian: tanggal 1 bulan target s.d. Sabtu pada minggu terakhir (termasuk lintas bulan jika ada)\nconst [endY, endM, endD] = weeks[weeks.length - 1].endDateIso.split(\u0027-\u0027).map(Number);\nconst lastDate = new Date(endY, endM - 1, endD);\nconst dailyTabs = [];\nfor (let cur = new Date(targetYear, targetMonth - 1, 1); cur \u003c= lastDate; cur.setDate(cur.getDate() + 1)) {\n  const copy = new Date(cur.getTime());\n  dailyTabs.push({\n    sheetName: fmtDailyTab(copy),\n    dateIso: fmtIso(copy)\n  });\n}\n\nconst isFiveWeeks = weeks.length \u003e= 5;\nconst newFileName = `Metering Master ${targetMonthName} ${targetYear}`;\nconst newMonthlySheetName = `${targetMonthName} ${targetYear}`;\n\nreturn [\n  {\n    json: {\n      triggerSource,\n      templateFileId: TEMPLATE_FILE_ID,\n      targetFolderId: TARGET_FOLDER_ID,\n      newFileName,\n      newMonthlySheetName,\n      templateMonthly4wTitle: TEMPLATE_MONTHLY_4W_TITLE,\n      templateMonthly5wTitle: TEMPLATE_MONTHLY_5W_TITLE,\n      keepTabTitles: KEEP_TAB_TITLES,\n      targetMonth,\n      targetMonthPadded,\n      targetYear,\n      targetMonthName,\n      dateCellB3: `${targetYear}-${targetMonthPadded}-01`,\n      weekCount: weeks.length,\n      isFiveWeeks,\n      selectedMonthlyTemplate: isFiveWeeks ? TEMPLATE_MONTHLY_5W_TITLE : TEMPLATE_MONTHLY_4W_TITLE,\n      weeks,\n      dailyTabs\n    }\n  }\n];"
-                                     },
-                      "id":  "c4a653ca-58c6-4b9f-9136-b603796ecec3",
-                      "name":  "Hitung Jadwal Dinamis (4/5 Minggu)",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       -2640,
-                                       144
-                                   ]
+                    "option": "Maret"
                   },
                   {
-                      "parameters":  {
-                                         "url":  "https://www.googleapis.com/drive/v3/files",
-                                         "authentication":  "predefinedCredentialType",
-                                         "nodeCredentialType":  "googleDriveOAuth2Api",
-                                         "sendQuery":  true,
-                                         "queryParameters":  {
-                                                                 "parameters":  [
-                                                                                    {
-                                                                                        "name":  "q",
-                                                                                        "value":  "=\u0027{{ $json.targetFolderId }}\u0027 in parents and name = \u0027{{ $json.newFileName }}\u0027 and trashed = false"
-                                                                                    },
-                                                                                    {
-                                                                                        "name":  "fields",
-                                                                                        "value":  "files(id,name)"
-                                                                                    }
-                                                                                ]
-                                                             },
-                                         "options":  {
-
-                                                     }
-                                     },
-                      "id":  "4fef223b-647c-4d39-b596-aeeeeddf58c5",
-                      "name":  "Cek File di Folder Drive",
-                      "type":  "n8n-nodes-base.httpRequest",
-                      "typeVersion":  4.2,
-                      "position":  [
-                                       -2400,
-                                       144
-                                   ]
+                    "option": "April"
                   },
                   {
-                      "parameters":  {
-                                         "conditions":  {
-                                                            "options":  {
-                                                                            "caseSensitive":  true,
-                                                                            "leftValue":  "",
-                                                                            "typeValidation":  "strict",
-                                                                            "version":  2
-                                                                        },
-                                                            "conditions":  [
-                                                                               {
-                                                                                   "id":  "cond-file-not-exists",
-                                                                                   "leftValue":  "={{ ($json.files || []).length }}",
-                                                                                   "rightValue":  0,
-                                                                                   "operator":  {
-                                                                                                    "type":  "number",
-                                                                                                    "operation":  "equals"
-                                                                                                }
-                                                                               }
-                                                                           ],
-                                                            "combinator":  "and"
-                                                        },
-                                         "options":  {
-
-                                                     }
-                                     },
-                      "id":  "fd0c2fcf-08c3-4ec2-8014-db8bf74f935a",
-                      "name":  "File Laporan Belum Ada?",
-                      "type":  "n8n-nodes-base.if",
-                      "typeVersion":  2.2,
-                      "position":  [
-                                       -2160,
-                                       144
-                                   ]
+                    "option": "Mei"
                   },
                   {
-                      "parameters":  {
-                                         "method":  "POST",
-                                         "url":  "=https://www.googleapis.com/drive/v3/files/{{ $(\u0027Hitung Jadwal Dinamis (4/5 Minggu)\u0027).item.json.templateFileId }}/copy",
-                                         "authentication":  "predefinedCredentialType",
-                                         "nodeCredentialType":  "googleDriveOAuth2Api",
-                                         "sendBody":  true,
-                                         "specifyBody":  "json",
-                                         "jsonBody":  "={{ JSON.stringify({\n  name: $(\u0027Hitung Jadwal Dinamis (4/5 Minggu)\u0027).item.json.newFileName,\n  parents: [$(\u0027Hitung Jadwal Dinamis (4/5 Minggu)\u0027).item.json.targetFolderId]\n}) }}",
-                                         "options":  {
-
-                                                     }
-                                     },
-                      "id":  "a19397d1-2915-4bd2-920c-67de80a93875",
-                      "name":  "Copy Template Master Metering ke Drive",
-                      "type":  "n8n-nodes-base.httpRequest",
-                      "typeVersion":  4.2,
-                      "position":  [
-                                       -1920,
-                                       80
-                                   ]
+                    "option": "Juni"
                   },
                   {
-                      "parameters":  {
-                                         "url":  "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.id }}?fields=sheets(properties(sheetId,title,index),protectedRanges(protectedRangeId))",
-                                         "authentication":  "predefinedCredentialType",
-                                         "nodeCredentialType":  "googleSheetsOAuth2Api",
-                                         "options":  {
-
-                                                     }
-                                     },
-                      "id":  "a2f9da9c-15c7-4902-ae3d-7fc7fc05033b",
-                      "name":  "Baca Daftar Sheet di File Baru",
-                      "type":  "n8n-nodes-base.httpRequest",
-                      "typeVersion":  4.2,
-                      "position":  [
-                                       -1680,
-                                       80
-                                   ]
+                    "option": "Juli"
                   },
                   {
-                      "parameters":  {
-                                         "jsCode":  "const cfg = $(\u0027Hitung Jadwal Dinamis (4/5 Minggu)\u0027).item.json;\nconst newSpreadsheetId = $(\u0027Copy Template Master Metering ke Drive\u0027).item.json.id;\nconst rawSheets = $json.sheets || [];\nconst oldSheets = rawSheets.map((s) =\u003e s.properties);\nconst norm = (s) =\u003e String(s || \u0027\u0027).replace(/\\s+/g, \u0027\u0027).toLowerCase();\n\n// Generator sheetId unik untuk tab baru (duplicateSheet) agar bisa langsung diurutkan di batch yang sama\nconst usedSheetIds = new Set(oldSheets.map((s) =\u003e Number(s.sheetId)));\nlet candidateId = 100001;\nconst allocSheetId = () =\u003e {\n  while (usedSheetIds.has(candidateId)) candidateId++;\n  usedSheetIds.add(candidateId);\n  return candidateId++;\n};\n\n// Hapus proteksi sheet/range bawaan template di file salinan agar rename \u0026 edit tanggal tidak ditolak\nconst requests = [];\nfor (const s of rawSheets) {\n  for (const pr of (s.protectedRanges || [])) {\n    requests.push({\n      deleteProtectedRange: {\n        protectedRangeId: pr.protectedRangeId\n      }\n    });\n  }\n}\n\n// Kelompokkan tab yang ada di file hasil copy:\nconst oldDaily = oldSheets.filter((s) =\u003e /^\\d{1,2}[\\/\\s]\\d{1,2}[\\/\\s]\\d{4}$/.test(s.title.trim()));\nconst oldWeekly = oldSheets.filter((s) =\u003e /^MINGGU\\s+[1-5]\\b/i.test(s.title.trim()));\n\nconst tpl4w = oldSheets.find((s) =\u003e norm(s.title) === norm(cfg.templateMonthly4wTitle));\nconst tpl5w = oldSheets.find((s) =\u003e norm(s.title) === norm(cfg.templateMonthly5wTitle));\nconst monthlyTpl = cfg.isFiveWeeks ? tpl5w : tpl4w;\nconst unusedMonthly = cfg.isFiveWeeks ? tpl4w : tpl5w;\n\nif (oldDaily.length === 0) throw new Error(\u0027Tab harian template tidak ditemukan.\u0027);\nif (oldWeekly.length === 0) throw new Error(\u0027Tab mingguan template tidak ditemukan.\u0027);\nif (!monthlyTpl) throw new Error(`Tab template bulanan \u0027${cfg.selectedMonthlyTemplate}\u0027 tidak ditemukan.`);\n\nconst weeklySheetIds = {};\nconst monthlySheetId = monthlyTpl.sheetId;\n\n// --- 1. HARIAN: Reuse \u0026 rename langsung di tempat (tanpa membuat tab ganda) ---\nconst targetDailyNames = cfg.dailyTabs.map((d) =\u003e d.sheetName);\nconst targetDailySet = new Set(targetDailyNames);\nconst reusedByName = new Map();\nconst poolDaily = [];\n\nfor (const s of oldDaily) {\n  if (targetDailySet.has(s.title.trim()) \u0026\u0026 !reusedByName.has(s.title.trim())) {\n    reusedByName.set(s.title.trim(), s.sheetId);\n  } else {\n    poolDaily.push(s);\n  }\n}\n\nconst missingDailyNames = targetDailyNames.filter((name) =\u003e !reusedByName.has(name));\nlet poolIdx = 0;\n\nfor (const name of missingDailyNames) {\n  if (poolIdx \u003c poolDaily.length) {\n    const src = poolDaily[poolIdx++];\n    requests.push({\n      updateSheetProperties: {\n        properties: { sheetId: src.sheetId, title: name },\n        fields: \u0027title\u0027\n      }\n    });\n    reusedByName.set(name, src.sheetId);\n  } else {\n    const newId = allocSheetId();\n    requests.push({\n      duplicateSheet: {\n        sourceSheetId: oldDaily[0].sheetId,\n        insertSheetIndex: oldSheets.length + requests.length,\n        newSheetId: newId,\n        newSheetName: name\n      }\n    });\n    reusedByName.set(name, newId);\n  }\n}\n\n// Hapus kelebihan tab harian jika bulan target lebih pendek\nwhile (poolIdx \u003c poolDaily.length) {\n  requests.push({ deleteSheet: { sheetId: poolDaily[poolIdx++].sheetId } });\n}\n\n// --- 2. MINGGUAN: Reuse \u0026 rename 4 tab yang ada, duplikat hanya jika 5 minggu ---\nconst sortedWeekly = [...oldWeekly].sort((a, b) =\u003e a.title.localeCompare(b.title));\ncfg.weeks.forEach((w, i) =\u003e {\n  if (i \u003c sortedWeekly.length) {\n    const src = sortedWeekly[i];\n    weeklySheetIds[w.sheetName] = src.sheetId;\n    requests.push({\n      updateSheetProperties: {\n        properties: { sheetId: src.sheetId, title: w.sheetName },\n        fields: \u0027title\u0027\n      }\n    });\n  } else {\n    const newId = allocSheetId();\n    weeklySheetIds[w.sheetName] = newId;\n    requests.push({\n      duplicateSheet: {\n        sourceSheetId: sortedWeekly[0].sheetId,\n        insertSheetIndex: oldSheets.length + requests.length,\n        newSheetId: newId,\n        newSheetName: w.sheetName\n      }\n    });\n  }\n});\n\nfor (let i = cfg.weeks.length; i \u003c sortedWeekly.length; i++) {\n  requests.push({ deleteSheet: { sheetId: sortedWeekly[i].sheetId } });\n}\n\n// --- 3. BULANAN: Rename template terpilih (Bulanan 4 Minggu / Bulanan 5 Minggu) \u0026 hapus satunya ---\nrequests.push({\n  updateSheetProperties: {\n    properties: { sheetId: monthlyTpl.sheetId, title: cfg.newMonthlySheetName },\n    fields: \u0027title\u0027\n  }\n});\nif (unusedMonthly \u0026\u0026 unusedMonthly.sheetId !== monthlyTpl.sheetId) {\n  requests.push({ deleteSheet: { sheetId: unusedMonthly.sheetId } });\n}\n\n// --- 4. URUTKAN \u0026 UNHIDE SEMUA TAB SECARA RAPI (fields: \u0027index,hidden\u0027) ---\n// Urutan: MASTER METERING -\u003e Harian (urut tanggal) -\u003e Mingguan (MINGGU 1..4/5) -\u003e Bulanan\nconst orderedSheetIds = [];\nconst addedIds = new Set();\nconst pushOrdered = (id) =\u003e {\n  if (id !== undefined \u0026\u0026 id !== null \u0026\u0026 !addedIds.has(id)) {\n    addedIds.add(id);\n    orderedSheetIds.push(id);\n  }\n};\n\nfor (const keepTitle of (cfg.keepTabTitles || [])) {\n  const found = oldSheets.find((s) =\u003e norm(s.title) === norm(keepTitle));\n  if (found) pushOrdered(found.sheetId);\n}\nfor (const d of cfg.dailyTabs) {\n  pushOrdered(reusedByName.get(d.sheetName));\n}\nfor (const w of cfg.weeks) {\n  pushOrdered(weeklySheetIds[w.sheetName]);\n}\npushOrdered(monthlySheetId);\n\norderedSheetIds.forEach((sheetId, targetIndex) =\u003e {\n  requests.push({\n    updateSheetProperties: {\n      properties: { sheetId, index: targetIndex, hidden: false },\n      fields: \u0027index,hidden\u0027\n    }\n  });\n});\n\n// --- 5. Siapkan update tanggal \u0026 header sesuai struktur Site Site A ---\nconst valueData = [];\n\n// Harian: update B3\nfor (const d of cfg.dailyTabs) {\n  valueData.push({ range: `\u0027${d.sheetName}\u0027!B3`, values: [[d.dateIso]] });\n}\n\n// Mingguan: HANYA update B3 (C5:I5 otomatis spill dari =SEQUENCE(1, 7, B3, 1) di C5)\nfor (const w of cfg.weeks) {\n  valueData.push({ range: `\u0027${w.sheetName}\u0027!B3`, values: [[w.startDateIso]] });\n}\n\n// Bulanan: update header C5..F5 (4W) atau C5..G5 (5W) agar rumus INDIRECT otomatis menarik tab MINGGU\nconst monthlyCols = [\u0027C5\u0027, \u0027D5\u0027, \u0027E5\u0027, \u0027F5\u0027, \u0027G5\u0027];\ncfg.weeks.forEach((w, i) =\u003e {\n  valueData.push({ range: `\u0027${cfg.newMonthlySheetName}\u0027!${monthlyCols[i]}`, values: [[w.headerLabel]] });\n});\n\n// Siapkan URL batchGet untuk cek rumus statis di tab mingguan (C9:J252) \u0026 bulanan (C9:H252)\nconst formulaRanges = cfg.weeks\n  .map((w) =\u003e `\u0027${w.sheetName}\u0027!C9:J252`)\n  .concat([`\u0027${cfg.newMonthlySheetName}\u0027!C9:H252`]);\nconst formulaGetUrl =\n  `https://sheets.googleapis.com/v4/spreadsheets/${newSpreadsheetId}/values:batchGet?valueRenderOption=FORMULA\u0026` +\n  formulaRanges.map((r) =\u003e `ranges=${encodeURIComponent(r)}`).join(\u0027\u0026\u0027);\n\nreturn [\n  {\n    json: {\n      newSpreadsheetId,\n      formulaGetUrl,\n      structureBody: { requests },\n      weeklySheetIds,\n      monthlySheetId,\n      valuesBody: {\n        valueInputOption: \u0027USER_ENTERED\u0027,\n        data: valueData\n      }\n    }\n  }\n];"
-                                     },
-                      "id":  "531359cb-8bc2-4536-9958-10f60bbde2fe",
-                      "name":  "Siapkan Rename In-Place (Tanpa Dobel)",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       -1440,
-                                       80
-                                   ]
+                    "option": "Agustus"
                   },
                   {
-                      "parameters":  {
-                                         "method":  "POST",
-                                         "url":  "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.newSpreadsheetId }}:batchUpdate",
-                                         "authentication":  "predefinedCredentialType",
-                                         "nodeCredentialType":  "googleSheetsOAuth2Api",
-                                         "sendBody":  true,
-                                         "specifyBody":  "json",
-                                         "jsonBody":  "={{ JSON.stringify($json.structureBody) }}",
-                                         "options":  {
-                                                         "timeout":  120000
-                                                     }
-                                     },
-                      "id":  "bbc8a31c-7ba9-4bda-8637-2b5d6326660b",
-                      "name":  "1. Rename \u0026 Rapikan Tab",
-                      "type":  "n8n-nodes-base.httpRequest",
-                      "typeVersion":  4.2,
-                      "position":  [
-                                       -1200,
-                                       80
-                                   ]
+                    "option": "September"
                   },
                   {
-                      "parameters":  {
-                                         "method":  "POST",
-                                         "url":  "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\u0027Siapkan Rename In-Place (Tanpa Dobel)\u0027).item.json.newSpreadsheetId }}/values:batchUpdate",
-                                         "authentication":  "predefinedCredentialType",
-                                         "nodeCredentialType":  "googleSheetsOAuth2Api",
-                                         "sendBody":  true,
-                                         "specifyBody":  "json",
-                                         "jsonBody":  "={{ JSON.stringify($(\u0027Siapkan Rename In-Place (Tanpa Dobel)\u0027).item.json.valuesBody) }}",
-                                         "options":  {
-                                                         "timeout":  120000
-                                                     }
-                                     },
-                      "id":  "c435541f-c8bd-4b6f-81d2-b7e984ea552a",
-                      "name":  "2. Update Semua Tanggal \u0026 Header",
-                      "type":  "n8n-nodes-base.httpRequest",
-                      "typeVersion":  4.2,
-                      "position":  [
-                                       -960,
-                                       80
-                                   ]
+                    "option": "Oktober"
                   },
                   {
-                      "parameters":  {
-                                         "url":  "={{ $(\u0027Siapkan Rename In-Place (Tanpa Dobel)\u0027).item.json.formulaGetUrl }}",
-                                         "authentication":  "predefinedCredentialType",
-                                         "nodeCredentialType":  "googleSheetsOAuth2Api",
-                                         "options":  {
-                                                         "timeout":  120000
-                                                     }
-                                     },
-                      "id":  "815c9bb4-f6ff-47e1-aae2-b47b9a3972b4",
-                      "name":  "3A. Baca Rumus Mingguan \u0026 Bulanan",
-                      "type":  "n8n-nodes-base.httpRequest",
-                      "typeVersion":  4.2,
-                      "position":  [
-                                       -720,
-                                       80
-                                   ]
+                    "option": "November"
                   },
                   {
-                      "parameters":  {
-                                         "jsCode":  "const cfg = $(\u0027Hitung Jadwal Dinamis (4/5 Minggu)\u0027).item.json;\nconst prep = $(\u0027Siapkan Rename In-Place (Tanpa Dobel)\u0027).item.json;\nconst valueRanges = $json.valueRanges || [];\n\nconst dailyRefRegex = /\u0027\\d{1,2}[\\/\\s]+\\d{1,2}[\\/\\s]+\\d{4}\u0027!/g;\nconst weeklyRefRegex = /MINGGU\\s+([1-5])\\s*[\\/\\s]+\\d{1,2}[\\/\\s]+\\d{4}/gi;\n\nconst items = [];\nlet sampleFormula = null;\n\n// 1. Proses rumus statis tiap tab mingguan (C9:J252, 1 kolom per hari C..I)\ncfg.weeks.forEach((w, idx) =\u003e {\n  const vr = valueRanges[idx] || {};\n  const rows = vr.values || [];\n  let changedCount = 0;\n\n  const updatedRows = rows.map((row) =\u003e\n    row.map((cell, colIdx) =\u003e {\n      if (typeof cell !== \u0027string\u0027 || !cell.startsWith(\u0027=\u0027)) return null;\n      if (!sampleFormula) sampleFormula = `${w.sheetName}: ${cell}`;\n      // Abaikan rumus dinamis INDIRECT (sudah otomatis mengikuti C5:I5)\n      if (cell.toUpperCase().includes(\u0027INDIRECT\u0027)) return null;\n      const targetDay = w.targetDays[colIdx];\n      if (!targetDay) return null;\n      const nextVal = cell.replace(dailyRefRegex, `\u0027${targetDay}\u0027!`);\n      if (nextVal !== cell) {\n        changedCount++;\n        return nextVal;\n      }\n      return null;\n    })\n  );\n\n  if (changedCount \u003e 0) {\n    items.push({\n      json: {\n        needsUpdate: true,\n        targetTab: w.sheetName,\n        changedCells: changedCount,\n        newSpreadsheetId: prep.newSpreadsheetId,\n        valuesBody: {\n          valueInputOption: \u0027USER_ENTERED\u0027,\n          data: [\n            {\n              range: `\u0027${w.sheetName}\u0027!C9:J252`,\n              values: updatedRows\n            }\n          ]\n        }\n      }\n    });\n  }\n});\n\n// 2. Proses rumus statis tab bulanan (C9:H252)\nconst monthlyVr = valueRanges[cfg.weeks.length] || {};\nconst monthlyRows = monthlyVr.values || [];\nlet monthlyChanged = 0;\n\nconst updatedMonthlyRows = monthlyRows.map((row) =\u003e\n  row.map((cell) =\u003e {\n    if (typeof cell !== \u0027string\u0027 || !cell.startsWith(\u0027=\u0027)) return null;\n    if (cell.toUpperCase().includes(\u0027INDIRECT\u0027)) return null;\n    const nextVal = cell.replace(weeklyRefRegex, `MINGGU $1 /${cfg.targetMonth}/${cfg.targetYear}`);\n    if (nextVal !== cell) {\n      monthlyChanged++;\n      return nextVal;\n    }\n    return null;\n  })\n);\n\nif (monthlyChanged \u003e 0) {\n  items.push({\n    json: {\n      needsUpdate: true,\n      targetTab: cfg.newMonthlySheetName,\n      changedCells: monthlyChanged,\n      newSpreadsheetId: prep.newSpreadsheetId,\n      valuesBody: {\n        valueInputOption: \u0027USER_ENTERED\u0027,\n        data: [\n          {\n            range: `\u0027${cfg.newMonthlySheetName}\u0027!C9:H252`,\n            values: updatedMonthlyRows\n          }\n        ]\n      }\n    }\n  });\n}\n\n// Jika semua rumus sudah dinamis (INDIRECT), akhiri workflow dengan bersih\nif (items.length === 0) {\n  return [\n    {\n      json: {\n        needsUpdate: false,\n        status: \u0027SUKSES\u0027,\n        newFileName: cfg.newFileName,\n        newSpreadsheetId: prep.newSpreadsheetId,\n        spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${prep.newSpreadsheetId}/edit`,\n        weekCount: cfg.weekCount,\n        selectedMonthlyTemplate: cfg.selectedMonthlyTemplate,\n        message: \u0027Semua tab, tanggal, dan header berhasil dibuat. Rumus INDIRECT otomatis aktif.\u0027,\n        sampleFormula\n      }\n    }\n  ];\n}\n\nreturn items;"
-                                     },
-                      "id":  "687e1167-fe6b-4043-87dd-6a6cbd2a5944",
-                      "name":  "Siapkan Update Rumus Per Kolom",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       -480,
-                                       80
-                                   ]
-                  },
-                  {
-                      "parameters":  {
-                                         "conditions":  {
-                                                            "options":  {
-                                                                            "caseSensitive":  true,
-                                                                            "leftValue":  "",
-                                                                            "typeValidation":  "strict",
-                                                                            "version":  2
-                                                                        },
-                                                            "conditions":  [
-                                                                               {
-                                                                                   "id":  "cond-needs-formula-update",
-                                                                                   "leftValue":  "={{ $json.needsUpdate }}",
-                                                                                   "rightValue":  true,
-                                                                                   "operator":  {
-                                                                                                    "type":  "boolean",
-                                                                                                    "operation":  "true",
-                                                                                                    "singleValue":  true
-                                                                                                }
-                                                                               }
-                                                                           ],
-                                                            "combinator":  "and"
-                                                        },
-                                         "options":  {
-
-                                                     }
-                                     },
-                      "id":  "YOUR_GOOGLE_ID",
-                      "name":  "Ada Rumus yang Perlu Diupdate?",
-                      "type":  "n8n-nodes-base.if",
-                      "typeVersion":  2.2,
-                      "position":  [
-                                       -240,
-                                       80
-                                   ]
-                  },
-                  {
-                      "parameters":  {
-                                         "method":  "POST",
-                                         "url":  "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.newSpreadsheetId }}/values:batchUpdate",
-                                         "authentication":  "predefinedCredentialType",
-                                         "nodeCredentialType":  "googleSheetsOAuth2Api",
-                                         "sendBody":  true,
-                                         "specifyBody":  "json",
-                                         "jsonBody":  "={{ JSON.stringify($json.valuesBody) }}",
-                                         "options":  {
-                                                         "batching":  {
-                                                                          "batch":  {
-                                                                                        "batchSize":  1,
-                                                                                        "batchInterval":  300
-                                                                                    }
-                                                                      },
-                                                         "timeout":  120000
-                                                     }
-                                     },
-                      "id":  "d16520d6-948d-4760-b9a7-998212421b59",
-                      "name":  "3B. Tulis Rumus Mingguan \u0026 Bulanan",
-                      "type":  "n8n-nodes-base.httpRequest",
-                      "typeVersion":  4.2,
-                      "position":  [
-                                       0,
-                                       0
-                                   ]
-                  },
-                  {
-                      "parameters":  {
-                                         "jsCode":  "const cfg = $(\u0027Hitung Jadwal Dinamis (4/5 Minggu)\u0027).item.json;\nconst prep = $(\u0027Siapkan Rename In-Place (Tanpa Dobel)\u0027).item.json;\nreturn [{\n  json: {\n    status: \u0027SUKSES\u0027,\n    newFileName: cfg.newFileName,\n    newSpreadsheetId: prep.newSpreadsheetId,\n    spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${prep.newSpreadsheetId}/edit`,\n    weekCount: cfg.weekCount,\n    selectedMonthlyTemplate: cfg.selectedMonthlyTemplate\n  }\n}];"
-                                     },
-                      "id":  "c429cfda-be9e-43a1-89ba-a7d5d12a4d20",
-                      "name":  "Selesai (Ringkasan File Baru)",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       0,
-                                       208
-                                   ]
+                    "option": "Desember"
                   }
-              ],
-    "tags":  [
-
-             ],
-    "description":  null
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Tahun",
+              "fieldType": "number",
+              "placeholder": "2027",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4ef0eaf5-c052-53d4-9061-344f05b6e72d",
+      "name": "Trigger Manual (Pilih Bulan & Tahun)",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtDayOfMonth": 28,
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "795a0c7c-7342-508c-b855-0cb659ca44ec",
+      "name": "Setiap Tanggal 28 (08:00 WIB)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// === KONFIGURASI SITE SITE A ===\nconst TEMPLATE_FILE_ID = 'YOUR_DRIVE_01_ID'; // Metering Master Site A\nconst TARGET_FOLDER_ID = 'YOUR_DRIVE_02_ID'; // Folder Drive tujuan Site A\n\nconst TEMPLATE_MONTHLY_4W_TITLE = 'Bulanan 4 Minggu';\nconst TEMPLATE_MONTHLY_5W_TITLE = 'Bulanan 5 Minggu';\n\n// Tab data mentah yang TETAP dipertahankan\nconst KEEP_TAB_TITLES = ['MASTER METERING'];\n\n// Untuk Schedule Trigger: +1 = buat laporan BULAN BERIKUTNYA (mis. 28 Des 2026 -> Januari 2027)\nconst OFFSET_BULAN = 1;\n\nconst NAMA_BULAN = [\n  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',\n  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'\n];\n\nconst pad2 = (n) => String(n).padStart(2, '0');\nconst fmtIso = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;\nconst fmtDailyTab = (d) => `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;\n\n// Deteksi sumber trigger: Manual (Form) vs Otomatis (Schedule tgl 28)\nconst input = $input.first()?.json || {};\nconst manualMonthIdx = NAMA_BULAN.findIndex(\n  (b) => b.toLowerCase() === String(input.Bulan || '').trim().toLowerCase()\n);\nconst manualYear = Number(input.Tahun);\n\nlet targetYear;\nlet targetMonth; // 1..12\nlet triggerSource;\n\nif (manualMonthIdx !== -1 && Number.isInteger(manualYear) && manualYear >= 2020 && manualYear <= 2100) {\n  targetYear = manualYear;\n  targetMonth = manualMonthIdx + 1;\n  triggerSource = 'manual';\n} else {\n  const nowWib = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));\n  const targetFirst = new Date(nowWib.getFullYear(), nowWib.getMonth() + OFFSET_BULAN, 1);\n  targetYear = targetFirst.getFullYear();\n  targetMonth = targetFirst.getMonth() + 1;\n  triggerSource = 'schedule';\n}\n\nconst targetMonthPadded = pad2(targetMonth);\nconst targetMonthName = NAMA_BULAN[targetMonth - 1];\nconst daysInMonth = new Date(targetYear, targetMonth, 0).getDate();\n\n// DINAMIS MENGIKUTI KALENDER: cari semua hari Minggu (getDay() === 0) di bulan target\n// Setiap pekan dimulai Minggu (offset 0) s.d. Sabtu (offset +6) -> otomatis 4 atau 5 minggu\nconst weeks = [];\nfor (let day = 1; day <= daysInMonth; day++) {\n  const d = new Date(targetYear, targetMonth - 1, day);\n  if (d.getDay() === 0) {\n    const weekNumber = weeks.length + 1;\n    const daysIso = [];\n    const targetDays = [];\n    for (let offset = 0; offset < 7; offset++) {\n      const cur = new Date(targetYear, targetMonth - 1, day + offset);\n      daysIso.push(fmtIso(cur));\n      targetDays.push(fmtDailyTab(cur));\n    }\n    weeks.push({\n      weekNumber,\n      sheetName: `MINGGU ${weekNumber} /${targetMonth}/${targetYear}`,\n      headerLabel: `MINGGU ${weekNumber} /${targetMonth}/${targetYear}`,\n      startDateIso: daysIso[0],\n      endDateIso: daysIso[6],\n      daysIso,\n      targetDays\n    });\n  }\n}\n\n// Tab harian: tanggal 1 bulan target s.d. Sabtu pada minggu terakhir (termasuk lintas bulan jika ada)\nconst [endY, endM, endD] = weeks[weeks.length - 1].endDateIso.split('-').map(Number);\nconst lastDate = new Date(endY, endM - 1, endD);\nconst dailyTabs = [];\nfor (let cur = new Date(targetYear, targetMonth - 1, 1); cur <= lastDate; cur.setDate(cur.getDate() + 1)) {\n  const copy = new Date(cur.getTime());\n  dailyTabs.push({\n    sheetName: fmtDailyTab(copy),\n    dateIso: fmtIso(copy)\n  });\n}\n\nconst isFiveWeeks = weeks.length >= 5;\nconst newFileName = `Metering Master ${targetMonthName} ${targetYear}`;\nconst newMonthlySheetName = `${targetMonthName} ${targetYear}`;\n\nreturn [\n  {\n    json: {\n      triggerSource,\n      templateFileId: TEMPLATE_FILE_ID,\n      targetFolderId: TARGET_FOLDER_ID,\n      newFileName,\n      newMonthlySheetName,\n      templateMonthly4wTitle: TEMPLATE_MONTHLY_4W_TITLE,\n      templateMonthly5wTitle: TEMPLATE_MONTHLY_5W_TITLE,\n      keepTabTitles: KEEP_TAB_TITLES,\n      targetMonth,\n      targetMonthPadded,\n      targetYear,\n      targetMonthName,\n      dateCellB3: `${targetYear}-${targetMonthPadded}-01`,\n      weekCount: weeks.length,\n      isFiveWeeks,\n      selectedMonthlyTemplate: isFiveWeeks ? TEMPLATE_MONTHLY_5W_TITLE : TEMPLATE_MONTHLY_4W_TITLE,\n      weeks,\n      dailyTabs\n    }\n  }\n];"
+      },
+      "id": "8e07ede1-6722-5721-994e-90ceed16356b",
+      "name": "Hitung Jadwal Dinamis (4/5 Minggu)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "='{{ $json.targetFolderId }}' in parents and name = '{{ $json.newFileName }}' and trashed = false"
+            },
+            {
+              "name": "fields",
+              "value": "files(id,name)"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "8a5e245c-dad1-55e3-8ab6-131a430827be",
+      "name": "Cek File di Folder Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        624,
+        288
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-file-not-exists",
+              "leftValue": "={{ ($json.files || []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6f4e9890-864a-5c73-a621-89f67bf1a766",
+      "name": "File Laporan Belum Ada?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        928,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $('Hitung Jadwal Dinamis (4/5 Minggu)').item.json.templateFileId }}/copy",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  name: $('Hitung Jadwal Dinamis (4/5 Minggu)').item.json.newFileName,\n  parents: [$('Hitung Jadwal Dinamis (4/5 Minggu)').item.json.targetFolderId]\n}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "YOUR_DRIVE_03_ID",
+      "name": "Copy Template Master Metering ke Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        992,
+        496
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.id }}?fields=sheets(properties(sheetId,title,index),protectedRanges(protectedRangeId))",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "a4815716-7beb-5cc8-bde0-59c98ecafa8c",
+      "name": "Baca Daftar Sheet di File Baru",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1280,
+        288
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Hitung Jadwal Dinamis (4/5 Minggu)').item.json;\nconst newSpreadsheetId = $('Copy Template Master Metering ke Drive').item.json.id;\nconst rawSheets = $json.sheets || [];\nconst oldSheets = rawSheets.map((s) => s.properties);\nconst norm = (s) => String(s || '').replace(/\\s+/g, '').toLowerCase();\n\n// Generator sheetId unik untuk tab baru (duplicateSheet) agar bisa langsung diurutkan di batch yang sama\nconst usedSheetIds = new Set(oldSheets.map((s) => Number(s.sheetId)));\nlet candidateId = 100001;\nconst allocSheetId = () => {\n  while (usedSheetIds.has(candidateId)) candidateId++;\n  usedSheetIds.add(candidateId);\n  return candidateId++;\n};\n\n// Hapus proteksi sheet/range bawaan template di file salinan agar rename & edit tanggal tidak ditolak\nconst requests = [];\nfor (const s of rawSheets) {\n  for (const pr of (s.protectedRanges || [])) {\n    requests.push({\n      deleteProtectedRange: {\n        protectedRangeId: pr.protectedRangeId\n      }\n    });\n  }\n}\n\n// Kelompokkan tab yang ada di file hasil copy:\nconst oldDaily = oldSheets.filter((s) => /^\\d{1,2}[\\/\\s]\\d{1,2}[\\/\\s]\\d{4}$/.test(s.title.trim()));\nconst oldWeekly = oldSheets.filter((s) => /^MINGGU\\s+[1-5]\\b/i.test(s.title.trim()));\n\nconst tpl4w = oldSheets.find((s) => norm(s.title) === norm(cfg.templateMonthly4wTitle));\nconst tpl5w = oldSheets.find((s) => norm(s.title) === norm(cfg.templateMonthly5wTitle));\nconst monthlyTpl = cfg.isFiveWeeks ? tpl5w : tpl4w;\nconst unusedMonthly = cfg.isFiveWeeks ? tpl4w : tpl5w;\n\nif (oldDaily.length === 0) throw new Error('Tab harian template tidak ditemukan.');\nif (oldWeekly.length === 0) throw new Error('Tab mingguan template tidak ditemukan.');\nif (!monthlyTpl) throw new Error(`Tab template bulanan '${cfg.selectedMonthlyTemplate}' tidak ditemukan.`);\n\nconst weeklySheetIds = {};\nconst monthlySheetId = monthlyTpl.sheetId;\n\n// --- 1. HARIAN: Reuse & rename langsung di tempat (tanpa membuat tab ganda) ---\nconst targetDailyNames = cfg.dailyTabs.map((d) => d.sheetName);\nconst targetDailySet = new Set(targetDailyNames);\nconst reusedByName = new Map();\nconst poolDaily = [];\n\nfor (const s of oldDaily) {\n  if (targetDailySet.has(s.title.trim()) && !reusedByName.has(s.title.trim())) {\n    reusedByName.set(s.title.trim(), s.sheetId);\n  } else {\n    poolDaily.push(s);\n  }\n}\n\nconst missingDailyNames = targetDailyNames.filter((name) => !reusedByName.has(name));\nlet poolIdx = 0;\n\nfor (const name of missingDailyNames) {\n  if (poolIdx < poolDaily.length) {\n    const src = poolDaily[poolIdx++];\n    requests.push({\n      updateSheetProperties: {\n        properties: { sheetId: src.sheetId, title: name },\n        fields: 'title'\n      }\n    });\n    reusedByName.set(name, src.sheetId);\n  } else {\n    const newId = allocSheetId();\n    requests.push({\n      duplicateSheet: {\n        sourceSheetId: oldDaily[0].sheetId,\n        insertSheetIndex: oldSheets.length + requests.length,\n        newSheetId: newId,\n        newSheetName: name\n      }\n    });\n    reusedByName.set(name, newId);\n  }\n}\n\n// Hapus kelebihan tab harian jika bulan target lebih pendek\nwhile (poolIdx < poolDaily.length) {\n  requests.push({ deleteSheet: { sheetId: poolDaily[poolIdx++].sheetId } });\n}\n\n// --- 2. MINGGUAN: Reuse & rename 4 tab yang ada, duplikat hanya jika 5 minggu ---\nconst sortedWeekly = [...oldWeekly].sort((a, b) => a.title.localeCompare(b.title));\ncfg.weeks.forEach((w, i) => {\n  if (i < sortedWeekly.length) {\n    const src = sortedWeekly[i];\n    weeklySheetIds[w.sheetName] = src.sheetId;\n    requests.push({\n      updateSheetProperties: {\n        properties: { sheetId: src.sheetId, title: w.sheetName },\n        fields: 'title'\n      }\n    });\n  } else {\n    const newId = allocSheetId();\n    weeklySheetIds[w.sheetName] = newId;\n    requests.push({\n      duplicateSheet: {\n        sourceSheetId: sortedWeekly[0].sheetId,\n        insertSheetIndex: oldSheets.length + requests.length,\n        newSheetId: newId,\n        newSheetName: w.sheetName\n      }\n    });\n  }\n});\n\nfor (let i = cfg.weeks.length; i < sortedWeekly.length; i++) {\n  requests.push({ deleteSheet: { sheetId: sortedWeekly[i].sheetId } });\n}\n\n// --- 3. BULANAN: Rename template terpilih (Bulanan 4 Minggu / Bulanan 5 Minggu) & hapus satunya ---\nrequests.push({\n  updateSheetProperties: {\n    properties: { sheetId: monthlyTpl.sheetId, title: cfg.newMonthlySheetName },\n    fields: 'title'\n  }\n});\nif (unusedMonthly && unusedMonthly.sheetId !== monthlyTpl.sheetId) {\n  requests.push({ deleteSheet: { sheetId: unusedMonthly.sheetId } });\n}\n\n// --- 4. URUTKAN & UNHIDE SEMUA TAB SECARA RAPI (fields: 'index,hidden') ---\n// Urutan: MASTER METERING -> Harian (urut tanggal) -> Mingguan (MINGGU 1..4/5) -> Bulanan\nconst orderedSheetIds = [];\nconst addedIds = new Set();\nconst pushOrdered = (id) => {\n  if (id !== undefined && id !== null && !addedIds.has(id)) {\n    addedIds.add(id);\n    orderedSheetIds.push(id);\n  }\n};\n\nfor (const keepTitle of (cfg.keepTabTitles || [])) {\n  const found = oldSheets.find((s) => norm(s.title) === norm(keepTitle));\n  if (found) pushOrdered(found.sheetId);\n}\nfor (const d of cfg.dailyTabs) {\n  pushOrdered(reusedByName.get(d.sheetName));\n}\nfor (const w of cfg.weeks) {\n  pushOrdered(weeklySheetIds[w.sheetName]);\n}\npushOrdered(monthlySheetId);\n\norderedSheetIds.forEach((sheetId, targetIndex) => {\n  requests.push({\n    updateSheetProperties: {\n      properties: { sheetId, index: targetIndex, hidden: false },\n      fields: 'index,hidden'\n    }\n  });\n});\n\n// --- 5. Siapkan update tanggal & header sesuai struktur Site Site A ---\nconst valueData = [];\n\n// Harian: update B3\nfor (const d of cfg.dailyTabs) {\n  valueData.push({ range: `'${d.sheetName}'!B3`, values: [[d.dateIso]] });\n}\n\n// Mingguan: HANYA update B3 (C5:I5 otomatis spill dari =SEQUENCE(1, 7, B3, 1) di C5)\nfor (const w of cfg.weeks) {\n  valueData.push({ range: `'${w.sheetName}'!B3`, values: [[w.startDateIso]] });\n}\n\n// Bulanan: update header C5..F5 (4W) atau C5..G5 (5W) agar rumus INDIRECT otomatis menarik tab MINGGU\nconst monthlyCols = ['C5', 'D5', 'E5', 'F5', 'G5'];\ncfg.weeks.forEach((w, i) => {\n  valueData.push({ range: `'${cfg.newMonthlySheetName}'!${monthlyCols[i]}`, values: [[w.headerLabel]] });\n});\n\n// Siapkan URL batchGet untuk cek rumus statis di tab mingguan (C9:J252) & bulanan (C9:H252)\nconst formulaRanges = cfg.weeks\n  .map((w) => `'${w.sheetName}'!C9:J252`)\n  .concat([`'${cfg.newMonthlySheetName}'!C9:H252`]);\nconst formulaGetUrl =\n  `https://sheets.googleapis.com/v4/spreadsheets/${newSpreadsheetId}/values:batchGet?valueRenderOption=FORMULA&` +\n  formulaRanges.map((r) => `ranges=${encodeURIComponent(r)}`).join('&');\n\nreturn [\n  {\n    json: {\n      newSpreadsheetId,\n      formulaGetUrl,\n      structureBody: { requests },\n      weeklySheetIds,\n      monthlySheetId,\n      valuesBody: {\n        valueInputOption: 'USER_ENTERED',\n        data: valueData\n      }\n    }\n  }\n];"
+      },
+      "id": "f52a857f-e953-54c4-a02e-db920c54416a",
+      "name": "Siapkan Rename In-Place (Tanpa Dobel)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.newSpreadsheetId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.structureBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "b6cff794-2554-510a-af53-fc7228221701",
+      "name": "1. Rename & Rapikan Tab",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1872,
+        288
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Siapkan Rename In-Place (Tanpa Dobel)').item.json.newSpreadsheetId }}/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Siapkan Rename In-Place (Tanpa Dobel)').item.json.valuesBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "bd1dff67-7c37-5ea7-af83-60aa6e2c975c",
+      "name": "2. Update Semua Tanggal & Header",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        288
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Siapkan Rename In-Place (Tanpa Dobel)').item.json.formulaGetUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "5a81fee7-7de7-5164-abf7-de4286f0ae31",
+      "name": "3A. Baca Rumus Mingguan & Bulanan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1632,
+        496
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Hitung Jadwal Dinamis (4/5 Minggu)').item.json;\nconst prep = $('Siapkan Rename In-Place (Tanpa Dobel)').item.json;\nconst valueRanges = $json.valueRanges || [];\n\nconst dailyRefRegex = /'\\d{1,2}[\\/\\s]+\\d{1,2}[\\/\\s]+\\d{4}'!/g;\nconst weeklyRefRegex = /MINGGU\\s+([1-5])\\s*[\\/\\s]+\\d{1,2}[\\/\\s]+\\d{4}/gi;\n\nconst items = [];\nlet sampleFormula = null;\n\n// 1. Proses rumus statis tiap tab mingguan (C9:J252, 1 kolom per hari C..I)\ncfg.weeks.forEach((w, idx) => {\n  const vr = valueRanges[idx] || {};\n  const rows = vr.values || [];\n  let changedCount = 0;\n\n  const updatedRows = rows.map((row) =>\n    row.map((cell, colIdx) => {\n      if (typeof cell !== 'string' || !cell.startsWith('=')) return null;\n      if (!sampleFormula) sampleFormula = `${w.sheetName}: ${cell}`;\n      // Abaikan rumus dinamis INDIRECT (sudah otomatis mengikuti C5:I5)\n      if (cell.toUpperCase().includes('INDIRECT')) return null;\n      const targetDay = w.targetDays[colIdx];\n      if (!targetDay) return null;\n      const nextVal = cell.replace(dailyRefRegex, `'${targetDay}'!`);\n      if (nextVal !== cell) {\n        changedCount++;\n        return nextVal;\n      }\n      return null;\n    })\n  );\n\n  if (changedCount > 0) {\n    items.push({\n      json: {\n        needsUpdate: true,\n        targetTab: w.sheetName,\n        changedCells: changedCount,\n        newSpreadsheetId: prep.newSpreadsheetId,\n        valuesBody: {\n          valueInputOption: 'USER_ENTERED',\n          data: [\n            {\n              range: `'${w.sheetName}'!C9:J252`,\n              values: updatedRows\n            }\n          ]\n        }\n      }\n    });\n  }\n});\n\n// 2. Proses rumus statis tab bulanan (C9:H252)\nconst monthlyVr = valueRanges[cfg.weeks.length] || {};\nconst monthlyRows = monthlyVr.values || [];\nlet monthlyChanged = 0;\n\nconst updatedMonthlyRows = monthlyRows.map((row) =>\n  row.map((cell) => {\n    if (typeof cell !== 'string' || !cell.startsWith('=')) return null;\n    if (cell.toUpperCase().includes('INDIRECT')) return null;\n    const nextVal = cell.replace(weeklyRefRegex, `MINGGU $1 /${cfg.targetMonth}/${cfg.targetYear}`);\n    if (nextVal !== cell) {\n      monthlyChanged++;\n      return nextVal;\n    }\n    return null;\n  })\n);\n\nif (monthlyChanged > 0) {\n  items.push({\n    json: {\n      needsUpdate: true,\n      targetTab: cfg.newMonthlySheetName,\n      changedCells: monthlyChanged,\n      newSpreadsheetId: prep.newSpreadsheetId,\n      valuesBody: {\n        valueInputOption: 'USER_ENTERED',\n        data: [\n          {\n            range: `'${cfg.newMonthlySheetName}'!C9:H252`,\n            values: updatedMonthlyRows\n          }\n        ]\n      }\n    }\n  });\n}\n\n// Jika semua rumus sudah dinamis (INDIRECT), akhiri workflow dengan bersih\nif (items.length === 0) {\n  return [\n    {\n      json: {\n        needsUpdate: false,\n        status: 'SUKSES',\n        newFileName: cfg.newFileName,\n        newSpreadsheetId: prep.newSpreadsheetId,\n        spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${prep.newSpreadsheetId}/edit`,\n        weekCount: cfg.weekCount,\n        selectedMonthlyTemplate: cfg.selectedMonthlyTemplate,\n        message: 'Semua tab, tanggal, dan header berhasil dibuat. Rumus INDIRECT otomatis aktif.',\n        sampleFormula\n      }\n    }\n  ];\n}\n\nreturn items;"
+      },
+      "id": "08b95a3a-964b-5d00-aeda-10150749aaa2",
+      "name": "Siapkan Update Rumus Per Kolom",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1936,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-needs-formula-update",
+              "leftValue": "={{ $json.needsUpdate }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cc1ce196-47a2-5583-864d-d4e2f3e5127a",
+      "name": "Ada Rumus yang Perlu Diupdate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2224,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.newSpreadsheetId }}/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.valuesBody) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 300
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "e94042af-8a2f-5ee7-aec9-190e37cc716b",
+      "name": "3B. Tulis Rumus Mingguan & Bulanan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2512,
+        288
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Hitung Jadwal Dinamis (4/5 Minggu)').item.json;\nconst prep = $('Siapkan Rename In-Place (Tanpa Dobel)').item.json;\nreturn [{\n  json: {\n    status: 'SUKSES',\n    newFileName: cfg.newFileName,\n    newSpreadsheetId: prep.newSpreadsheetId,\n    spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${prep.newSpreadsheetId}/edit`,\n    weekCount: cfg.weekCount,\n    selectedMonthlyTemplate: cfg.selectedMonthlyTemplate\n  }\n}];"
+      },
+      "id": "4c74964b-3ee7-5b6c-b11a-d08747bb51f7",
+      "name": "Selesai (Ringkasan File Baru)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2512,
+        544
+      ]
+    },
+    {
+      "id": "5f5ecba9-e2c2-56c3-b729-a0bde8a4f501",
+      "name": "Panduan teknisi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -432
+      ],
+      "parameters": {
+        "width": 464,
+        "height": 320,
+        "color": 5,
+        "content": "## Create Master Metering SITE_A\n\nForm manual atau jadwal tanggal 28 → cek file → salin template → isi periode.\n\n**Pemeriksaan hasil**\n\nCek bulan dan tahun target serta nama tab di file hasil. Pastikan master yang sudah ada tidak terduplikasi."
+      }
+    },
+    {
+      "id": "3052e70b-35eb-55f3-ad70-c9e37c2c2df7",
+      "name": "Lokasi konfigurasi akses",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        432,
+        -432
+      ],
+      "parameters": {
+        "width": 688,
+        "height": 320,
+        "color": 3,
+        "content": "## Token, secret dan credential\n\n- Pilih OAuth2 Google di node Drive dan Sheets, termasuk HTTP Request → Authentication. Hubungkan akun yang punya akses ke template dan folder tujuan.\n- `Cek File di Folder Drive` → Authentication → Google Drive OAuth2. `Baca Daftar Sheet di File Baru` → Google Sheets OAuth2.\n\n**Handover** · Berikan akses melalui pengelola sandi. Jangan tulis nilai rahasia di catatan ini."
+      }
+    },
+    {
+      "id": "8b989876-a433-5f45-b84c-c62721989025",
+      "name": "Telegram — Monitoring Sukses",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2752,
+        544
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ [\"✅ BERHASIL\" + ' · ' + $workflow.name, 'Hasil · ' + (\"Master Metering SITE_A siap\"), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join('\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "id": "YOUR_DRIVE_04_ID",
+      "name": "Telegram — Monitoring Dilewati",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1168,
+        488
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ [\"⏭️ DILEWATI\" + ' · ' + $workflow.name, 'Hasil · ' + (\"File master untuk periode ini sudah tersedia\"), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join('\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Trigger Manual (Pilih Bulan & Tahun)": {
+      "main": [
+        [
+          {
+            "node": "Hitung Jadwal Dinamis (4/5 Minggu)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Setiap Tanggal 28 (08:00 WIB)": {
+      "main": [
+        [
+          {
+            "node": "Hitung Jadwal Dinamis (4/5 Minggu)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hitung Jadwal Dinamis (4/5 Minggu)": {
+      "main": [
+        [
+          {
+            "node": "Cek File di Folder Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cek File di Folder Drive": {
+      "main": [
+        [
+          {
+            "node": "File Laporan Belum Ada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File Laporan Belum Ada?": {
+      "main": [
+        [
+          {
+            "node": "Copy Template Master Metering ke Drive",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram — Monitoring Dilewati",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Template Master Metering ke Drive": {
+      "main": [
+        [
+          {
+            "node": "Baca Daftar Sheet di File Baru",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baca Daftar Sheet di File Baru": {
+      "main": [
+        [
+          {
+            "node": "Siapkan Rename In-Place (Tanpa Dobel)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Siapkan Rename In-Place (Tanpa Dobel)": {
+      "main": [
+        [
+          {
+            "node": "1. Rename & Rapikan Tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Rename & Rapikan Tab": {
+      "main": [
+        [
+          {
+            "node": "2. Update Semua Tanggal & Header",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Update Semua Tanggal & Header": {
+      "main": [
+        [
+          {
+            "node": "3A. Baca Rumus Mingguan & Bulanan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3A. Baca Rumus Mingguan & Bulanan": {
+      "main": [
+        [
+          {
+            "node": "Siapkan Update Rumus Per Kolom",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Siapkan Update Rumus Per Kolom": {
+      "main": [
+        [
+          {
+            "node": "Ada Rumus yang Perlu Diupdate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ada Rumus yang Perlu Diupdate?": {
+      "main": [
+        [
+          {
+            "node": "3B. Tulis Rumus Mingguan & Bulanan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Selesai (Ringkasan File Baru)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Selesai (Ringkasan File Baru)": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Sukses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3B. Tulis Rumus Mingguan & Bulanan": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Sukses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "errorWorkflow": "YOUR_WORKFLOW_19_ID",
+    "timezone": "Asia/Jakarta"
+  },
+  "nodeGroups": [
+    {
+      "id": "ddfa4b7c-897d-5f90-9f86-de1e03a62b21",
+      "name": "Cek Jadwal & Duplikat",
+      "nodeIds": [
+        "8e07ede1-6722-5721-994e-90ceed16356b",
+        "8a5e245c-dad1-55e3-8ab6-131a430827be"
+      ]
+    },
+    {
+      "id": "97a2e078-08df-561a-b481-0168c415194b",
+      "name": "Duplikasi & Rapikan Tab",
+      "nodeIds": [
+        "YOUR_DRIVE_03_ID",
+        "a4815716-7beb-5cc8-bde0-59c98ecafa8c",
+        "f52a857f-e953-54c4-a02e-db920c54416a",
+        "b6cff794-2554-510a-af53-fc7228221701",
+        "bd1dff67-7c37-5ea7-af83-60aa6e2c975c"
+      ]
+    },
+    {
+      "id": "5c190cc1-c566-547e-8fc5-5008872b6382",
+      "name": "Update Rumus & Ringkasan",
+      "nodeIds": [
+        "5a81fee7-7de7-5164-abf7-de4286f0ae31",
+        "08b95a3a-964b-5d00-aeda-10150749aaa2",
+        "cc1ce196-47a2-5583-864d-d4e2f3e5127a",
+        "e94042af-8a2f-5ee7-aec9-190e37cc716b",
+        "4c74964b-3ee7-5b6c-b11a-d08747bb51f7",
+        "8b989876-a433-5f45-b84c-c62721989025"
+      ]
+    }
+  ]
 }
-

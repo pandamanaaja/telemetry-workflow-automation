@@ -1,4 +1,4 @@
-﻿const N8N_WEBHOOK_URL = 'https://your-n8n-instance.example.com/webhook/YOUR_WEBHOOK_UUID';
+﻿const N8N_WEBHOOK_URL = 'https://n8n.example.com/webhook/YOUR_WEBHOOK_PATH';
 
 const FORM_TITLE = 'N8N Form PA Transmitter Site';
 const QUESTION_JAM_LAPORAN = 'Jam Laporan';

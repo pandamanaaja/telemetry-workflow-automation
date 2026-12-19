@@ -8,7 +8,7 @@
  */
 
 const CONFIG = {
-  N8N_WEBHOOK_URL: 'https://your-n8n-host.example.com/webhook/autocrat-site-report',
+  N8N_WEBHOOK_URL: 'https://n8n.example.com/webhook/YOUR_WEBHOOK_PATH',
   TEMPLATE_DOC_ID: 'YOUR_GOOGLE_ID',
   OUTPUT_DOC_FOLDER_ID: 'YOUR_GOOGLE_ID',
   OUTPUT_PDF_FOLDER_ID: 'YOUR_GOOGLE_ID',

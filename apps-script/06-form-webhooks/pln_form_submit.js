@@ -8,7 +8,7 @@
  */
 
 const PLN_SUBMIT_CONFIG = {
-  N8N_WEBHOOK_URL: 'https://your-n8n-instance.example.com/webhook/pln-bill-webhook',
+  N8N_WEBHOOK_URL: 'https://n8n.example.com/webhook/YOUR_WEBHOOK_PATH',
   FORM_TITLE: 'Form Tagihan Listrik PLN',
   LOCK_TIMEOUT_MS: 30000
 };

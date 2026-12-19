@@ -27,7 +27,7 @@ const CONFIG = {
   TEMPLATE_KWITANSI_ID: 'YOUR_RECEIPT_TEMPLATE_SPREADSHEET_ID',   // Receipt sheet (always copied)
   ROOT_DRIVE_FOLDER_ID: 'YOUR_ROOT_DRIVE_FOLDER_ID',              // Parent Drive folder (one folder per month)
   API_SECRET: 'YOUR_API_SECRET',
-  N8N_WEBHOOK_URL: 'https://your-n8n-host.example.com/webhook/rdo-gdrive-scan',
+  N8N_WEBHOOK_URL: 'https://n8n.example.com/webhook/YOUR_WEBHOOK_PATH',
   DEFAULT_TG_CHAT_ID: 'YOUR_TELEGRAM_CHAT_ID',
   TG_BOT_TOKEN: 'YOUR_TELEGRAM_BOT_TOKEN',
   SCAN_INBOX_FOLDER_ID: 'YOUR_SCAN_INBOX_FOLDER_ID',

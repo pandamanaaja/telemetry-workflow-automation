@@ -10,7 +10,7 @@
 // =====================================================
 // KONFIGURASI UTAMA (MENU MANUAL -> WEBHOOK N8N PANJANG)
 // =====================================================
-const N8N_WEBHOOK_URL = "https://your-n8n-host.example.com/webhook/backup-excel-sheet-site-a";
+const N8N_WEBHOOK_URL = "https://n8n.example.com/webhook/YOUR_WEBHOOK_PATH";
 const TIMEZONE = "Asia/Jakarta";
 
 const TEMPLATE_ID = "YOUR_GOOGLE_ID";

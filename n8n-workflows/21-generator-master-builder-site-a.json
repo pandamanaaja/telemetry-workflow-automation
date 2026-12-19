@@ -1,0 +1,693 @@
+{
+  "name": "Generator Master Builder (Site A)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Buat Laporan Pemakaian Genset Bulanan Site A",
+        "formDescription": "Pilih bulan dan tahun laporan. Workflow akan menduplikasi file MASTER ke folder Rekapitulasi Pemakaian Genset ST Site A dan memperbarui tanggal cell A2:S2 pada tab GENSET 1, GENSET 2, dan GENSET 3.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Bulan",
+              "fieldType": "dropdown",
+              "fieldName": "Bulan",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Januari"
+                  },
+                  {
+                    "option": "Februari"
+                  },
+                  {
+                    "option": "Maret"
+                  },
+                  {
+                    "option": "April"
+                  },
+                  {
+                    "option": "Mei"
+                  },
+                  {
+                    "option": "Juni"
+                  },
+                  {
+                    "option": "Juli"
+                  },
+                  {
+                    "option": "Agustus"
+                  },
+                  {
+                    "option": "September"
+                  },
+                  {
+                    "option": "Oktober"
+                  },
+                  {
+                    "option": "November"
+                  },
+                  {
+                    "option": "Desember"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Tahun",
+              "fieldType": "number",
+              "fieldName": "Tahun",
+              "placeholder": "2027",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6da39087-f8db-5f56-9cba-84c4032c1ffd",
+      "name": "Trigger Manual (Pilih Bulan & Tahun)",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify((() => {\n  // Konfigurasi Master & Folder Tujuan Genset Site Site A\n  const TEMPLATE_FILE_ID = \"YOUR_DRIVE_79_ID\";\n  const TARGET_FOLDER_ID = \"YOUR_DRIVE_80_ID\";\n  const TARGET_SHEETS = [\"GENSET 1\", \"GENSET 2\", \"GENSET 3\"];\n  const OFFSET_BULAN = 1;\n  const NAMA_BULAN = [\n    \"Januari\", \"Februari\", \"Maret\", \"April\", \"Mei\", \"Juni\",\n    \"Juli\", \"Agustus\", \"September\", \"Oktober\", \"November\", \"Desember\"\n  ];\n  const pad2 = (n) => String(n).padStart(2, \"0\");\n  const input = $json || {};\n  const manualMonthIdx = NAMA_BULAN.findIndex(\n    (b) => b.toLowerCase() === String(input.Bulan || \"\").trim().toLowerCase()\n  );\n  const manualYear = Number(input.Tahun);\n  let targetYear;\n  let targetMonth;\n  let triggerSource;\n  if (manualMonthIdx !== -1 && Number.isInteger(manualYear) && manualYear >= 2020 && manualYear <= 2100) {\n    targetYear = manualYear;\n    targetMonth = manualMonthIdx + 1;\n    triggerSource = \"manual\";\n  } else {\n    // Schedule tgl 28 membuat laporan untuk bulan berikutnya (WIB)\n    const nextMonthWib = DateTime.now().setZone(\"Asia/Jakarta\").plus({ months: OFFSET_BULAN });\n    targetYear = nextMonthWib.year;\n    targetMonth = nextMonthWib.month;\n    triggerSource = \"schedule\";\n  }\n  const targetMonthPadded = pad2(targetMonth);\n  const targetMonthName = NAMA_BULAN[targetMonth - 1];\n  const targetMonthUpper = targetMonthName.toUpperCase();\n  return {\n    triggerSource,\n    templateFileId: TEMPLATE_FILE_ID,\n    targetFolderId: TARGET_FOLDER_ID,\n    targetSheets: TARGET_SHEETS,\n    targetYear,\n    targetMonth,\n    targetMonthPadded,\n    targetMonthName,\n    targetMonthUpper,\n    newFileName: \"Form Rekapitulasi Pemakaian Genset \" + targetMonthUpper + \" \" + targetYear,\n    dateCellA2: targetYear + \"-\" + targetMonthPadded + \"-01\"\n  };\n})()) }}",
+        "options": {}
+      },
+      "id": "f016d8f6-a515-5413-a583-b68171d9ec82",
+      "name": "Hitung Target Bulan & Konfigurasi",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        336,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "='{{ $(\"Hitung Target Bulan & Konfigurasi\").item.json.targetFolderId }}' in parents and name = '{{ $(\"Hitung Target Bulan & Konfigurasi\").item.json.newFileName }}' and trashed = false"
+            },
+            {
+              "name": "fields",
+              "value": "files(id,name)"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "YOUR_DRIVE_81_ID",
+      "name": "Cek File di Folder Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        608,
+        288
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-file-not-exists",
+              "leftValue": "={{ ($(\"Cek File di Folder Drive\").item.json.files || []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6e5952c3-5705-54a9-8a61-dbb6fb6793b0",
+      "name": "File Laporan Belum Ada?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        880,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $(\"Hitung Target Bulan & Konfigurasi\").item.json.templateFileId }}/copy",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $(\"Hitung Target Bulan & Konfigurasi\").item.json.newFileName, parents: [$(\"Hitung Target Bulan & Konfigurasi\").item.json.targetFolderId] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "0591153e-7962-592b-a5cd-07f95e0b3abd",
+      "name": "Copy Template Master Genset ke Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        992,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Copy Template Master Genset ke Drive\").item.json.id }}?fields=sheets(properties(sheetId,title,index),protectedRanges(protectedRangeId))",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "c6dfa4b4-a118-57de-a39d-b68cac481a6c",
+      "name": "Baca Daftar Sheet di File Baru",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1264,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify((() => {\n  const cfg = $(\"Hitung Target Bulan & Konfigurasi\").item.json;\n  const newSpreadsheetId = $(\"Copy Template Master Genset ke Drive\").item.json.id;\n  const rawSheets = $(\"Baca Daftar Sheet di File Baru\").item.json.sheets || [];\n  const norm = (s) => String(s || \"\").trim().toUpperCase();\n  // Hapus protectedRanges bawaan salinan agar update A2:S2 tidak tertolak\n  const requests = [];\n  for (const s of rawSheets) {\n    for (const pr of (s.protectedRanges || [])) {\n      requests.push({ deleteProtectedRange: { protectedRangeId: pr.protectedRangeId } });\n    }\n  }\n  const targetSheets = cfg.targetSheets || [\"GENSET 1\", \"GENSET 2\", \"GENSET 3\"];\n  const matchedTitles = [];\n  const missingSheets = [];\n  for (const targetName of targetSheets) {\n    const found = rawSheets.find((s) => norm(s.properties?.title) === norm(targetName));\n    if (found && found.properties) {\n      const title = found.properties.title;\n      matchedTitles.push(title);\n      // Pastikan A2:S2 berformat DATE d-mmm-yyyy (termasuk GENSET 2 yang sebelumnya teks)\n      requests.push({\n        repeatCell: {\n          range: {\n            sheetId: found.properties.sheetId,\n            startRowIndex: 1,\n            endRowIndex: 2,\n            startColumnIndex: 0,\n            endColumnIndex: 19\n          },\n          cell: {\n            userEnteredFormat: {\n              numberFormat: { type: \"DATE\", pattern: \"d-mmm-yyyy\" }\n            }\n          },\n          fields: \"userEnteredFormat.numberFormat\"\n        }\n      });\n    } else {\n      missingSheets.push(targetName);\n    }\n  }\n  if (matchedTitles.length === 0) {\n    throw new Error(\"Tab target GENSET 1/2/3 tidak ditemukan di file salinan.\");\n  }\n  const valueData = matchedTitles.map((title) => ({\n    range: \"'\" + title + \"'!A2\",\n    values: [[cfg.dateCellA2]]\n  }));\n  return {\n    newSpreadsheetId,\n    updatedSheets: matchedTitles,\n    missingSheets,\n    dateCellA2: cfg.dateCellA2,\n    structureBody: { requests },\n    valuesBody: { valueInputOption: \"USER_ENTERED\", data: valueData }\n  };\n})()) }}",
+        "options": {}
+      },
+      "id": "838a376e-6b1f-59c8-b2be-a1a79cee38e8",
+      "name": "Siapkan Update Format & Tanggal A2",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1536,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Siapkan Update Format & Tanggal A2\").item.json.newSpreadsheetId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($(\"Siapkan Update Format & Tanggal A2\").item.json.structureBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "2778ce9a-a712-5847-8ed8-b6c665e96871",
+      "name": "1. Hapus Proteksi & Format Tanggal A2:S2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1808,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $(\"Siapkan Update Format & Tanggal A2\").item.json.newSpreadsheetId }}/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($(\"Siapkan Update Format & Tanggal A2\").item.json.valuesBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "YOUR_DRIVE_82_ID",
+      "name": "2. Update Tanggal Cell A2:S2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2080,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify((() => {\n  const cfg = $(\"Hitung Target Bulan & Konfigurasi\").item.json;\n  const prep = $(\"Siapkan Update Format & Tanggal A2\").item.json;\n  return {\n    status: \"SUKSES\",\n    triggerSource: cfg.triggerSource,\n    newFileName: cfg.newFileName,\n    newSpreadsheetId: prep.newSpreadsheetId,\n    spreadsheetUrl: \"https://docs.google.com/spreadsheets/d/\" + prep.newSpreadsheetId + \"/edit\",\n    targetMonthName: cfg.targetMonthName,\n    targetYear: cfg.targetYear,\n    dateCellA2: prep.dateCellA2,\n    updatedSheets: prep.updatedSheets,\n    missingSheets: prep.missingSheets\n  };\n})()) }}",
+        "options": {}
+      },
+      "id": "94fd5a00-094b-50f1-9b30-9d5b1569f71a",
+      "name": "Selesai (Ringkasan File Baru)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2368,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify((() => {\n  const cfg = $(\"Hitung Target Bulan & Konfigurasi\").item.json;\n  const existing = ($(\"Cek File di Folder Drive\").item.json.files || [])[0] || {};\n  return {\n    status: \"DILEWATI\",\n    reason: \"File laporan untuk bulan tersebut sudah ada di folder Drive tujuan\",\n    triggerSource: cfg.triggerSource,\n    existingFileId: existing.id || null,\n    existingFileName: existing.name || cfg.newFileName,\n    spreadsheetUrl: existing.id ? \"https://docs.google.com/spreadsheets/d/\" + existing.id + \"/edit\" : null\n  };\n})()) }}",
+        "options": {}
+      },
+      "id": "7b251278-2b3a-59ef-8fa4-dfa95845f423",
+      "name": "File Sudah Ada (Dilewati)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1120,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtDayOfMonth": 28,
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "af227e7e-409b-5167-95e1-a6dec653c8fa",
+      "name": "Setiap Tanggal 28 (08:00 WIB)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '-')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;');\n\nconst d = $input.first().json || {};\nconst sumber = d.triggerSource === 'manual' ? 'Manual (Form)' : 'Otomatis (Jadwal Tgl 28)';\n\nconst nowWib = new Date().toLocaleString('id-ID', {\n  timeZone: 'Asia/Jakarta',\n  day: '2-digit',\n  month: 'short',\n  year: 'numeric',\n  hour: '2-digit',\n  minute: '2-digit',\n  second: '2-digit'\n});\n\nlet lines = [];\n\nif (d.status === 'DILEWATI') {\n  lines = [\n    'ℹ️ <b>LAPORAN GENSET BULANAN SITE_A DILEWATI</b>',\n    '',\n    `• <b>Alasan:</b> ${esc(d.reason)}`,\n    `• <b>Sumber:</b> ${esc(sumber)}`,\n    `• <b>File:</b> <code>${esc(d.existingFileName)}</code>`,\n    `• <b>Waktu:</b> ${esc(nowWib)} WIB`\n  ];\n} else {\n  const updated = Array.isArray(d.updatedSheets) ? d.updatedSheets.join(', ') : '-';\n  const missing = Array.isArray(d.missingSheets) && d.missingSheets.length > 0\n    ? d.missingSheets.join(', ')\n    : '';\n\n  lines = [\n    '✅ <b>LAPORAN GENSET BULANAN SITE_A BERHASIL DIBUAT</b>',\n    '',\n    `• <b>Periode:</b> ${esc(d.targetMonthName)} ${esc(d.targetYear)}`,\n    `• <b>Sumber:</b> ${esc(sumber)}`,\n    `• <b>File:</b> <code>${esc(d.newFileName)}</code>`,\n    `• <b>Tab Diperbarui:</b> ${esc(updated)}`,\n    `• <b>Tanggal A2:</b> <code>${esc(d.dateCellA2)}</code>`,\n    `• <b>Waktu:</b> ${esc(nowWib)} WIB`\n  ];\n\n  if (missing) {\n    lines.push(`• <b>Tab Tidak Ditemukan:</b> ${esc(missing)}`);\n  }\n}\n\nif (d.spreadsheetUrl) {\n  lines.push('', `📄 <a href=\"${d.spreadsheetUrl}\">Buka Spreadsheet di Drive</a>`);\n}\n\nreturn [{\n  json: {\n    text: lines.join('\\n')\n  }\n}];"
+      },
+      "id": "b0e58a33-5c62-5e2c-b3a1-998bc2ea89e3",
+      "name": "Siapkan Pesan Hasil Telegram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_CHAT_02_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "994c880f-56d5-51ea-b89f-c1b239ddbbbc",
+      "name": "Kirim Notifikasi Berhasil (Telegram)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2912,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {},
+      "id": "f992f8ed-dd76-57e0-a761-a158be57ad8f",
+      "name": "Trigger Error Laporan Genset",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '-')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;');\n\nconst errData = $input.first().json || {};\nconst exec = errData.execution || {};\nconst wf = errData.workflow || {};\nconst errObj = exec.error || {};\n\nconst wfName = wf.name || 'Buat Laporan Pemakaian Genset Bulanan Site A';\nconst failedNode = exec.lastNodeExecuted || (errObj.node && errObj.node.name) || 'Tidak diketahui';\nconst errMsg = String(errObj.message || errObj.description || 'Terjadi kesalahan tanpa detail pesan').slice(0, 800);\nconst execUrl = exec.url || '';\n\nconst nowWib = new Date().toLocaleString('id-ID', {\n  timeZone: 'Asia/Jakarta',\n  day: '2-digit',\n  month: 'short',\n  year: 'numeric',\n  hour: '2-digit',\n  minute: '2-digit',\n  second: '2-digit'\n});\n\nconst lines = [\n  '❌ <b>LAPORAN GENSET BULANAN SITE_A GAGAL</b>',\n  '',\n  `• <b>Workflow:</b> ${esc(wfName)}`,\n  `• <b>Node Gagal:</b> <code>${esc(failedNode)}</code>`,\n  `• <b>Waktu:</b> ${esc(nowWib)} WIB`,\n  '• <b>Pesan Error:</b>',\n  `<pre>${esc(errMsg)}</pre>`\n];\n\nif (execUrl) {\n  lines.push('', `🔎 <a href=\"${execUrl}\">Lihat Detail Eksekusi n8n</a>`);\n}\n\nreturn [{\n  json: {\n    text: lines.join('\\n')\n  }\n}];"
+      },
+      "id": "fc6cb51a-cb20-5098-a267-2e9761f2d235",
+      "name": "Siapkan Pesan Gagal Telegram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_CHAT_02_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "d3c2aade-4f36-5f6e-9a8d-fac4ad13abf9",
+      "name": "Kirim Notifikasi Gagal (Telegram)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        544,
+        528
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "ad800426-dff4-5a22-9aba-65a66c2b5148",
+      "name": "Panduan teknisi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -432
+      ],
+      "parameters": {
+        "width": 464,
+        "height": 320,
+        "color": 5,
+        "content": "## Create Master Genset SITE_A\n\nForm manual atau jadwal tanggal 28 → cek file → salin template → isi periode.\n\n**Pemeriksaan hasil**\n\nCek bulan dan tahun target serta nama tab di file hasil. Pastikan master yang sudah ada tidak terduplikasi."
+      }
+    },
+    {
+      "id": "f587e54a-7598-5a07-bcf4-51e0a1137e86",
+      "name": "Lokasi konfigurasi akses",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        432,
+        -480
+      ],
+      "parameters": {
+        "width": 688,
+        "height": 368,
+        "color": 3,
+        "content": "## Token, secret dan credential\n\n- Pilih OAuth2 Google di node Drive dan Sheets, termasuk HTTP Request → Authentication. Hubungkan akun yang punya akses ke template dan folder tujuan.\n- `Cek File di Folder Drive` → Authentication → Google Drive OAuth2. `Baca Daftar Sheet di File Baru` → Google Sheets OAuth2.\n- Node Telegram → Credential → Telegram API → `Access Token`. Periksa `Chat ID` dan akses bot ke grup lokasi ini.\n\n**Handover** · Berikan akses melalui pengelola sandi. Jangan tulis nilai rahasia di catatan ini."
+      }
+    },
+    {
+      "id": "8b374d75-46b4-532c-8e28-a1ce27344163",
+      "name": "Telegram — Monitoring Sukses",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3152,
+        160
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ [\"✅ BERHASIL\" + ' · ' + $workflow.name, 'Hasil · ' + (\"Master Genset siap\"), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join('\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "id": "d2b8567f-7afd-5cfe-89bf-3ac36d17400c",
+      "name": "Telegram — Monitoring Dilewati",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1360,
+        568
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ [\"⏭️ DILEWATI\" + ' · ' + $workflow.name, 'Hasil · ' + (\"File master untuk periode ini sudah tersedia\"), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join('\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Trigger Manual (Pilih Bulan & Tahun)": {
+      "main": [
+        [
+          {
+            "node": "Hitung Target Bulan & Konfigurasi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hitung Target Bulan & Konfigurasi": {
+      "main": [
+        [
+          {
+            "node": "Cek File di Folder Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cek File di Folder Drive": {
+      "main": [
+        [
+          {
+            "node": "File Laporan Belum Ada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File Laporan Belum Ada?": {
+      "main": [
+        [
+          {
+            "node": "Copy Template Master Genset ke Drive",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "File Sudah Ada (Dilewati)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Template Master Genset ke Drive": {
+      "main": [
+        [
+          {
+            "node": "Baca Daftar Sheet di File Baru",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baca Daftar Sheet di File Baru": {
+      "main": [
+        [
+          {
+            "node": "Siapkan Update Format & Tanggal A2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Siapkan Update Format & Tanggal A2": {
+      "main": [
+        [
+          {
+            "node": "1. Hapus Proteksi & Format Tanggal A2:S2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Hapus Proteksi & Format Tanggal A2:S2": {
+      "main": [
+        [
+          {
+            "node": "2. Update Tanggal Cell A2:S2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Update Tanggal Cell A2:S2": {
+      "main": [
+        [
+          {
+            "node": "Selesai (Ringkasan File Baru)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Setiap Tanggal 28 (08:00 WIB)": {
+      "main": [
+        [
+          {
+            "node": "Hitung Target Bulan & Konfigurasi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Siapkan Pesan Hasil Telegram": {
+      "main": [
+        [
+          {
+            "node": "Kirim Notifikasi Berhasil (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger Error Laporan Genset": {
+      "main": [
+        [
+          {
+            "node": "Siapkan Pesan Gagal Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Siapkan Pesan Gagal Telegram": {
+      "main": [
+        [
+          {
+            "node": "Kirim Notifikasi Gagal (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Selesai (Ringkasan File Baru)": {
+      "main": [
+        [
+          {
+            "node": "Siapkan Pesan Hasil Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kirim Notifikasi Berhasil (Telegram)": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Sukses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File Sudah Ada (Dilewati)": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Dilewati",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_WORKFLOW_19_ID",
+    "timezone": "Asia/Jakarta",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [
+    {
+      "id": "209e8727-f519-5dbe-a022-6a046c53787e",
+      "name": "Cek Jadwal & Duplikat",
+      "nodeIds": [
+        "f016d8f6-a515-5413-a583-b68171d9ec82",
+        "YOUR_DRIVE_81_ID",
+        "6e5952c3-5705-54a9-8a61-dbb6fb6793b0"
+      ]
+    },
+    {
+      "id": "223a5272-275b-5d66-a17c-43571d32404b",
+      "name": "Group 1",
+      "nodeIds": [
+        "0591153e-7962-592b-a5cd-07f95e0b3abd",
+        "c6dfa4b4-a118-57de-a39d-b68cac481a6c",
+        "838a376e-6b1f-59c8-b2be-a1a79cee38e8",
+        "2778ce9a-a712-5847-8ed8-b6c665e96871",
+        "YOUR_DRIVE_82_ID",
+        "94fd5a00-094b-50f1-9b30-9d5b1569f71a",
+        "b0e58a33-5c62-5e2c-b3a1-998bc2ea89e3",
+        "994c880f-56d5-51ea-b89f-c1b239ddbbbc"
+      ]
+    }
+  ]
+}

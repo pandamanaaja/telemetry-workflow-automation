@@ -1,0 +1,120 @@
+{
+  "name": "Daily Telegram Listener Summary",
+  "active": false,
+  "nodes": [
+    {
+      "id": "YOUR_DRIVE_84_ID",
+      "name": "Setiap hari 23.55 WIB",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "55 16 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "6504ed46-ba93-5834-a596-48564e44a85e",
+      "name": "Baca heartbeat listener",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_TABLE_04_ID"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ddcef553-5c36-5305-a678-2594c0a48d5a",
+      "name": "Susun ringkasan listener",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const now = new Date();\nconst date = d => d.toLocaleDateString('id-ID', {timeZone:'Asia/Jakarta'});\nconst rows = $input.all().map(item => item.json);\nconst listeners = [[\"YOUR_WORKFLOW_17_ID\",\"Telegram Listener — Metering Site A\"],[\"YOUR_WORKFLOW_18_ID\",\"Telegram Listener — Metering Site B\"],[\"YOUR_WORKFLOW_23_ID\",\"Telegram Listener — Genset Site A\"]];\nconst details = listeners.map(([id, name]) => {\n  const last = rows.find(row => row.workflow_id === id);\n  const stamp = last && new Date(last.observed_at);\n  const recent = stamp && date(stamp) === date(now);\n  return '• ' + name + ' · ' + (recent ? 'poll sukses tercatat ' +\n    stamp.toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}) +\n    ' WIB' : 'belum ada polling sukses tercatat hari ini');\n});\nreturn [{json:{message:['📋 Ringkasan harian Telegram Listener · '+date(now),...details].join('\\n')}}];"
+      }
+    },
+    {
+      "id": "4dadadb5-f2ee-556c-b6ca-bc2f5d456c47",
+      "name": "Telegram Monitoring",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Setiap hari 23.55 WIB": {
+      "main": [
+        [
+          {
+            "node": "Baca heartbeat listener",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baca heartbeat listener": {
+      "main": [
+        [
+          {
+            "node": "Susun ringkasan listener",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Susun ringkasan listener": {
+      "main": [
+        [
+          {
+            "node": "Telegram Monitoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "",
+    "timezone": "Etc/UTC"
+  },
+  "nodeGroups": []
+}

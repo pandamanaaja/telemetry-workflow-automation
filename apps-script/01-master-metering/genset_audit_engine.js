@@ -11,7 +11,7 @@ const CONFIG = {
   AUDIT_LOG_SHEET: 'AUDIT_LOG',
   REKAP_TABS: ['Rekap 2023', 'Rekap 2024', 'Rekap 2025'],
   // Pastikan sesuai Production Webhook URL di node Webhook n8n Anda
-  N8N_WEBHOOK_URL: 'https://your-n8n-host.example.com/webhook/genset-audit',
+  N8N_WEBHOOK_URL: 'https://n8n.example.com/webhook/YOUR_WEBHOOK_PATH',
   // Set false agar audit real-time dikendalikan penuh oleh n8n AI + Telegram
   ENABLE_ON_EDIT_AUTOFIX: false
 };

@@ -1,390 +1,495 @@
-﻿{
-    "name":  "Utility Bill PDF (All Sites)",
-    "active":  false,
-    "settings":  {
-                     "executionOrder":  "v1",
-                     "binaryMode":  "separate",
-                     "availableInMCP":  true,
-                     "errorWorkflow":  "YOUR_ERROR_WORKFLOW_ID"
-                 },
-    "connections":  {
-                        "Finalize Webhook1":  {
-                                                  "main":  [
-                                                               [
-                                                                   {
-                                                                       "node":  "Verify Finalization Token1",
-                                                                       "type":  "main",
-                                                                       "index":  0
-                                                                   }
-                                                               ]
-                                                           ]
-                                              },
-                        "Verify Finalization Token1":  {
-                                                           "main":  [
-                                                                        [
-                                                                            {
-                                                                                "node":  "Prepare Reviewed PDF1",
-                                                                                "type":  "main",
-                                                                                "index":  0
-                                                                            }
-                                                                        ],
-                                                                        [
-                                                                            {
-                                                                                "node":  "Respond Final PDF Error",
-                                                                                "type":  "main",
-                                                                                "index":  0
-                                                                            }
-                                                                        ]
-                                                                    ]
-                                                       },
-                        "Prepare Reviewed PDF1":  {
-                                                      "main":  [
-                                                                   [
-                                                                       {
-                                                                           "node":  "Prepare Download Items",
-                                                                           "type":  "main",
-                                                                           "index":  0
-                                                                       }
-                                                                   ],
-                                                                   [
-                                                                       {
-                                                                           "node":  "Respond Final PDF Error",
-                                                                           "type":  "main",
-                                                                           "index":  0
-                                                                       }
-                                                                   ]
-                                                               ]
-                                                  },
-                        "Prepare Download Items":  {
-                                                       "main":  [
-                                                                    [
-                                                                        {
-                                                                            "node":  "Download PDF Files",
-                                                                            "type":  "main",
-                                                                            "index":  0
-                                                                        }
-                                                                    ],
-                                                                    [
-                                                                        {
-                                                                            "node":  "Respond Final PDF Error",
-                                                                            "type":  "main",
-                                                                            "index":  0
-                                                                        }
-                                                                    ]
-                                                                ]
-                                                   },
-                        "Download PDF Files":  {
-                                                   "main":  [
-                                                                [
-                                                                    {
-                                                                        "node":  "Merge PDFs with pdf-lib",
-                                                                        "type":  "main",
-                                                                        "index":  0
-                                                                    }
-                                                                ],
-                                                                [
-                                                                    {
-                                                                        "node":  "Respond Final PDF Error",
-                                                                        "type":  "main",
-                                                                        "index":  0
-                                                                    }
-                                                                ]
-                                                            ]
-                                               },
-                        "Merge PDFs with pdf-lib":  {
-                                                        "main":  [
-                                                                     [
-                                                                         {
-                                                                             "node":  "Upload Final Merged PDF1",
-                                                                             "type":  "main",
-                                                                             "index":  0
-                                                                         }
-                                                                     ],
-                                                                     [
-                                                                         {
-                                                                             "node":  "Respond Final PDF Error",
-                                                                             "type":  "main",
-                                                                             "index":  0
-                                                                         }
-                                                                     ]
-                                                                 ]
-                                                    },
-                        "Upload Final Merged PDF1":  {
-                                                         "main":  [
-                                                                      [
-                                                                          {
-                                                                              "node":  "Finalize Utility Provider Report Log1",
-                                                                              "type":  "main",
-                                                                              "index":  0
-                                                                          }
-                                                                      ],
-                                                                      [
-                                                                          {
-                                                                              "node":  "Respond Final PDF Error",
-                                                                              "type":  "main",
-                                                                              "index":  0
-                                                                          }
-                                                                      ]
-                                                                  ]
-                                                     },
-                        "Finalize Utility Provider Report Log1":  {
-                                                                      "main":  [
-                                                                                   [
-                                                                                       {
-                                                                                           "node":  "Verify Merged PDF1",
-                                                                                           "type":  "main",
-                                                                                           "index":  0
-                                                                                       }
-                                                                                   ],
-                                                                                   [
-                                                                                       {
-                                                                                           "node":  "Respond Final PDF Error",
-                                                                                           "type":  "main",
-                                                                                           "index":  0
-                                                                                       }
-                                                                                   ]
-                                                                               ]
-                                                                  },
-                        "Verify Merged PDF1":  {
-                                                   "main":  [
-                                                                [
-                                                                    {
-                                                                        "node":  "Respond Final PDF Success",
-                                                                        "type":  "main",
-                                                                        "index":  0
-                                                                    }
-                                                                ],
-                                                                [
-                                                                    {
-                                                                        "node":  "Respond Final PDF Error",
-                                                                        "type":  "main",
-                                                                        "index":  0
-                                                                    }
-                                                                ]
-                                                            ]
-                                               }
-                    },
-    "nodes":  [
-                  {
-                      "parameters":  {
-                                         "httpMethod":  "POST",
-                                         "path":  "Utility Provider-Site B-finalize-v133",
-                                         "responseMode":  "responseNode",
-                                         "options":  {
-
-                                                     }
-                                     },
-                      "id":  "af8f64ec-6ff8-4804-a9d4-0074f4729a73",
-                      "name":  "Finalize Webhook1",
-                      "type":  "n8n-nodes-base.webhook",
-                      "typeVersion":  2,
-                      "position":  [
-                                       3952,
-                                       640
-                                   ],
-                      "webhookId":  "YOUR_WEBHOOK_ID"
-                  },
-                  {
-                      "parameters":  {
-                                         "mode":  "runOnceForEachItem",
-                                         "jsCode":  "const input = $json;\nconst body = input.body || input;\n\nconst EXPECTED_TOKEN =\n  \u0027YOUR_FINALIZE_TOKEN\u0027;\n\nif (String(body.token || \u0027\u0027) !== EXPECTED_TOKEN) {\n  throw new Error(\u0027UNAUTHORIZED_FINALIZATION: Token finalisasi tidak valid\u0027);\n}\n\n// Mendukung file_id maupun spreadsheet_id dari Google Apps Script v15.8\nconst fileId = String(body.file_id || body.spreadsheet_id || \u0027\u0027).trim();\n\nif (!/^[A-Za-z0-9_-]{15,}$/.test(fileId)) {\n  throw new Error(\u0027INVALID_REPORT_FILE_ID: ID spreadsheet tidak valid (\u0027 + fileId + \u0027)\u0027);\n}\n\nreturn {\n  json: {\n    authorized: true,\n    file_id: fileId,\n    action: \u0027finalize_pdf\u0027\n  }\n};"
-                                     },
-                      "id":  "8c5ef7e9-7680-471d-8aa1-a4e89b73622b",
-                      "name":  "Verify Finalization Token1",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       4176,
-                                       640
-                                   ],
-                      "onError":  "continueErrorOutput"
-                  },
-                  {
-                      "parameters":  {
-                                         "method":  "POST",
-                                         "url":  "https://script.google.com/macros/s/YOUR_APPS_SCRIPT_DEPLOYMENT_ID/exec",
-                                         "sendBody":  true,
-                                         "specifyBody":  "json",
-                                         "jsonBody":  "={{ JSON.stringify({\n  secret: \u0027YOUR_REPORT_SECRET\u0027,\n  action: \u0027prepare_pdf\u0027,\n  file_id: $json.file_id\n}) }}",
-                                         "options":  {
-                                                         "timeout":  120000
-                                                     }
-                                     },
-                      "id":  "a3c34784-ada6-45b2-8057-84e84de757cc",
-                      "name":  "Prepare Reviewed PDF1",
-                      "type":  "n8n-nodes-base.httpRequest",
-                      "typeVersion":  4.2,
-                      "position":  [
-                                       4400,
-                                       640
-                                   ],
-                      "onError":  "continueErrorOutput",
-                      "retryOnFail":  true,
-                      "maxTries":  3,
-                      "waitBetweenTries":  5000
-                  },
-                  {
-                      "parameters":  {
-                                         "jsCode":  "// Ambil data output dari node sebelumnya (Prepare Reviewed PDF1)\nconst raw = $input.first().json || {};\nlet p = raw.body ?? raw;\n\nif (typeof p === \u0027string\u0027) {\n  try {\n    p = JSON.parse(p);\n  } catch (e) {\n    throw new Error(\u0027APPS_SCRIPT_NON_JSON_RESPONSE: \u0027 + p.slice(0, 400));\n  }\n}\n\nif (p.ok !== true || p.status !== \u0027PREPARED\u0027) {\n  throw new Error(\u0027PREPARE_FAILED: \u0027 + JSON.stringify(p).slice(0, 1000));\n}\n\nconst tnId = String(p.tn_pdf_file_id || \u0027\u0027).trim();\nconst compId = String(p.comparison_pdf_file_id || \u0027\u0027).trim();\nconst hitungId = String(p.hitung_pdf_file_id || \u0027\u0027).trim();\nconst invoiceId = String(p.original_pdf_file_id || p.source_file_id || \u0027\u0027).trim();\nconst folderId = String(p.output_folder_id || \u0027\u0027).trim();\nconst reportFileId = String(p.file_id || \u0027\u0027).trim();\n\nif (!tnId || !compId || !reportFileId || !folderId) {\n  throw new Error(\u0027PDF_INPUTS_OR_METADATA_MISSING: \u0027 + JSON.stringify(p).slice(0, 1000));\n}\n\nconst filename = String(p.final_pdf_name || \u0027PLN_FINAL_REPORT.pdf\u0027)\n  .replace(/\\.pdf$/i, \u0027\u0027)\n  .replace(/[\\\\/:*?\"\u003c\u003e|]/g, \u0027_\u0027) + \u0027.pdf\u0027;\n\nconst items = [\n  {\n    json: {\n      order: 1,\n      type: \u0027TN\u0027,\n      file_id: tnId,\n      report_file_id: reportFileId,\n      customer_id: p.customer_id,\n      final_pdf_name: filename,\n      output_folder_id: folderId\n    }\n  },\n  {\n    json: {\n      order: 2,\n      type: \u0027COMPARISON\u0027,\n      file_id: compId,\n      report_file_id: reportFileId,\n      customer_id: p.customer_id,\n      final_pdf_name: filename,\n      output_folder_id: folderId\n    }\n  }\n];\n\nlet nextOrder = 3;\nif (hitungId) {\n  items.push({\n    json: {\n      order: nextOrder++,\n      type: \u0027HITUNG\u0027,\n      file_id: hitungId,\n      report_file_id: reportFileId,\n      customer_id: p.customer_id,\n      final_pdf_name: filename,\n      output_folder_id: folderId\n    }\n  });\n}\n\n// Tambahkan Invoice Utility Provider asli jika tersedia (menjadi 4 halaman untuk Customer B)\nif (invoiceId) {\n  items.push({\n    json: {\n      order: nextOrder,\n      type: \u0027INVOICE\u0027,\n      file_id: invoiceId,\n      report_file_id: reportFileId,\n      customer_id: p.customer_id,\n      final_pdf_name: filename,\n      output_folder_id: folderId\n    }\n  });\n}\n\nreturn items;"
-                                     },
-                      "id":  "b006f0c3-5002-4f5d-b952-3df86298f399",
-                      "name":  "Prepare Download Items",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       4624,
-                                       640
-                                   ],
-                      "onError":  "continueErrorOutput"
-                  },
-                  {
-                      "parameters":  {
-                                         "operation":  "download",
-                                         "fileId":  {
-                                                        "__rl":  true,
-                                                        "value":  "={{ $json.file_id }}",
-                                                        "mode":  "id"
-                                                    },
-                                         "options":  {
-                                                         "binaryPropertyName":  "data"
-                                                     }
-                                     },
-                      "id":  "a92ebe61-1904-464e-bbc6-316e619291e8",
-                      "name":  "Download PDF Files",
-                      "type":  "n8n-nodes-base.googleDrive",
-                      "typeVersion":  3,
-                      "position":  [
-                                       4848,
-                                       640
-                                   ],
-                      "onError":  "continueErrorOutput",
-                      "retryOnFail":  true,
-                      "maxTries":  3,
-                      "waitBetweenTries":  5000
-                  },
-                  {
-                      "parameters":  {
-                                         "jsCode":  "let PDFDocument;\ntry {\n  const pdflib = require(\u0027pdf-lib\u0027);\n  PDFDocument = pdflib.PDFDocument;\n} catch (err) {\n  throw new Error(\u0027MODULE_PDF_LIB_NOT_FOUND: \u0027 + err.message);\n}\n\nconst items = $input.all();\nif (!items || items.length === 0) {\n  throw new Error(\u0027NO_PDF_ITEMS_RECEIVED\u0027);\n}\n\n// 1. Urutkan: 1. TN, 2. COMPARISON, 3. HITUNG (jika ada), 4. INVOICE\nitems.sort((a, b) =\u003e (Number(a.json.order) || 0) - (Number(b.json.order) || 0));\n\nif (items.length \u003c 2) {\n  throw new Error(`Diharapkan minimal 2 PDF (TN dan COMPARISON), menerima ${items.length} item.`);\n}\n\nconst mergedPdf = await PDFDocument.create();\n\nfor (let i = 0; i \u003c items.length; i++) {\n  const item = items[i];\n  const itemType = String(item.json.type || \u0027\u0027).toUpperCase();\n  const buffer = await this.helpers.getBinaryDataBuffer(i, \u0027data\u0027);\n  \n  if (!buffer || buffer.length \u003c 50 || buffer.subarray(0, 5).toString() !== \u0027%PDF-\u0027) {\n    throw new Error(`INVALID_PDF_BUFFER: Dokumen \"${itemType}\" bukan file PDF valid.`);\n  }\n\n  const sourcePdf = await PDFDocument.load(buffer, { ignoreEncryption: true });\n  const indices = sourcePdf.getPageIndices();\n\n  // Untuk sheet internal (TN, COMPARISON, HITUNG): kunci hanya 1 halaman\n  if ((itemType === \u0027TN\u0027 || itemType === \u0027COMPARISON\u0027 || itemType === \u0027HITUNG\u0027) \u0026\u0026 indices.length \u003e 1) {\n    indices.length = 1;\n  }\n\n  const copiedPages = await mergedPdf.copyPages(sourcePdf, indices);\n  copiedPages.forEach((page) =\u003e mergedPdf.addPage(page));\n}\n\n// Simpan PDF yang sudah bersih dari lembar instruksi\nconst mergedPdfBytes = await mergedPdf.save();\nconst meta = items[0].json;\nconst finalFilename = meta.final_pdf_name || \u0027PLN_FINAL_REPORT.pdf\u0027;\n\nconst binaryData = await this.helpers.prepareBinaryData(\n  Buffer.from(mergedPdfBytes),\n  finalFilename,\n  \u0027application/pdf\u0027\n);\n\nreturn [{\n  json: {\n    file_id: meta.report_file_id || meta.file_id,\n    customer_id: meta.customer_id,\n    final_pdf_name: finalFilename,\n    output_folder_id: meta.output_folder_id,\n    pdf_size_bytes: mergedPdfBytes.length,\n    total_pages: mergedPdf.getPageCount()\n  },\n  binary: {\n    data: binaryData\n  }\n}];"
-                                     },
-                      "id":  "b291293a-eb8a-4721-9113-9c6e0ede2893",
-                      "name":  "Merge PDFs with pdf-lib",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       5072,
-                                       640
-                                   ],
-                      "onError":  "continueErrorOutput"
-                  },
-                  {
-                      "parameters":  {
-                                         "name":  "={{ $json.final_pdf_name }}",
-                                         "driveId":  {
-                                                         "__rl":  true,
-                                                         "mode":  "list",
-                                                         "value":  "My Drive"
-                                                     },
-                                         "folderId":  {
-                                                          "__rl":  true,
-                                                          "mode":  "id",
-                                                          "value":  "={{ $json.output_folder_id }}"
-                                                      },
-                                         "options":  {
-
-                                                     }
-                                     },
-                      "id":  "3e63207d-27ec-451b-ae30-a4fc2f89bc2c",
-                      "name":  "Upload Final Merged PDF1",
-                      "type":  "n8n-nodes-base.googleDrive",
-                      "typeVersion":  3,
-                      "position":  [
-                                       5296,
-                                       640
-                                   ],
-                      "onError":  "continueErrorOutput",
-                      "retryOnFail":  true,
-                      "maxTries":  3,
-                      "waitBetweenTries":  5000
-                  },
-                  {
-                      "parameters":  {
-                                         "method":  "POST",
-                                         "url":  "https://script.google.com/macros/s/YOUR_APPS_SCRIPT_DEPLOYMENT_ID/exec",
-                                         "sendBody":  true,
-                                         "specifyBody":  "json",
-                                         "jsonBody":  "={{ JSON.stringify({\n  secret: \u0027YOUR_REPORT_SECRET\u0027,\n  action: \u0027finalize_pdf\u0027,\n  file_id: $(\u0027Merge PDFs with pdf-lib\u0027).first().json.file_id,\n  final_pdf_id: $json.id\n}) }}",
-                                         "options":  {
-                                                         "timeout":  120000
-                                                     }
-                                     },
-                      "id":  "a5287a54-7332-4561-912d-064e7d2657b3",
-                      "name":  "Finalize Utility Provider Report Log1",
-                      "type":  "n8n-nodes-base.httpRequest",
-                      "typeVersion":  4.2,
-                      "position":  [
-                                       5520,
-                                       640
-                                   ],
-                      "onError":  "continueErrorOutput",
-                      "retryOnFail":  true,
-                      "maxTries":  3,
-                      "waitBetweenTries":  5000
-                  },
-                  {
-                      "parameters":  {
-                                         "mode":  "runOnceForEachItem",
-                                         "jsCode":  "const raw = $input.item.json || {};\nlet r = raw.body ?? raw;\nif (typeof r === \u0027string\u0027) {\n  try {\n    r = JSON.parse(r);\n  } catch (e) {\n    throw new Error(\u0027FINALIZE_NON_JSON_RESPONSE: \u0027 + r.slice(0, 300));\n  }\n}\n\nif (r.ok !== true) {\n  throw new Error(\u0027FINALIZE_FAILED: \u0027 + JSON.stringify(r));\n}\n\nconst status = String(r.status || \u0027\u0027).toUpperCase();\nif (![\u0027COMPLETED\u0027, \u0027FINALIZED\u0027, \u0027ALREADY_FINALIZED\u0027].includes(status)) {\n  throw new Error(\u0027INVALID_FINAL_STATUS: \u0027 + status);\n}\n\nconst reportId = String(\n  r.file_id || r.sheet_id || $(\u0027Merge PDFs with pdf-lib\u0027).first().json.file_id || \u0027\u0027\n).trim();\nconst uploadedId = String($(\u0027Upload Final Merged PDF1\u0027).first().json.id || \u0027\u0027).trim();\nconst finalPdfId = String(r.final_pdf_id || r.pdf_file_id || uploadedId).trim();\n\nif (!reportId || !finalPdfId) {\n  throw new Error(\u0027REPORT_OR_FINAL_PDF_ID_MISSING\u0027);\n}\n\nif (uploadedId \u0026\u0026 finalPdfId !== uploadedId) {\n  throw new Error(\u0027FINALIZED_PDF_ID_MISMATCH\u0027);\n}\n\nconst pdfUrl = String(r.pdf_url || `https://drive.google.com/file/d/${finalPdfId}/view`).trim();\nif (!/^https:\\/\\/drive\\.google\\.com\\//.test(pdfUrl)) {\n  throw new Error(\u0027INVALID_PDF_URL: \u0027 + pdfUrl);\n}\n\nconst mergeInfo = $(\u0027Merge PDFs with pdf-lib\u0027).first().json;\n\nreturn {\n  json: {\n    ok: true,\n    status: \u0027COMPLETED\u0027,\n    report_status: \u0027COMPLETED\u0027,\n    converter: \u0027pdf-lib\u0027,\n    file_id: reportId,\n    final_pdf_id: finalPdfId,\n    pdf_url: pdfUrl,\n    pdf_name: mergeInfo.final_pdf_name,\n    total_pages: mergeInfo.total_pages,\n    size_bytes: mergeInfo.pdf_size_bytes,\n    message: \u0027PLN report successfully merged locally via pdf-lib and finalized.\u0027\n  }\n};"
-                                     },
-                      "id":  "785edbb6-f30b-4ad4-b46b-597c7d020e8d",
-                      "name":  "Verify Merged PDF1",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       5744,
-                                       640
-                                   ],
-                      "onError":  "continueErrorOutput"
-                  },
-                  {
-                      "id":  "0043fd23-d274-4cfc-af56-0c433bd672de",
-                      "name":  "Respond Final PDF Success",
-                      "type":  "n8n-nodes-base.respondToWebhook",
-                      "typeVersion":  1.5,
-                      "position":  [
-                                       5968,
-                                       640
-                                   ],
-                      "parameters":  {
-                                         "options":  {
-                                                         "responseCode":  200
-                                                     },
-                                         "respondWith":  "json",
-                                         "responseBody":  "={{ JSON.stringify($json) }}"
-                                     },
-                      "notes":  "Mengembalikan respons JSON sukses (200) ke pemanggil webhook."
-                  },
-                  {
-                      "id":  "ed2a63bc-8a79-4d0d-8662-194ad715bf5f",
-                      "name":  "Respond Final PDF Error",
-                      "type":  "n8n-nodes-base.respondToWebhook",
-                      "typeVersion":  1.5,
-                      "position":  [
-                                       5968,
-                                       864
-                                   ],
-                      "parameters":  {
-                                         "options":  {
-                                                         "responseCode":  "={{ (() =\u003e {\n  const msg = String($json.error?.message || $json.message || $json.error || \u0027\u0027);\n  if (msg.includes(\u0027UNAUTHORIZED_FINALIZATION\u0027)) return 401;\n  if (msg.includes(\u0027INVALID_REPORT_FILE_ID\u0027)) return 400;\n  if (msg.includes(\u0027APPS_SCRIPT\u0027) || msg.includes(\u0027PREPARE_FAILED\u0027) || msg.includes(\u0027FINALIZE_\u0027)) return 502;\n  return 500;\n})() }}"
-                                                     },
-                                         "respondWith":  "json",
-                                         "responseBody":  "={{ JSON.stringify({\n  ok: false,\n  status: \u0027FAILED\u0027,\n  error: $json.error?.name || \u0027FINALIZATION_ERROR\u0027,\n  message: $json.error?.message || $json.message || \u0027Gagal memfinalisasi PDF laporan Utility Provider.\u0027\n}) }}"
-                                     },
-                      "notes":  "Mengembalikan error terstruktur dengan HTTP status code sesuai penyebab kegagalan."
-                  }
-              ],
-    "tags":  [
-
-             ],
-    "description":  "Menggabungkan PDF laporan Utility Provider (TN, Comparison, Hitung, dan Invoice) via pdf-lib, mengunggah ke Google Drive, dan memfinalisasi log di Apps Script. Dipicu oleh webhook finalisasi Apps Script setelah review teknisi/admin."
+{
+  "name": "Utility Bill PDF (All Sites)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "YOUR_WEBHOOK_PATH_07",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "56c01092-6417-5bb1-ad04-224f44b93a76",
+      "name": "Finalize Webhook1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const input = $json;\nconst body = input.body || input;\n\nconst EXPECTED_TOKEN =\n  'YOUR_SHARED_SECRET';\n\nif (String(body.token || '') !== EXPECTED_TOKEN) {\n  throw new Error('UNAUTHORIZED_FINALIZATION: Token finalisasi tidak valid');\n}\n\n// Mendukung file_id maupun spreadsheet_id dari Google Apps Script v15.8\nconst fileId = String(body.file_id || body.spreadsheet_id || '').trim();\n\nif (!/^[A-Za-z0-9_-]{15,}$/.test(fileId)) {\n  throw new Error('INVALID_REPORT_FILE_ID: ID spreadsheet tidak valid (' + fileId + ')');\n}\n\nreturn {\n  json: {\n    authorized: true,\n    file_id: fileId,\n    action: 'finalize_pdf'\n  }\n};"
+      },
+      "id": "d0c59a04-f78d-5d3e-8259-ff90c35b6f36",
+      "name": "Verify Finalization Token1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        160
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID_07/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  secret: 'YOUR_SHARED_SECRET',\n  action: 'prepare_pdf',\n  file_id: $json.file_id\n}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "31fedc40-33e0-51bb-89e3-676d39afc383",
+      "name": "Prepare Reviewed PDF1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        608,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ambil data output dari node sebelumnya (Prepare Reviewed PDF1)\nconst raw = $input.first().json || {};\nlet p = raw.body ?? raw;\n\nif (typeof p === 'string') {\n  try {\n    p = JSON.parse(p);\n  } catch (e) {\n    throw new Error('APPS_SCRIPT_NON_JSON_RESPONSE: ' + p.slice(0, 400));\n  }\n}\n\nif (p.ok !== true || p.status !== 'PREPARED') {\n  throw new Error('PREPARE_FAILED: ' + JSON.stringify(p).slice(0, 1000));\n}\n\nconst tnId = String(p.tn_pdf_file_id || '').trim();\nconst compId = String(p.comparison_pdf_file_id || '').trim();\nconst hitungId = String(p.hitung_pdf_file_id || '').trim();\nconst invoiceId = String(p.original_pdf_file_id || p.source_file_id || '').trim();\nconst folderId = String(p.output_folder_id || '').trim();\nconst reportFileId = String(p.file_id || '').trim();\n\nif (!tnId || !compId || !reportFileId || !folderId) {\n  throw new Error('PDF_INPUTS_OR_METADATA_MISSING: ' + JSON.stringify(p).slice(0, 1000));\n}\n\nconst filename = String(p.final_pdf_name || 'PLN_FINAL_REPORT.pdf')\n  .replace(/\\.pdf$/i, '')\n  .replace(/[\\\\/:*?\"<>|]/g, '_') + '.pdf';\n\nconst items = [\n  {\n    json: {\n      order: 1,\n      type: 'TN',\n      file_id: tnId,\n      report_file_id: reportFileId,\n      customer_id: p.customer_id,\n      final_pdf_name: filename,\n      output_folder_id: folderId\n    }\n  },\n  {\n    json: {\n      order: 2,\n      type: 'COMPARISON',\n      file_id: compId,\n      report_file_id: reportFileId,\n      customer_id: p.customer_id,\n      final_pdf_name: filename,\n      output_folder_id: folderId\n    }\n  }\n];\n\nlet nextOrder = 3;\nif (hitungId) {\n  items.push({\n    json: {\n      order: nextOrder++,\n      type: 'HITUNG',\n      file_id: hitungId,\n      report_file_id: reportFileId,\n      customer_id: p.customer_id,\n      final_pdf_name: filename,\n      output_folder_id: folderId\n    }\n  });\n}\n\n// Tambahkan Invoice PLN asli jika tersedia (menjadi 4 halaman untuk CUSTOMER_B)\nif (invoiceId) {\n  items.push({\n    json: {\n      order: nextOrder,\n      type: 'INVOICE',\n      file_id: invoiceId,\n      report_file_id: reportFileId,\n      customer_id: p.customer_id,\n      final_pdf_name: filename,\n      output_folder_id: folderId\n    }\n  });\n}\n\nreturn items;"
+      },
+      "id": "0b5d4c08-4781-5a80-bec6-c375d530ae19",
+      "name": "Prepare Download Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        160
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.file_id }}",
+          "mode": "id"
+        },
+        "options": {
+          "binaryPropertyName": "data"
+        }
+      },
+      "id": "YOUR_DRIVE_42_ID",
+      "name": "Download PDF Files",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1168,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "let PDFDocument;\ntry {\n  const pdflib = require('pdf-lib');\n  PDFDocument = pdflib.PDFDocument;\n} catch (err) {\n  throw new Error('MODULE_PDF_LIB_NOT_FOUND: ' + err.message);\n}\n\nconst items = $input.all();\nif (!items || items.length === 0) {\n  throw new Error('NO_PDF_ITEMS_RECEIVED');\n}\n\n// 1. Urutkan: 1. TN, 2. COMPARISON, 3. HITUNG (jika ada), 4. INVOICE\nitems.sort((a, b) => (Number(a.json.order) || 0) - (Number(b.json.order) || 0));\n\nif (items.length < 2) {\n  throw new Error(`Diharapkan minimal 2 PDF (TN dan COMPARISON), menerima ${items.length} item.`);\n}\n\nconst mergedPdf = await PDFDocument.create();\n\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  const itemType = String(item.json.type || '').toUpperCase();\n  const buffer = await this.helpers.getBinaryDataBuffer(i, 'data');\n  \n  if (!buffer || buffer.length < 50 || buffer.subarray(0, 5).toString() !== '%PDF-') {\n    throw new Error(`INVALID_PDF_BUFFER: Dokumen \"${itemType}\" bukan file PDF valid.`);\n  }\n\n  const sourcePdf = await PDFDocument.load(buffer, { ignoreEncryption: true });\n  const indices = sourcePdf.getPageIndices();\n\n  // Untuk sheet internal (TN, COMPARISON, HITUNG): kunci hanya 1 halaman\n  if ((itemType === 'TN' || itemType === 'COMPARISON' || itemType === 'HITUNG') && indices.length > 1) {\n    indices.length = 1;\n  }\n\n  const copiedPages = await mergedPdf.copyPages(sourcePdf, indices);\n  copiedPages.forEach((page) => mergedPdf.addPage(page));\n}\n\n// Simpan PDF yang sudah bersih dari lembar instruksi\nconst mergedPdfBytes = await mergedPdf.save();\nconst meta = items[0].json;\nconst finalFilename = meta.final_pdf_name || 'PLN_FINAL_REPORT.pdf';\n\nconst binaryData = await this.helpers.prepareBinaryData(\n  Buffer.from(mergedPdfBytes),\n  finalFilename,\n  'application/pdf'\n);\n\nreturn [{\n  json: {\n    file_id: meta.report_file_id || meta.file_id,\n    customer_id: meta.customer_id,\n    final_pdf_name: finalFilename,\n    output_folder_id: meta.output_folder_id,\n    pdf_size_bytes: mergedPdfBytes.length,\n    total_pages: mergedPdf.getPageCount()\n  },\n  binary: {\n    data: binaryData\n  }\n}];"
+      },
+      "id": "71f08575-ea0f-51d4-9f2a-6d7d9c8fe31e",
+      "name": "Merge PDFs with pdf-lib",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        160
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "name": "={{ $json.final_pdf_name }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.output_folder_id }}"
+        },
+        "options": {}
+      },
+      "id": "be184ff6-6eee-5600-8bd6-27257ff7fbbe",
+      "name": "Upload Final Merged PDF1",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1712,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID_07/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  secret: 'YOUR_SHARED_SECRET',\n  action: 'finalize_pdf',\n  file_id: $('Merge PDFs with pdf-lib').first().json.file_id,\n  final_pdf_id: $json.id\n}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "0f81fabb-227a-5197-bc11-7ddcee88adb7",
+      "name": "Finalize PLN Report Log1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1984,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const raw = $input.item.json || {};\nlet r = raw.body ?? raw;\nif (typeof r === 'string') {\n  try {\n    r = JSON.parse(r);\n  } catch (e) {\n    throw new Error('FINALIZE_NON_JSON_RESPONSE: ' + r.slice(0, 300));\n  }\n}\n\nif (r.ok !== true) {\n  throw new Error('FINALIZE_FAILED: ' + JSON.stringify(r));\n}\n\nconst status = String(r.status || '').toUpperCase();\nif (!['COMPLETED', 'FINALIZED', 'ALREADY_FINALIZED'].includes(status)) {\n  throw new Error('INVALID_FINAL_STATUS: ' + status);\n}\n\nconst reportId = String(\n  r.file_id || r.sheet_id || $('Merge PDFs with pdf-lib').first().json.file_id || ''\n).trim();\nconst uploadedId = String($('Upload Final Merged PDF1').first().json.id || '').trim();\nconst finalPdfId = String(r.final_pdf_id || r.pdf_file_id || uploadedId).trim();\n\nif (!reportId || !finalPdfId) {\n  throw new Error('REPORT_OR_FINAL_PDF_ID_MISSING');\n}\n\nif (uploadedId && finalPdfId !== uploadedId) {\n  throw new Error('FINALIZED_PDF_ID_MISMATCH');\n}\n\nconst pdfUrl = String(r.pdf_url || `https://drive.google.com/file/d/${finalPdfId}/view`).trim();\nif (!/^https:\\/\\/drive\\.google\\.com\\//.test(pdfUrl)) {\n  throw new Error('INVALID_PDF_URL: ' + pdfUrl);\n}\n\nconst mergeInfo = $('Merge PDFs with pdf-lib').first().json;\n\nreturn {\n  json: {\n    ok: true,\n    status: 'COMPLETED',\n    report_status: 'COMPLETED',\n    converter: 'pdf-lib',\n    file_id: reportId,\n    final_pdf_id: finalPdfId,\n    pdf_url: pdfUrl,\n    pdf_name: mergeInfo.final_pdf_name,\n    total_pages: mergeInfo.total_pages,\n    size_bytes: mergeInfo.pdf_size_bytes,\n    message: 'PLN report successfully merged locally via pdf-lib and finalized.'\n  }\n};"
+      },
+      "id": "YOUR_DRIVE_43_ID",
+      "name": "Verify Merged PDF1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2256,
+        160
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "8bb202f5-8b38-54e4-b9f0-4dc2fedb1fdf",
+      "name": "Respond Final PDF Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2544,
+        160
+      ],
+      "notes": "Mengembalikan respons JSON sukses (200) ke pemanggil webhook."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  ok: false,\n  status: 'FAILED',\n  error: $json.error?.name || 'FINALIZATION_ERROR',\n  message: $json.error?.message || $json.message || 'Gagal memfinalisasi PDF laporan PLN.'\n} }}",
+        "options": {
+          "responseCode": "={{ (() => {\n  const msg = String($json.error?.message || $json.message || $json.error || '');\n  if (msg.includes('UNAUTHORIZED_FINALIZATION')) return 401;\n  if (msg.includes('INVALID_REPORT_FILE_ID')) return 400;\n  if (msg.includes('APPS_SCRIPT') || msg.includes('PREPARE_FAILED') || msg.includes('FINALIZE_')) return 502;\n  return 500;\n})() }}"
+        }
+      },
+      "id": "b518b68e-b86d-5a84-8b38-3ac3231856f3",
+      "name": "Respond Final PDF Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2544,
+        448
+      ],
+      "notes": "Mengembalikan error terstruktur dengan HTTP status code sesuai penyebab kegagalan."
+    },
+    {
+      "id": "6e0340e5-6150-5b5e-bc8f-43de19444709",
+      "name": "Panduan teknisi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -432
+      ],
+      "parameters": {
+        "width": 464,
+        "height": 320,
+        "color": 5,
+        "content": "## PLN PDF All Site\n\nWebhook persetujuan → validasi token → gabung PDF → unggah dan catat hasil.\n\n**Pemeriksaan hasil**\n\nPastikan tautan PDF akhir dapat dibuka dan log finalisasi sudah terisi."
+      }
+    },
+    {
+      "id": "4ba42849-a41b-50e6-b7af-1c5f88a58db0",
+      "name": "Lokasi konfigurasi akses",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        432,
+        -448
+      ],
+      "parameters": {
+        "width": 688,
+        "height": 336,
+        "color": 3,
+        "content": "## Token, secret dan credential\n\n- `Verify Finalization Token1` → JavaScript → `EXPECTED_TOKEN`. Cocokkan dengan token dari pengirim webhook.\n- `Prepare Reviewed PDF1` dan `Finalize PLN Report Log1` → JSON Body → `secret` sesuai Apps Script.\n- `Download PDF Files` dan `Upload Final Merged PDF1` → Credential Google Drive OAuth2.\n\n**Handover** · Berikan akses melalui pengelola sandi. Jangan tulis nilai rahasia di catatan ini."
+      }
+    },
+    {
+      "id": "adabe3fc-0b21-5f30-8271-9c5819dbfc46",
+      "name": "Telegram — Monitoring Sukses",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2784,
+        160
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ [\"✅ BERHASIL\" + ' · ' + $workflow.name, 'Hasil · ' + (\"PDF final tersimpan dan terverifikasi\"), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join('\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "id": "a71994b6-fa17-5cce-909f-2639b76004e6",
+      "name": "Telegram — Monitoring Error",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2784,
+        448
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ [\"❌ ERROR\" + ' · ' + $workflow.name, 'Hasil · ' + (\"Validasi, penggabungan, atau finalisasi PDF gagal\"), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join('\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Finalize Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Verify Finalization Token1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Finalization Token1": {
+      "main": [
+        [
+          {
+            "node": "Prepare Reviewed PDF1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Final PDF Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Reviewed PDF1": {
+      "main": [
+        [
+          {
+            "node": "Prepare Download Items",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Final PDF Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Download Items": {
+      "main": [
+        [
+          {
+            "node": "Download PDF Files",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Final PDF Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download PDF Files": {
+      "main": [
+        [
+          {
+            "node": "Merge PDFs with pdf-lib",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Final PDF Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge PDFs with pdf-lib": {
+      "main": [
+        [
+          {
+            "node": "Upload Final Merged PDF1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Final PDF Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Final Merged PDF1": {
+      "main": [
+        [
+          {
+            "node": "Finalize PLN Report Log1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Final PDF Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize PLN Report Log1": {
+      "main": [
+        [
+          {
+            "node": "Verify Merged PDF1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Final PDF Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Merged PDF1": {
+      "main": [
+        [
+          {
+            "node": "Respond Final PDF Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Final PDF Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond Final PDF Success": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Sukses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond Final PDF Error": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID"
+  },
+  "nodeGroups": [
+    {
+      "id": "fc219a5b-73b5-5cdc-8c67-569657bfab6f",
+      "name": "Validasi, Merge & Finalisasi PDF",
+      "nodeIds": [
+        "d0c59a04-f78d-5d3e-8259-ff90c35b6f36",
+        "31fedc40-33e0-51bb-89e3-676d39afc383",
+        "0b5d4c08-4781-5a80-bec6-c375d530ae19",
+        "YOUR_DRIVE_42_ID",
+        "71f08575-ea0f-51d4-9f2a-6d7d9c8fe31e",
+        "be184ff6-6eee-5600-8bd6-27257ff7fbbe",
+        "0f81fabb-227a-5197-bc11-7ddcee88adb7",
+        "YOUR_DRIVE_43_ID",
+        "8bb202f5-8b38-54e4-b9f0-4dc2fedb1fdf",
+        "b518b68e-b86d-5a84-8b38-3ac3231856f3",
+        "adabe3fc-0b21-5f30-8271-9c5819dbfc46",
+        "a71994b6-fa17-5cce-909f-2639b76004e6"
+      ]
+    }
+  ]
 }
-

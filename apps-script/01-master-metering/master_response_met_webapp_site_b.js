@@ -12,8 +12,8 @@
  * MASTER-RESPONSE-MET (Site B): SUITE DETEKSI, PERBAIKAN & N8N WEBAPP (v8.4)
  * ==============================================================================
  * Target Spreadsheet: MASTER-RESPONSE-MET (172 Kolom: A..FP)
- * ID Master : 1ryU3DEKUUsmVAusyJtXjhXHeXMflHwSd3d6QqKGp5lc
- * ID Backup : 1A_RkMggxSb0yqI2mXiqe6uRi_cebSwckQgukvFetHy0
+ * ID Master : YOUR_DRIVE_61_ID
+ * ID Backup : YOUR_DRIVE_62_ID
  *
  * Pembaruan v8.4 (Integrasi Penuh Workflow 5-Agent n8n):
  * 1. Tambah doGet(e) untuk n8n:
@@ -38,7 +38,7 @@ const COLOR_ANOMALY    = "#FF4D4D"; // Merah: Anomali / NEED_HUMAN
 const COLOR_PREDICTED  = "#D9EAD3"; // Hijau Pastel: Hasil Perbaikan Otomatis / Teknisi
 const COLOR_VERIFIED   = "#FFF2CC"; // Kuning Pastel: Terverifikasi Fisik (SESUAI)
 
-const N8N_WEBHOOK_URL  = "https://your-n8n-host.example.com/webhook/master-response-met-audit";
+const N8N_WEBHOOK_URL  = "https://n8n.example.com/webhook/YOUR_WEBHOOK_PATH";
 const N8N_SECRET_TOKEN = "YOUR_SECRET_TOKEN";
 
 

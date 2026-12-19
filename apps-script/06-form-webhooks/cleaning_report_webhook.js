@@ -7,7 +7,7 @@
  * ============================================================================
  */
 
-const N8N_WEBHOOK_URL = 'https://your-n8n-host.example.com/webhook/cleaning-report-webhook';
+const N8N_WEBHOOK_URL = 'https://n8n.example.com/webhook/YOUR_WEBHOOK_PATH';
 const SHEET_NAME = 'Form Responses 1';
 const STATUS_COL = 'Status Laporan';
 const LOCK_COL = 'Execution Lock ID';

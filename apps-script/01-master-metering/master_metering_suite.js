@@ -114,7 +114,7 @@ function aturUrlWebhookN8n() {
   if (!ui) return;
   var cur = PropertiesService.getScriptProperties().getProperty('N8N_WEBHOOK_URL') || CONFIG.N8N_WEBHOOK_URL || '(Belum diatur)';
   var resp = ui.prompt('âš™ï¸ Atur URL Webhook n8n',
-    'URL saat ini: ' + cur + '\n\nMasukkan Production Webhook URL dari node "Webhook Trigger" di n8n:\nContoh: https://n8n.domainanda.com/webhook/master-metering-audit',
+    'URL saat ini: ' + cur + '\n\nMasukkan Production Webhook URL dari node "Webhook Trigger" di n8n:\nContoh: https://n8n.example.com/webhook/YOUR_WEBHOOK_PATH',
     ui.ButtonSet.OK_CANCEL);
   if (resp.getSelectedButton() !== ui.Button.OK) return;
   var val = resp.getResponseText().trim();

@@ -1,280 +1,360 @@
-﻿{
-    "name":  "Database Keep Alive (Staging)",
-    "active":  false,
-    "settings":  {
-                     "executionOrder":  "v1",
-                     "saveManualExecutions":  true,
-                     "saveDataSuccessExecution":  "all",
-                     "saveExecutionProgress":  true,
-                     "availableInMCP":  true
-                 },
-    "connections":  {
-                        "Schedule Trigger (07:17, 15:17, 23:17 WIB)":  {
-                                                                           "main":  [
-                                                                                        [
-                                                                                            {
-                                                                                                "node":  "Keep-Alive Config",
-                                                                                                "type":  "main",
-                                                                                                "index":  0
-                                                                                            }
-                                                                                        ]
-                                                                                    ]
-                                                                       },
-                        "Keep-Alive Config":  {
-                                                  "main":  [
-                                                               [
-                                                                   {
-                                                                       "node":  "Layer A: GoTrue API Health Probe",
-                                                                       "type":  "main",
-                                                                       "index":  0
-                                                                   }
-                                                               ]
-                                                           ]
-                                              },
-                        "Layer A: GoTrue API Health Probe":  {
-                                                                 "main":  [
-                                                                              [
-                                                                                  {
-                                                                                      "node":  "Layer B: Database Read Probe",
-                                                                                      "type":  "main",
-                                                                                      "index":  0
-                                                                                  }
-                                                                              ]
-                                                                          ]
-                                                             },
-                        "Layer B: Database Read Probe":  {
-                                                             "main":  [
-                                                                          [
-                                                                              {
-                                                                                  "node":  "Evaluate Two-Layer Response \u0026 Sanitize",
-                                                                                  "type":  "main",
-                                                                                  "index":  0
-                                                                              }
-                                                                          ]
-                                                                      ]
-                                                         },
-                        "Evaluate Two-Layer Response \u0026 Sanitize":  {
-                                                                            "main":  [
-                                                                                         [
-                                                                                             {
-                                                                                                 "node":  "Is Project Paused or Critical Error?",
-                                                                                                 "type":  "main",
-                                                                                                 "index":  0
-                                                                                             }
-                                                                                         ]
-                                                                                     ]
-                                                                        },
-                        "Is Project Paused or Critical Error?":  {
-                                                                     "main":  [
-                                                                                  [
-                                                                                      {
-                                                                                          "node":  "Log Failure Alert",
-                                                                                          "type":  "main",
-                                                                                          "index":  0
-                                                                                      }
-                                                                                  ],
-                                                                                  [
-                                                                                      {
-                                                                                          "node":  "Log Normal Operation",
-                                                                                          "type":  "main",
-                                                                                          "index":  0
-                                                                                      }
-                                                                                  ]
-                                                                              ]
-                                                                 }
-                    },
-    "nodes":  [
-                  {
-                      "parameters":  {
-                                         "rule":  {
-                                                      "interval":  [
-                                                                       {
-                                                                           "field":  "cronExpression",
-                                                                           "expression":  "17 7,15,23 * * *"
-                                                                       }
-                                                                   ]
-                                                  }
-                                     },
-                      "id":  "node-schedule-ka",
-                      "name":  "Schedule Trigger (07:17, 15:17, 23:17 WIB)",
-                      "type":  "n8n-nodes-base.scheduleTrigger",
-                      "typeVersion":  1.2,
-                      "position":  [
-                                       160,
-                                       300
-                                   ]
-                  },
-                  {
-                      "parameters":  {
-                                         "jsCode":  "const now = new Date();\nconst wibParts = new Intl.DateTimeFormat(\u0027en-CA\u0027, {\n  timeZone: \u0027Asia/Jakarta\u0027,\n  year: \u0027numeric\u0027,\n  month: \u00272-digit\u0027,\n  day: \u00272-digit\u0027,\n  hour: \u00272-digit\u0027,\n  minute: \u00272-digit\u0027,\n  second: \u00272-digit\u0027,\n  hour12: false\n}).formatToParts(now);\n\nconst getPart = (type) =\u003e wibParts.find(p =\u003e p.type === type)?.value || \u002700\u0027;\nconst timestampWib = `${getPart(\u0027year\u0027)}-${getPart(\u0027month\u0027)}-${getPart(\u0027day\u0027)} ${getPart(\u0027hour\u0027)}:${getPart(\u0027minute\u0027)}:${getPart(\u0027second\u0027)} WIB`;\n\nreturn [{\n  json: {\n    environment: \u0027STAGING\u0027,\n    target_project_ref: \u0027glyndsrgdhktdrdydnjj\u0027,\n    base_url: \u0027https://YOUR_SUPABASE_YOUR_SUPABASE_PROJECT.supabase.co\u0027,\n    layer_a_path: \u0027/auth/v1/health\u0027,\n    layer_b_path: \u0027/rest/v1/products?select=id\u0026limit=1\u0027,\n    http_method: \u0027GET\u0027,\n    timeout_ms: 15000,\n    cron_schedule: \u002717 7,15,23 * * *\u0027,\n    timezone: \u0027Asia/Jakarta\u0027,\n    probe_start_utc: now.toISOString(),\n    probe_start_wib: timestampWib,\n    probe_start_ms: now.getTime(),\n    apikey: \u0027YOUR_JWT_OR_API_KEY\u0027\n  }\n}];"
-                                     },
-                      "id":  "node-config-ka",
-                      "name":  "Keep-Alive Config",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       380,
-                                       300
-                                   ]
-                  },
-                  {
-                      "parameters":  {
-                                         "method":  "GET",
-                                         "url":  "={{ $json.base_url + $json.layer_a_path }}",
-                                         "sendHeaders":  true,
-                                         "headerParameters":  {
-                                                                  "parameters":  [
-                                                                                     {
-                                                                                         "name":  "apikey",
-                                                                                         "value":  "={{ $json.apikey }}"
-                                                                                     },
-                                                                                     {
-                                                                                         "name":  "Accept",
-                                                                                         "value":  "application/json"
-                                                                                     },
-                                                                                     {
-                                                                                         "name":  "Cache-Control",
-                                                                                         "value":  "no-cache"
-                                                                                     }
-                                                                                 ]
-                                                              },
-                                         "options":  {
-                                                         "timeout":  15000,
-                                                         "response":  {
-                                                                          "response":  {
-                                                                                           "neverError":  true,
-                                                                                           "fullResponse":  true
-                                                                                       }
-                                                                      }
-                                                     }
-                                     },
-                      "id":  "node-http-layer-a",
-                      "name":  "Layer A: GoTrue API Health Probe",
-                      "type":  "n8n-nodes-base.httpRequest",
-                      "typeVersion":  4.2,
-                      "position":  [
-                                       600,
-                                       300
-                                   ]
-                  },
-                  {
-                      "parameters":  {
-                                         "method":  "GET",
-                                         "url":  "={{ $(\u0027Keep-Alive Config\u0027).first().json.base_url + $(\u0027Keep-Alive Config\u0027).first().json.layer_b_path }}",
-                                         "sendHeaders":  true,
-                                         "headerParameters":  {
-                                                                  "parameters":  [
-                                                                                     {
-                                                                                         "name":  "apikey",
-                                                                                         "value":  "={{ $(\u0027Keep-Alive Config\u0027).first().json.apikey }}"
-                                                                                     },
-                                                                                     {
-                                                                                         "name":  "Accept",
-                                                                                         "value":  "application/json"
-                                                                                     },
-                                                                                     {
-                                                                                         "name":  "Cache-Control",
-                                                                                         "value":  "no-cache"
-                                                                                     }
-                                                                                 ]
-                                                              },
-                                         "options":  {
-                                                         "timeout":  15000,
-                                                         "response":  {
-                                                                          "response":  {
-                                                                                           "neverError":  true,
-                                                                                           "fullResponse":  true
-                                                                                       }
-                                                                      }
-                                                     }
-                                     },
-                      "id":  "node-http-layer-b",
-                      "name":  "Layer B: Database Read Probe",
-                      "type":  "n8n-nodes-base.httpRequest",
-                      "typeVersion":  4.2,
-                      "position":  [
-                                       820,
-                                       300
-                                   ]
-                  },
-                  {
-                      "parameters":  {
-                                         "jsCode":  "const config = $(\u0027Keep-Alive Config\u0027).first().json;\nconst resA = $(\u0027Layer A: GoTrue API Health Probe\u0027).first().json;\nconst resB = $input.first().json;\n\nconst now = new Date();\nconst latencyMs = now.getTime() - config.probe_start_ms;\n\nconst statusA = typeof resA.statusCode === \u0027number\u0027 ? resA.statusCode : 200;\nconst statusB = typeof resB.statusCode === \u0027number\u0027 ? resB.statusCode : 401;\n\nconst bodyA = resA.body || resA;\nconst bodyB = resB.body || resB;\nconst pgCodeB = (bodyB \u0026\u0026 bodyB.code) ? String(bodyB.code) : null;\n\nlet apiHealth = (statusA === 200) ? \u0027HEALTHY\u0027 : \u0027FAILED\u0027;\nlet databaseProbe = \u0027UNKNOWN\u0027;\nlet classification = \u0027UNKNOWN\u0027;\nlet action = \u0027NONE\u0027;\nlet isProjectPaused = false;\n\nif (statusA === 540 || statusB === 540) {\n  isProjectPaused = true;\n  apiHealth = \u0027FAILED\u0027;\n  databaseProbe = \u0027FAILED_PROJECT_PAUSED\u0027;\n  classification = \u0027SUPABASE_PROJECT_PAUSED\u0027;\n  action = \u0027Log in to Supabase dashboard (glyndsrgdhktdrdydnjj) and click Restore Project\u0027;\n} else if (statusB === 200) {\n  databaseProbe = \u0027VERIFIED\u0027;\n  classification = \u0027KEEPALIVE_ACTIVE_AND_DATABASE_PROBE_VERIFIED\u0027;\n  action = \u0027None (All systems verified)\u0027;\n} else if (statusB === 401 || statusB === 403) {\n  databaseProbe = \u0027BLOCKED_BY_ACCESS_POLICY\u0027;\n  classification = \u0027HEALTH_MONITOR_ACTIVE_DATABASE_KEEPALIVE_UNVERIFIED\u0027;\n  action = \u0027Review database access policy with Product Owner if DB keep-alive is required\u0027;\n} else {\n  databaseProbe = \u0027FAILED\u0027;\n  classification = \u0027DATABASE_PROBE_FAILED\u0027;\n  action = \u0027Inspect PostgREST gateway logs and network policy\u0027;\n}\n\nreturn [{\n  json: {\n    event: \u0027SUPABASE_STAGING_TWO_LAYER_KEEP_ALIVE\u0027,\n    environment: config.environment,\n    target_project_ref: config.target_project_ref,\n    layer_a: {\n      endpoint: config.layer_a_path,\n      status_code: statusA,\n      api_health: apiHealth,\n      service_name: (bodyA \u0026\u0026 bodyA.name) ? bodyA.name : \u0027GoTrue\u0027,\n      service_version: (bodyA \u0026\u0026 bodyA.version) ? bodyA.version : null\n    },\n    layer_b: {\n      endpoint: config.layer_b_path,\n      status_code: statusB,\n      pg_sqlstate: pgCodeB,\n      database_probe: databaseProbe,\n      message: (bodyB \u0026\u0026 bodyB.message) ? bodyB.message : null\n    },\n    overall_classification: classification,\n    is_project_paused: isProjectPaused,\n    pause_prevention_status: \u0027BEST_EFFORT\u0027,\n    external_notification: \u0027NOT_CONFIGURED\u0027,\n    latency_ms: latencyMs,\n    timestamp_utc: now.toISOString(),\n    timestamp_wib: config.probe_start_wib,\n    action: action\n  }\n}];"
-                                     },
-                      "id":  "node-eval-two-layer",
-                      "name":  "Evaluate Two-Layer Response \u0026 Sanitize",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       1040,
-                                       300
-                                   ]
-                  },
-                  {
-                      "parameters":  {
-                                         "conditions":  {
-                                                            "options":  {
-                                                                            "caseSensitive":  true,
-                                                                            "leftValue":  "",
-                                                                            "typeValidation":  "strict",
-                                                                            "version":  1
-                                                                        },
-                                                            "conditions":  [
-                                                                               {
-                                                                                   "id":  "c-alert",
-                                                                                   "leftValue":  "={{ $json.is_project_paused || $json.layer_a.api_health === \u0027FAILED\u0027 }}",
-                                                                                   "rightValue":  true,
-                                                                                   "operator":  {
-                                                                                                    "type":  "boolean",
-                                                                                                    "operation":  "equals"
-                                                                                                }
-                                                                               }
-                                                                           ],
-                                                            "combinator":  "and"
-                                                        },
-                                         "options":  {
-
-                                                     }
-                                     },
-                      "id":  "node-if-alert",
-                      "name":  "Is Project Paused or Critical Error?",
-                      "type":  "n8n-nodes-base.if",
-                      "typeVersion":  2,
-                      "position":  [
-                                       1260,
-                                       300
-                                   ]
-                  },
-                  {
-                      "parameters":  {
-                                         "jsCode":  "const data = $input.first().json;\nconst summary = `[TWO-LAYER MONITOR] Project: ${data.target_project_ref} | API Health: ${data.layer_a.api_health} (${data.layer_a.status_code}) | DB Probe: ${data.layer_b.database_probe} (${data.layer_b.status_code}/${data.layer_b.pg_sqlstate || \u0027N/A\u0027}) | Status: ${data.overall_classification} | Latency: ${data.latency_ms}ms | Time: ${data.timestamp_wib}`;\nconsole.log(summary);\nreturn [{\n  json: {\n    ...data,\n    log_summary: summary,\n    audit_status: \u0027LOGGED_SUCCESS\u0027\n  }\n}];"
-                                     },
-                      "id":  "node-log-normal",
-                      "name":  "Log Normal Operation",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       1480,
-                                       200
-                                   ]
-                  },
-                  {
-                      "parameters":  {
-                                         "jsCode":  "const data = $input.first().json;\nconst alertSummary = `[MONITOR ALERT] Project: ${data.target_project_ref} | Status: ${data.overall_classification} | API: ${data.layer_a.status_code} | DB: ${data.layer_b.status_code} | Action: ${data.action}`;\nconsole.error(alertSummary);\nreturn [{\n  json: {\n    ...data,\n    alert_summary: alertSummary,\n    audit_status: \u0027ALERT_TRIGGERED\u0027\n  }\n}];"
-                                     },
-                      "id":  "node-log-alert",
-                      "name":  "Log Failure Alert",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       1480,
-                                       420
-                                   ]
-                  }
-              ],
-    "tags":  [
-
-             ],
-    "description":  null
+{
+  "name": "Database Keep Alive (Staging)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "17 7,15,23 * * *"
+            }
+          ]
+        }
+      },
+      "id": "30f05c15-e586-5bea-821f-bcc6ca1ba7b3",
+      "name": "Schedule Trigger (07:17, 15:17, 23:17 WIB)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = new Date();\nconst wibParts = new Intl.DateTimeFormat('en-CA', {\n  timeZone: 'Asia/Jakarta',\n  year: 'numeric',\n  month: '2-digit',\n  day: '2-digit',\n  hour: '2-digit',\n  minute: '2-digit',\n  second: '2-digit',\n  hour12: false\n}).formatToParts(now);\n\nconst getPart = (type) => wibParts.find(p => p.type === type)?.value || '00';\nconst timestampWib = `${getPart('year')}-${getPart('month')}-${getPart('day')} ${getPart('hour')}:${getPart('minute')}:${getPart('second')} WIB`;\n\nreturn [{\n  json: {\n    environment: 'STAGING',\n    target_project_ref: 'glyndsrgdhktdrdydnjj',\n    base_url: 'https://YOUR_PROJECT_REF.supabase.co',\n    layer_a_path: '/auth/v1/health',\n    layer_b_path: '/rest/v1/products?select=id&limit=1',\n    http_method: 'GET',\n    timeout_ms: 15000,\n    cron_schedule: '17 7,15,23 * * *',\n    timezone: 'Asia/Jakarta',\n    probe_start_utc: now.toISOString(),\n    probe_start_wib: timestampWib,\n    probe_start_ms: now.getTime()\n  }\n}];"
+      },
+      "id": "c449df26-60e0-527c-83f4-893be0c812f2",
+      "name": "Keep-Alive Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.base_url + $json.layer_a_path }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "045ab8d0-b82d-561a-ada3-61484ad25f12",
+      "name": "Layer A: GoTrue API Health Probe",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        608,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Keep-Alive Config').first().json.base_url + $('Keep-Alive Config').first().json.layer_b_path }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "aeeac4f7-5723-5a98-bdce-dd4198330d83",
+      "name": "Layer B: Database Read Probe",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const config = $('Keep-Alive Config').first().json;\nconst resA = $('Layer A: GoTrue API Health Probe').first().json;\nconst resB = $input.first().json;\n\nconst now = new Date();\nconst latencyMs = now.getTime() - config.probe_start_ms;\n\nconst statusA = typeof resA.statusCode === 'number' ? resA.statusCode : 200;\nconst statusB = typeof resB.statusCode === 'number' ? resB.statusCode : 401;\n\nconst bodyA = resA.body || resA;\nconst bodyB = resB.body || resB;\nconst pgCodeB = (bodyB && bodyB.code) ? String(bodyB.code) : null;\n\nlet apiHealth = (statusA === 200) ? 'HEALTHY' : 'FAILED';\nlet databaseProbe = 'UNKNOWN';\nlet classification = 'UNKNOWN';\nlet action = 'NONE';\nlet isProjectPaused = false;\n\nif (statusA === 540 || statusB === 540) {\n  isProjectPaused = true;\n  apiHealth = 'FAILED';\n  databaseProbe = 'FAILED_PROJECT_PAUSED';\n  classification = 'SUPABASE_PROJECT_PAUSED';\n  action = 'Log in to Supabase dashboard (glyndsrgdhktdrdydnjj) and click Restore Project';\n} else if (statusB === 200) {\n  databaseProbe = 'VERIFIED';\n  classification = 'KEEPALIVE_ACTIVE_AND_DATABASE_PROBE_VERIFIED';\n  action = 'None (All systems verified)';\n} else if (statusB === 401 || statusB === 403) {\n  databaseProbe = 'BLOCKED_BY_ACCESS_POLICY';\n  classification = 'HEALTH_MONITOR_ACTIVE_DATABASE_KEEPALIVE_UNVERIFIED';\n  action = 'Review database access policy with Product Owner if DB keep-alive is required';\n} else {\n  databaseProbe = 'FAILED';\n  classification = 'DATABASE_PROBE_FAILED';\n  action = 'Inspect PostgREST gateway logs and network policy';\n}\n\nreturn [{\n  json: {\n    event: 'SUPABASE_STAGING_TWO_LAYER_KEEP_ALIVE',\n    environment: config.environment,\n    target_project_ref: config.target_project_ref,\n    layer_a: {\n      endpoint: config.layer_a_path,\n      status_code: statusA,\n      api_health: apiHealth,\n      service_name: (bodyA && bodyA.name) ? bodyA.name : 'GoTrue',\n      service_version: (bodyA && bodyA.version) ? bodyA.version : null\n    },\n    layer_b: {\n      endpoint: config.layer_b_path,\n      status_code: statusB,\n      pg_sqlstate: pgCodeB,\n      database_probe: databaseProbe,\n      message: (bodyB && bodyB.message) ? bodyB.message : null\n    },\n    overall_classification: classification,\n    is_project_paused: isProjectPaused,\n    pause_prevention_status: 'BEST_EFFORT',\n    external_notification: 'NOT_CONFIGURED',\n    latency_ms: latencyMs,\n    timestamp_utc: now.toISOString(),\n    timestamp_wib: config.probe_start_wib,\n    action: action\n  }\n}];"
+      },
+      "id": "2aafa11a-290b-5060-b2e3-f7018e79733e",
+      "name": "Evaluate Two-Layer Response & Sanitize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        992,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c-alert",
+              "leftValue": "={{ $json.is_project_paused || $json.layer_a.api_health === 'FAILED' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "eadbcf1c-f02c-5435-b0f7-e6767857d9f7",
+      "name": "Is Project Paused or Critical Error?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst summary = `[TWO-LAYER MONITOR] Project: ${data.target_project_ref} | API Health: ${data.layer_a.api_health} (${data.layer_a.status_code}) | DB Probe: ${data.layer_b.database_probe} (${data.layer_b.status_code}/${data.layer_b.pg_sqlstate || 'N/A'}) | Status: ${data.overall_classification} | Latency: ${data.latency_ms}ms | Time: ${data.timestamp_wib}`;\nconsole.log(summary);\nreturn [{\n  json: {\n    ...data,\n    log_summary: summary,\n    audit_status: 'LOGGED_SUCCESS'\n  }\n}];"
+      },
+      "id": "432ecc9a-7027-5d64-8216-650bdfb0a01b",
+      "name": "Log Normal Operation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1536,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst alertSummary = `[MONITOR ALERT] Project: ${data.target_project_ref} | Status: ${data.overall_classification} | API: ${data.layer_a.status_code} | DB: ${data.layer_b.status_code} | Action: ${data.action}`;\nconsole.error(alertSummary);\nthrow new Error(alertSummary);"
+      },
+      "id": "7fbae8e0-72ee-5f20-9351-ece85d6fa6ac",
+      "name": "Log Failure Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1536,
+        448
+      ]
+    },
+    {
+      "id": "37476324-9ccd-5796-a899-def70500725e",
+      "name": "Panduan teknisi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -432
+      ],
+      "parameters": {
+        "width": 464,
+        "height": 320,
+        "color": 5,
+        "content": "## Staging — SUPABASE STAGING KEEP ALIVE\n\nPukul 07.17, 15.17 dan 23.17 WIB → periksa API dan database staging.\n\n**Pemeriksaan hasil**\n\nCek status kedua layer di Evaluate Two-Layer Response & Sanitize."
+      }
+    },
+    {
+      "id": "490bc296-dccc-57fb-b5c7-a4128a82fd9d",
+      "name": "Lokasi konfigurasi akses",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        432,
+        -432
+      ],
+      "parameters": {
+        "width": 688,
+        "height": 320,
+        "color": 3,
+        "content": "## Token, secret dan credential\n\n- `Layer A: GoTrue API Health Probe` dan `Layer B: Database Read Probe` → Authentication → Header Auth → `Value`.\n- Pilih credential Supabase staging untuk kedua probe. Cocokkan `target_project_ref` dan `base_url` di `Keep-Alive Config`.\n\n**Handover** · Berikan akses melalui pengelola sandi. Jangan tulis nilai rahasia di catatan ini."
+      }
+    },
+    {
+      "id": "01975190-422e-5ddc-8ea2-579a5ace8393",
+      "name": "Telegram — Monitoring Status",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1776,
+        160
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ [($json.overall_classification === 'KEEPALIVE_ACTIVE_AND_DATABASE_PROBE_VERIFIED' ? '✅ BERHASIL' : '❌ ERROR') + ' · ' + $workflow.name, 'Hasil probe · ' + $json.overall_classification, 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join('\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (07:17, 15:17, 23:17 WIB)": {
+      "main": [
+        [
+          {
+            "node": "Keep-Alive Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep-Alive Config": {
+      "main": [
+        [
+          {
+            "node": "Layer A: GoTrue API Health Probe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Layer A: GoTrue API Health Probe": {
+      "main": [
+        [
+          {
+            "node": "Layer B: Database Read Probe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Layer B: Database Read Probe": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Two-Layer Response & Sanitize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Two-Layer Response & Sanitize": {
+      "main": [
+        [
+          {
+            "node": "Is Project Paused or Critical Error?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Project Paused or Critical Error?": {
+      "main": [
+        [
+          {
+            "node": "Log Failure Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Normal Operation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Normal Operation": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveExecutionProgress": true,
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [
+    {
+      "id": "d438b82e-684f-5b8d-84e1-7c65c0dc9577",
+      "name": "Probe Kesehatan Dua Layer",
+      "nodeIds": [
+        "c449df26-60e0-527c-83f4-893be0c812f2",
+        "045ab8d0-b82d-561a-ada3-61484ad25f12",
+        "aeeac4f7-5723-5a98-bdce-dd4198330d83"
+      ]
+    },
+    {
+      "id": "b75f97cd-bcc5-5980-bc19-dde238347391",
+      "name": "Evaluasi & Alert Status",
+      "nodeIds": [
+        "2aafa11a-290b-5060-b2e3-f7018e79733e",
+        "eadbcf1c-f02c-5435-b0f7-e6767857d9f7",
+        "432ecc9a-7027-5d64-8216-650bdfb0a01b",
+        "7fbae8e0-72ee-5f20-9351-ece85d6fa6ac"
+      ]
+    }
+  ]
 }
-

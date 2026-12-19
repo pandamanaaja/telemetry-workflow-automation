@@ -1,568 +1,654 @@
-﻿{
-    "name":  "Utility Bill Report (All Sites)",
-    "active":  false,
-    "settings":  {
-                     "executionOrder":  "v1",
-                     "binaryMode":  "separate",
-                     "availableInMCP":  true,
-                     "errorWorkflow":  "YOUR_ERROR_WORKFLOW_ID"
-                 },
-    "connections":  {
-                        "Receive Google Forms Files":  {
-                                                           "main":  [
-                                                                        [
-                                                                            {
-                                                                                "node":  "Split PDF IDs",
-                                                                                "type":  "main",
-                                                                                "index":  0
-                                                                            }
-                                                                        ]
-                                                                    ]
-                                                       },
-                        "Split PDF IDs":  {
-                                              "main":  [
-                                                           [
-                                                               {
-                                                                   "node":  "Process PDFs Sequentially",
-                                                                   "type":  "main",
-                                                                   "index":  0
-                                                               }
-                                                           ]
-                                                       ]
-                                          },
-                        "Process PDFs Sequentially":  {
-                                                          "main":  [
-                                                                       [
-
-                                                                       ],
-                                                                       [
-                                                                           {
-                                                                               "node":  "Download PDF",
-                                                                               "type":  "main",
-                                                                               "index":  0
-                                                                           }
-                                                                       ]
-                                                                   ]
-                                                      },
-                        "Download PDF":  {
-                                             "main":  [
-                                                          [
-                                                              {
-                                                                  "node":  "Gemini Extract Utility Provider",
-                                                                  "type":  "main",
-                                                                  "index":  0
-                                                              }
-                                                          ]
-                                                      ]
-                                         },
-                        "Gemini Extract Utility Provider":  {
-                                                                "main":  [
-                                                                             [
-                                                                                 {
-                                                                                     "node":  "Validate 11 Fields",
-                                                                                     "type":  "main",
-                                                                                     "index":  0
-                                                                                 }
-                                                                             ]
-                                                                         ]
-                                                            },
-                        "Validate 11 Fields":  {
-                                                   "main":  [
-                                                                [
-                                                                    {
-                                                                        "node":  "Only Valid OCR",
-                                                                        "type":  "main",
-                                                                        "index":  0
-                                                                    }
-                                                                ]
-                                                            ]
-                                               },
-                        "Only Valid OCR":  {
-                                               "main":  [
-                                                            [
-                                                                {
-                                                                    "node":  "Append OCR to Form Spreadsheet",
-                                                                    "type":  "main",
-                                                                    "index":  0
-                                                                }
-                                                            ],
-                                                            [
-                                                                {
-                                                                    "node":  "Log OCR Needs Review",
-                                                                    "type":  "main",
-                                                                    "index":  0
-                                                                }
-                                                            ]
-                                                        ]
-                                           },
-                        "Append OCR to Form Spreadsheet":  {
-                                                               "main":  [
-                                                                            [
-                                                                                {
-                                                                                    "node":  "Generate Utility Provider Report Auto Template",
-                                                                                    "type":  "main",
-                                                                                    "index":  0
-                                                                                }
-                                                                            ]
-                                                                        ]
-                                                           },
-                        "Generate Utility Provider Report Auto Template":  {
-                                                                               "main":  [
-                                                                                            [
-                                                                                                {
-                                                                                                    "node":  "Verify Utility Provider Report Links",
-                                                                                                    "type":  "main",
-                                                                                                    "index":  0
-                                                                                                }
-                                                                                            ]
-                                                                                        ]
-                                                                           },
-                        "Verify Utility Provider Report Links":  {
-                                                                     "main":  [
-                                                                                  [
-                                                                                      {
-                                                                                          "node":  "Pause Before Next PDF",
-                                                                                          "type":  "main",
-                                                                                          "index":  0
-                                                                                      }
-                                                                                  ]
-                                                                              ]
-                                                                 },
-                        "Log OCR Needs Review":  {
-                                                     "main":  [
-                                                                  [
-                                                                      {
-                                                                          "node":  "Pause Before Next PDF",
-                                                                          "type":  "main",
-                                                                          "index":  0
-                                                                      }
-                                                                  ]
-                                                              ]
-                                                 },
-                        "Pause Before Next PDF":  {
-                                                      "main":  [
-                                                                   [
-                                                                       {
-                                                                           "node":  "Process PDFs Sequentially",
-                                                                           "type":  "main",
-                                                                           "index":  0
-                                                                       }
-                                                                   ]
-                                                               ]
-                                                  }
-                    },
-    "nodes":  [
-                  {
-                      "parameters":  {
-                                         "httpMethod":  "POST",
-                                         "path":  "Utility Provider-gemini-ocr-upload",
-                                         "options":  {
-
-                                                     }
-                                     },
-                      "id":  "60bc098b-ac3f-4b46-9ab7-0c36dd6a4ddb",
-                      "name":  "Receive Google Forms Files",
-                      "type":  "n8n-nodes-base.webhook",
-                      "typeVersion":  2,
-                      "position":  [
-                                       3504,
-                                       592
-                                   ],
-                      "webhookId":  "YOUR_WEBHOOK_ID"
-                  },
-                  {
-                      "parameters":  {
-                                         "jsCode":  "// v14.7: validate technician at ingress and carry it through the PDF loop.\nconst incoming = $input.first().json;\nconst data = incoming.body ?? incoming;\nconst normalize = v =\u003e Array.isArray(v) ? String(v[0] ?? \u0027\u0027).trim() : String(v ?? \u0027\u0027).trim();\nconst fields = data.namedValues ?? data.named_values ?? data.form_response ?? data;\nconst tech = normalize(data.technician || data.nama_teknisi || data[\u0027Nama Teknisi\u0027] || data[\u0027Nama teknisi\u0027] || data[\u0027Technician\u0027] || fields.technician || fields.nama_teknisi || fields[\u0027Nama Teknisi\u0027] || fields[\u0027Nama teknisi\u0027] || fields[\u0027Technician\u0027]);\nif (!tech) throw new Error(\u0027TECHNICIAN_MISSING_AT_WEBHOOK: Google Form sender must include Nama Teknisi in webhook JSON.\u0027);\nlet files = data.file_ids ?? data.files ?? [];\nif (typeof files === \u0027string\u0027) files = files.split(\u0027,\u0027).map(s=\u003es.trim()).filter(Boolean);\nif (!Array.isArray(files) || files.length===0) throw new Error(\u0027FILE_IDS_MISSING: Google Form webhook must send file_ids array\u0027);\nif (files.length\u003e30) throw new Error(\u0027MAX_30_PDFS\u0027);\nconst seen=new Set(), out=[];\nfor(const f of files){\n  const id=normalize(typeof f===\u0027object\u0027 ? (f.id ?? f.file_id) : f);\n  if(!/^[A-Za-z0-9_-]{10,}$/.test(id)) throw new Error(\u0027INVALID_PDF_FILE_ID: \u0027+id);\n  if(seen.has(id)) continue;\n  seen.add(id);\n  out.push({\n    json:{\n      file_id:id,\n      file_name:typeof f===\u0027object\u0027?normalize(f.name):\u0027\u0027,\n      submission_id:data.submission_id??\u0027\u0027,\n      technician:tech,\n      enable_pdf:false\n    }\n  });\n}\nreturn out;"
-                                     },
-                      "id":  "a0643aef-6201-4ab8-9077-30effd50ba7e",
-                      "name":  "Split PDF IDs",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       3728,
-                                       592
-                                   ]
-                  },
-                  {
-                      "parameters":  {
-                                         "options":  {
-
-                                                     }
-                                     },
-                      "id":  "ef940467-3218-482b-bc4b-a9b2013077e8",
-                      "name":  "Process PDFs Sequentially",
-                      "type":  "n8n-nodes-base.splitInBatches",
-                      "typeVersion":  3,
-                      "position":  [
-                                       3952,
-                                       592
-                                   ],
-                      "notesInFlow":  true,
-                      "notes":  "Batch size 1; setiap PDF diproses sampai selesai sebelum PDF berikutnya."
-                  },
-                  {
-                      "parameters":  {
-                                         "operation":  "download",
-                                         "fileId":  {
-                                                        "__rl":  true,
-                                                        "mode":  "id",
-                                                        "value":  "={{ $json.file_id }}"
-                                                    },
-                                         "options":  {
-                                                         "binaryPropertyName":  "data"
-                                                     }
-                                     },
-                      "id":  "YOUR_GOOGLE_ID",
-                      "name":  "Download PDF",
-                      "type":  "n8n-nodes-base.googleDrive",
-                      "typeVersion":  3,
-                      "position":  [
-                                       4176,
-                                       512
-                                   ],
-                      "retryOnFail":  true,
-                      "maxTries":  3,
-                      "waitBetweenTries":  3000
-                  },
-                  {
-                      "parameters":  {
-                                         "resource":  "document",
-                                         "modelId":  {
-                                                         "__rl":  true,
-                                                         "value":  "models/gemini-3.5-flash",
-                                                         "mode":  "id"
-                                                     },
-                                         "text":  "You are a high-precision OCR extraction engine specialized in Indonesian Utility Provider electricity bills (Rincian Rekening Listrik PT Utility Provider Persero).\n\nExtract exactly these 12 fields from the document. Return ONLY a single raw valid JSON object (no markdown, no ```json codeblocks):\n- id_pelanggan: (string) 11-13 digit customer number from \u0027ID Pelanggan\u0027. Do NOT take NIK, NPWP, or Nomor Rekening.\n- nama_pelanggan: (string) Exact customer name from \u0027Nama Pelanggan\u0027.\n- jatuh_tempo_bulan: (string) Indonesian month name ONLY from \u0027Jatuh Tempo\u0027 (e.g. \u0027November\u0027).\n- jatuh_tempo_tahun: (integer) 4-digit year from \u0027Jatuh Tempo\u0027 (e.g. 2026).\n- total_tagihan: (integer) Pure electricity bill strictly from \u0027Total Tagihan**\u0027 before stamp duty (e.g. 143281261). Strip \u0027Rp\u0027, dots, spaces.\n- total_harus_dibayar: (integer) Final charge strictly from \u0027Total Yang Harus Dibayarkan*\u0027 after stamp duty (e.g. 143291261). Strip \u0027Rp\u0027, dots, spaces.\n- stand_akhir_lwbp: (string decimal) LWBP closing reading.\n- stand_akhir_wbp: (string decimal) WBP closing reading.\n- stand_awal_lwbp: (string decimal) LWBP opening reading.\n- stand_awal_wbp: (string decimal) WBP opening reading.\n- stand_akhir_kvarh: (string decimal) kVArh closing reading.\n- stand_awal_kvarh: (string decimal) kVArh opening reading.\n\nCRITICAL TABLE RULES FOR \u0027Rincian Tagihan Bulan Berjalan\u0027:\n1. ROW LAYOUT: Row 1 (TOP) is ALWAYS \u0027Stand Akhir\u0027. Row 2 (BOTTOM) is ALWAYS \u0027Stand Awal\u0027. DO NOT INVERT OR SWAP STAND AWAL AND STAND AKHIR!\n2. COLUMNS: Col 1 = LWBP, Col 2 = WBP, Col 3 = kVARh.\n3. NUMBER FORMAT: In Utility Provider bills, dots (.) are thousands separators and commas (,) are decimals. Convert all meter readings to numerical strings with a period (.) as decimal and NO thousand separators (e.g. \u002724.514,962\u0027 =\u003e \u002724514.962\u0027, \u00274.899,318\u0027 =\u003e \u00274899.318\u0027, \u00275.279,927\u0027 =\u003e \u00275279.927\u0027).",
-                                         "inputType":  "binary",
-                                         "options":  {
-                                                         "maxOutputTokens":  2048
-                                                     }
-                                     },
-                      "id":  "dfc34784-209a-4b89-950d-c52a6c4b1f38",
-                      "name":  "Gemini Extract Utility Provider",
-                      "type":  "@n8n/n8n-nodes-langchain.googleGemini",
-                      "typeVersion":  1,
-                      "position":  [
-                                       4400,
-                                       512
-                                   ],
-                      "retryOnFail":  true,
-                      "maxTries":  3,
-                      "waitBetweenTries":  5000
-                  },
-                  {
-                      "parameters":  {
-                                         "mode":  "runOnceForEachItem",
-                                         "jsCode":  "// v14.7: Robust Utility Provider OCR Extraction \u0026 Exact Math for Apps Script Matching\nconst source = $input.item.json || {};\nconst keys = [\n  \u0027id_pelanggan\u0027, \u0027nama_pelanggan\u0027, \u0027jatuh_tempo_bulan\u0027,\n  \u0027jatuh_tempo_tahun\u0027, \u0027total_tagihan\u0027, \u0027total_harus_dibayar\u0027,\n  \u0027stand_akhir_lwbp\u0027, \u0027stand_akhir_wbp\u0027,\n  \u0027stand_awal_lwbp\u0027, \u0027stand_awal_wbp\u0027,\n  \u0027stand_akhir_kvarh\u0027, \u0027stand_awal_kvarh\u0027\n];\nconst candidates = [];\nconst examined = new WeakSet();\nconst issues = [];\nconst priority = [\u0027text\u0027, \u0027output\u0027, \u0027response\u0027, \u0027result\u0027, \u0027content\u0027, \u0027parts\u0027, \u0027data\u0027, \u0027candidates\u0027, \u0027message\u0027, \u0027generations\u0027, \u0027choices\u0027, \u0027json\u0027];\n\nfunction parseEmbeddedJson(text) {\n  if (typeof text !== \u0027string\u0027) return null;\n  let clean = text.trim();\n  if (clean.startsWith(\u0027```\u0027)) {\n    clean = clean.replace(/^```(?:json)?\\s*/i, \u0027\u0027).replace(/\\s*```\\s*$/, \u0027\u0027).trim();\n  }\n  try { return JSON.parse(clean); } catch (e) {}\n  const start = clean.indexOf(\u0027{\u0027);\n  if (start \u003c 0) return null;\n  let depth = 0, quoted = false, slash = false;\n  for (let i = start; i \u003c clean.length; i++) {\n    const ch = clean[i];\n    if (quoted) {\n      if (slash) slash = false;\n      else if (ch === \u0027\\\\\u0027) slash = true;\n      else if (ch === \u0027\"\u0027) quoted = false;\n      continue;\n    }\n    if (ch === \u0027\"\u0027) quoted = true;\n    else if (ch === \u0027{\u0027) depth++;\n    else if (ch === \u0027}\u0027 \u0026\u0026 --depth === 0) {\n      try { return JSON.parse(clean.slice(start, i + 1)); } catch (e) { return null; }\n    }\n  }\n  return null;\n}\n\nfunction explore(node, path, depth) {\n  if (depth \u003e 10 || node === null || node === undefined) return;\n  if (typeof node === \u0027string\u0027) {\n    const parsed = parseEmbeddedJson(node);\n    if (parsed !== null) explore(parsed, path + \u0027 [JSON text]\u0027, depth + 1);\n    return;\n  }\n  if (typeof node !== \u0027object\u0027) return;\n  if (examined.has(node)) return;\n  examined.add(node);\n  if (Array.isArray(node)) {\n    for (let i = 0; i \u003c Math.min(node.length, 20); i++) explore(node[i], `${path}[${i}]`, depth + 1);\n    return;\n  }\n  const matches = keys.filter(k =\u003e Object.prototype.hasOwnProperty.call(node, k));\n  if (matches.length) candidates.push({ data: node, path, matched: matches.length });\n  for (const key of priority) {\n    if (Object.prototype.hasOwnProperty.call(node, key)) explore(node[key], `${path}.${key}`, depth + 1);\n  }\n  for (const [key, value] of Object.entries(node)) {\n    if (!priority.includes(key) \u0026\u0026 typeof value === \u0027object\u0027) explore(value, `${path}.${key}`, depth + 1);\n  }\n}\n\nexplore(source, \u0027$json\u0027, 0);\ncandidates.sort((a, b) =\u003e b.matched - a.matched);\nconst best = candidates[0] || null;\nconst extracted = best ? best.data : {};\nconst rec = {};\nfor (const k of keys) rec[k] = Object.prototype.hasOwnProperty.call(extracted, k) ? extracted[k] : null;\n\nif (!best) issues.push(\u0027Gemini response did not contain recognizable OCR JSON fields\u0027);\n\n// 1. Customer ID\nif (rec.id_pelanggan !== null) {\n  rec.id_pelanggan = String(rec.id_pelanggan).replace(/[^0-9]/g, \u0027\u0027);\n  if (!/^\\d{10,13}$/.test(rec.id_pelanggan)) issues.push(\u0027Invalid customer ID\u0027);\n} else issues.push(\u0027Missing id_pelanggan\u0027);\n\n// 2. Customer Name\nif (rec.nama_pelanggan !== null) rec.nama_pelanggan = String(rec.nama_pelanggan).trim();\nelse issues.push(\u0027Missing nama_pelanggan\u0027);\n\n// 3. Due Date\nif (rec.jatuh_tempo_tahun !== null) {\n  rec.jatuh_tempo_tahun = Number(String(rec.jatuh_tempo_tahun).replace(/[^0-9]/g, \u0027\u0027));\n  if (!Number.isInteger(rec.jatuh_tempo_tahun) || rec.jatuh_tempo_tahun \u003c 2000 || rec.jatuh_tempo_tahun \u003e 2100) issues.push(\u0027Invalid due year\u0027);\n} else issues.push(\u0027Missing jatuh_tempo_tahun\u0027);\n\nconst months = [\u0027Januari\u0027,\u0027Februari\u0027,\u0027Maret\u0027,\u0027April\u0027,\u0027Mei\u0027,\u0027Juni\u0027,\u0027Juli\u0027,\u0027Agustus\u0027,\u0027September\u0027,\u0027Oktober\u0027,\u0027November\u0027,\u0027Desember\u0027];\nconst alias = {jan:1,january:1,januari:1,feb:2,february:2,februari:2,mar:3,march:3,maret:3,apr:4,april:4,may:5,mei:5,jun:6,june:6,juni:6,jul:7,july:7,juli:7,aug:8,august:8,agustus:8,agu:8,sep:9,sept:9,september:9,oct:10,okt:10,oktober:10,nov:11,november:11,dec:12,des:12,desember:12};\nif (rec.jatuh_tempo_bulan !== null) {\n  const raw = String(rec.jatuh_tempo_bulan).trim().toLowerCase();\n  const index = /^\\d{1,2}$/.test(raw) ? Number(raw) : months.findIndex(m =\u003e m.toLowerCase() === raw) + 1 || alias[raw];\n  if (!Number.isInteger(index) || index \u003c 1 || index \u003e 12) issues.push(\u0027Invalid due month\u0027);\n  else rec.jatuh_tempo_bulan = months[index - 1];\n} else issues.push(\u0027Missing jatuh_tempo_bulan\u0027);\n\n// 4. Exact Utility Provider Bill Calculation (Bea materai Rp 10.000 hanya berlaku untuk tagihan \u003e Rp 5.000.000)\nconst cleanInt = v =\u003e v !== null \u0026\u0026 v !== undefined ? Number(String(v).replace(/[^0-9]/g, \u0027\u0027)) : NaN;\nrec.total_tagihan = cleanInt(rec.total_tagihan);\nrec.total_harus_dibayar = cleanInt(rec.total_harus_dibayar);\n\nif (!isNaN(rec.total_harus_dibayar) \u0026\u0026 (isNaN(rec.total_tagihan) || rec.total_tagihan === rec.total_harus_dibayar)) {\n  rec.total_tagihan = rec.total_harus_dibayar \u003e= 5010000 ? rec.total_harus_dibayar - 10000 : rec.total_harus_dibayar;\n}\nif (isNaN(rec.total_harus_dibayar) \u0026\u0026 !isNaN(rec.total_tagihan)) {\n  rec.total_harus_dibayar = rec.total_tagihan \u003e 5000000 ? rec.total_tagihan + 10000 : rec.total_tagihan;\n}\n\n// 5. Intelligent Meter Reading Sanitizer\nfunction sanitizeMeter(val) {\n  if (val === null || val === undefined) return null;\n  let s = String(val).trim().replace(/\\s+/g, \u0027\u0027);\n  if (!s) return null;\n  if (/^\\d{1,3}(\\.\\d{3})+(,\\d+)?$/.test(s)) s = s.replace(/\\./g, \u0027\u0027).replace(\u0027,\u0027, \u0027.\u0027);\n  else if (/^\\d{1,3}(,\\d{3})+(\\.\\d+)?$/.test(s)) s = s.replace(/,/g, \u0027\u0027);\n  else if (/^\\d+,\\d+$/.test(s)) s = s.replace(\u0027,\u0027, \u0027.\u0027);\n  return s;\n}\n\nfor (const k of keys.filter(k =\u003e k.startsWith(\u0027stand_\u0027))) {\n  rec[k] = sanitizeMeter(rec[k]);\n  if (rec[k] === null || !/^\\d+(\\.\\d+)?$/.test(rec[k])) issues.push(\u0027Invalid meter reading \u0027 + k);\n}\n\n// 6. Cross-Check: Stand Akhir vs Stand Awal\nconst meterPairs = [[\u0027stand_akhir_lwbp\u0027, \u0027stand_awal_lwbp\u0027], [\u0027stand_akhir_wbp\u0027, \u0027stand_awal_wbp\u0027], [\u0027stand_akhir_kvarh\u0027, \u0027stand_awal_kvarh\u0027]];\nlet invertedCount = 0;\nfor (const [akh, awl] of meterPairs) {\n  const a = parseFloat(rec[akh]), b = parseFloat(rec[awl]);\n  if (!isNaN(a) \u0026\u0026 !isNaN(b) \u0026\u0026 a \u003c b) invertedCount++;\n}\nif (invertedCount \u003e= 2) {\n  for (const [akh, awl] of meterPairs) {\n    const tmp = rec[akh]; rec[akh] = rec[awl]; rec[awl] = tmp;\n  }\n  rec._ocr_warning = \u0027AUTO_CORRECTED_INVERTED_STAND_TABLE_ROWS\u0027;\n}\n\n// 7. Inherit metadata safely\nlet meta = {};\ntry {\n  const seq = $(\u0027Process PDFs Sequentially\u0027).item.json || {};\n  const dl = $(\u0027Download PDF\u0027).item.json || {};\n  meta = {\n    file_id: seq.file_id || dl.id || dl.file_id,\n    file_name: seq.file_name || dl.name || dl.file_name,\n    submission_id: seq.submission_id || \u0027\u0027,\n    technician: seq.technician || \u0027\u0027\n  };\n} catch (e) {\n  issues.push(\u0027Unable to link source metadata: \u0027 + e.message);\n}\n\nreturn {\n  json: {\n    processed_at: new Date().toISOString(),\n    file_id: meta.file_id || null,\n    file_name: meta.file_name || null,\n    submission_id: meta.submission_id || null,\n    technician: meta.technician || null,\n    ocr_status: issues.length ? \u0027NEEDS_REVIEW\u0027 : \u0027VALID\u0027,\n    ...rec,\n    validation_errors: issues\n  }\n};"
-                                     },
-                      "id":  "cf928b9d-25af-4748-936e-97b2bdf99ad8",
-                      "name":  "Validate 11 Fields",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       4624,
-                                       512
-                                   ]
-                  },
-                  {
-                      "parameters":  {
-                                         "conditions":  {
-                                                            "options":  {
-                                                                            "caseSensitive":  true,
-                                                                            "leftValue":  "",
-                                                                            "typeValidation":  "strict",
-                                                                            "version":  2
-                                                                        },
-                                                            "combinator":  "and",
-                                                            "conditions":  [
-                                                                               {
-                                                                                   "id":  "ocr-valid-condition",
-                                                                                   "leftValue":  "={{ $json.ocr_status }}",
-                                                                                   "rightValue":  "VALID",
-                                                                                   "operator":  {
-                                                                                                    "type":  "string",
-                                                                                                    "operation":  "equals"
-                                                                                                }
-                                                                               }
-                                                                           ]
-                                                        },
-                                         "options":  {
-
-                                                     }
-                                     },
-                      "id":  "693fb752-1bdd-4a9d-9269-748a0e4231e6",
-                      "name":  "Only Valid OCR",
-                      "type":  "n8n-nodes-base.if",
-                      "typeVersion":  2.2,
-                      "position":  [
-                                       4848,
-                                       512
-                                   ]
-                  },
-                  {
-                      "parameters":  {
-                                         "operation":  "appendOrUpdate",
-                                         "documentId":  {
-                                                            "__rl":  true,
-                                                            "value":  "YOUR_GOOGLE_ID",
-                                                            "mode":  "id"
-                                                        },
-                                         "sheetName":  {
-                                                           "__rl":  true,
-                                                           "value":  "Utility Provider OCR Results",
-                                                           "mode":  "name"
-                                                       },
-                                         "columns":  {
-                                                         "mappingMode":  "defineBelow",
-                                                         "value":  {
-                                                                       "Timestamp OCR":  "={{ $json.processed_at }}",
-                                                                       "ID Pelanggan":  "={{ $json.id_pelanggan }}",
-                                                                       "Nama Pelanggan":  "={{ $json.nama_pelanggan }}",
-                                                                       "Bulan Jatuh Tempo":  "={{ $json.jatuh_tempo_bulan }}",
-                                                                       "Tahun Jatuh Tempo":  "={{ $json.jatuh_tempo_tahun }}",
-                                                                       "Total Harus Dibayar":  "={{ $json.total_tagihan }}",
-                                                                       "Stand Akhir LWBP":  "={{ $json.stand_akhir_lwbp }}",
-                                                                       "Stand Akhir WBP":  "={{ $json.stand_akhir_wbp }}",
-                                                                       "Stand Awal LWBP":  "={{ $json.stand_awal_lwbp }}",
-                                                                       "Stand Awal WBP":  "={{ $json.stand_awal_wbp }}",
-                                                                       "Stand Akhir kVArh":  "={{ $json.stand_akhir_kvarh }}",
-                                                                       "Stand Awal kVArh":  "={{ $json.stand_awal_kvarh }}",
-                                                                       "File ID":  "={{ $json.file_id }}",
-                                                                       "Status OCR":  "={{ $json.ocr_status }}"
-                                                                   },
-                                                         "matchingColumns":  [
-                                                                                 "File ID"
-                                                                             ],
-                                                         "schema":  [
-                                                                        {
-                                                                            "id":  "Timestamp OCR",
-                                                                            "displayName":  "Timestamp OCR",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        },
-                                                                        {
-                                                                            "id":  "ID Pelanggan",
-                                                                            "displayName":  "ID Pelanggan",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        },
-                                                                        {
-                                                                            "id":  "Nama Pelanggan",
-                                                                            "displayName":  "Nama Pelanggan",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        },
-                                                                        {
-                                                                            "id":  "Bulan Jatuh Tempo",
-                                                                            "displayName":  "Bulan Jatuh Tempo",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        },
-                                                                        {
-                                                                            "id":  "Tahun Jatuh Tempo",
-                                                                            "displayName":  "Tahun Jatuh Tempo",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        },
-                                                                        {
-                                                                            "id":  "Total Harus Dibayar",
-                                                                            "displayName":  "Total Harus Dibayar",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        },
-                                                                        {
-                                                                            "id":  "Stand Akhir LWBP",
-                                                                            "displayName":  "Stand Akhir LWBP",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        },
-                                                                        {
-                                                                            "id":  "Stand Akhir WBP",
-                                                                            "displayName":  "Stand Akhir WBP",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        },
-                                                                        {
-                                                                            "id":  "Stand Awal LWBP",
-                                                                            "displayName":  "Stand Awal LWBP",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        },
-                                                                        {
-                                                                            "id":  "Stand Awal WBP",
-                                                                            "displayName":  "Stand Awal WBP",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        },
-                                                                        {
-                                                                            "id":  "Stand Akhir kVArh",
-                                                                            "displayName":  "Stand Akhir kVArh",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        },
-                                                                        {
-                                                                            "id":  "Stand Awal kVArh",
-                                                                            "displayName":  "Stand Awal kVArh",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        },
-                                                                        {
-                                                                            "id":  "File ID",
-                                                                            "displayName":  "File ID",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        },
-                                                                        {
-                                                                            "id":  "Status OCR",
-                                                                            "displayName":  "Status OCR",
-                                                                            "required":  false,
-                                                                            "defaultMatch":  false,
-                                                                            "display":  true,
-                                                                            "type":  "string",
-                                                                            "canBeUsedToMatch":  true
-                                                                        }
-                                                                    ],
-                                                         "attemptToConvertTypes":  false,
-                                                         "convertFieldsToString":  false
-                                                     },
-                                         "options":  {
-                                                         "cellFormat":  "RAW"
-                                                     }
-                                     },
-                      "id":  "71d54976-73eb-4ee4-a92e-f8b572de69bd",
-                      "name":  "Append OCR to Form Spreadsheet",
-                      "type":  "n8n-nodes-base.googleSheets",
-                      "typeVersion":  4.5,
-                      "position":  [
-                                       5072,
-                                       416
-                                   ],
-                      "retryOnFail":  true,
-                      "maxTries":  3,
-                      "waitBetweenTries":  3000
-                  },
-                  {
-                      "parameters":  {
-                                         "method":  "POST",
-                                         "url":  "https://script.google.com/macros/s/YOUR_APPS_SCRIPT_DEPLOYMENT_ID/exec",
-                                         "sendBody":  true,
-                                         "specifyBody":  "json",
-                                         "jsonBody":  "={{ JSON.stringify({\n  secret: \"YOUR_REPORT_SECRET\",\n  action: \"create_report\",\n  customer_id: $(\u0027Validate 11 Fields\u0027).item.json.id_pelanggan || $json[\"ID Pelanggan\"],\n  due_month: $(\u0027Validate 11 Fields\u0027).item.json.jatuh_tempo_bulan || $json[\"Bulan Jatuh Tempo\"],\n  due_year: $(\u0027Validate 11 Fields\u0027).item.json.jatuh_tempo_tahun || $json[\"Tahun Jatuh Tempo\"],\n  amount: $(\u0027Validate 11 Fields\u0027).item.json.total_tagihan,\n  file_id: $(\u0027Validate 11 Fields\u0027).item.json.file_id || $json[\"File ID\"],\n  technician: $(\u0027Validate 11 Fields\u0027).item.json.technician || $(\u0027Process PDFs Sequentially\u0027).item.json.technician || \"\"\n}) }}",
-                                         "options":  {
-                                                         "redirect":  {
-                                                                          "redirect":  {
-                                                                                           "maxRedirects":  5
-                                                                                       }
-                                                                      },
-                                                         "timeout":  120000
-                                                     }
-                                     },
-                      "id":  "ec7448cb-6114-4467-b8d2-238df13b8e59",
-                      "name":  "Generate Utility Provider Report Auto Template",
-                      "type":  "n8n-nodes-base.httpRequest",
-                      "typeVersion":  4.2,
-                      "position":  [
-                                       5296,
-                                       416
-                                   ],
-                      "retryOnFail":  true,
-                      "notesInFlow":  true,
-                      "onError":  "continueRegularOutput",
-                      "notes":  "v14.7: Mengirimkan total_tagihan murni (Rp 143.281.261) ke sheet dan Apps Script.",
-                      "maxTries":  3,
-                      "waitBetweenTries":  5000
-                  },
-                  {
-                      "parameters":  {
-                                         "mode":  "runOnceForEachItem",
-                                         "jsCode":  "const raw = $input.item.json || {};\nlet body = raw;\nif (typeof raw.body === \u0027string\u0027) {\n  try { body = JSON.parse(raw.body); } catch (e) { body = { ok: false, error: \u0027NON_JSON_RESPONSE\u0027, raw: raw.body.slice(0, 500) }; }\n} else if (raw.body \u0026\u0026 typeof raw.body === \u0027object\u0027) {\n  body = raw.body;\n}\n\nconst validStatuses = [\u0027PENDING_REVIEW\u0027, \u0027WAITING_HISTORY\u0027];\nconst isSheetUrlValid = /^https:\\/\\/docs\\.google\\.com\\/spreadsheets\\/d\\//.test(body.sheet_url || \u0027\u0027);\n\nif (body.ok !== true || !validStatuses.includes(body.status) || !body.sheet_id || !isSheetUrlValid) {\n  return {\n    json: {\n      ok: false,\n      report_status: \u0027REPORT_CREATION_FAILED\u0027,\n      file_id: $(\u0027Validate 11 Fields\u0027).item.json.file_id,\n      customer_id: $(\u0027Validate 11 Fields\u0027).item.json.id_pelanggan,\n      technician: $(\u0027Validate 11 Fields\u0027).item.json.technician,\n      error_detail: JSON.stringify(body).slice(0, 1000)\n    }\n  };\n}\n\nreturn {\n  json: {\n    ok: true,\n    report_status: body.status,\n    file_id: body.file_id,\n    google_sheet_url: body.sheet_url,\n    customer_name: body.customer_name,\n    technician: body.technician,\n    comparison_ready: body.comparison_ready,\n    missing_periods: body.missing_periods || [],\n    warnings: body.warnings || [],\n    pdf_status: body.status === \u0027PENDING_REVIEW\u0027 ? \u0027WAITING_MANUAL_APPROVAL\u0027 : \u0027WAITING_HISTORY\u0027,\n    message: \u0027Google Sheets created: \u0027 + body.sheet_url\n  }\n};"
-                                     },
-                      "id":  "f5e8c130-804d-43b7-9a6e-a636a891707c",
-                      "name":  "Verify Utility Provider Report Links",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       5520,
-                                       416
-                                   ],
-                      "notesInFlow":  true,
-                      "notes":  "v14.3: Tidak menghentikan sisa antrean PDF jika 1 laporan gagal dibuat."
-                  },
-                  {
-                      "parameters":  {
-                                         "mode":  "runOnceForEachItem",
-                                         "jsCode":  "const item = $input.item.json || {};\nreturn {\n  json: {\n    processed_at: item.processed_at,\n    file_id: item.file_id,\n    file_name: item.file_name,\n    submission_id: item.submission_id,\n    technician: item.technician,\n    ocr_status: item.ocr_status,\n    validation_errors: (item.validation_errors || []).join(\u0027; \u0027),\n    raw_extracted: {\n      id_pelanggan: item.id_pelanggan,\n      nama_pelanggan: item.nama_pelanggan,\n      jatuh_tempo_bulan: item.jatuh_tempo_bulan,\n      jatuh_tempo_tahun: item.jatuh_tempo_tahun,\n      total_tagihan: item.total_tagihan,\n      total_harus_dibayar: item.total_harus_dibayar\n    }\n  }\n};"
-                                     },
-                      "id":  "063ff627-38c7-4959-b4a6-38b67b63c0c4",
-                      "name":  "Log OCR Needs Review",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       5520,
-                                       608
-                                   ],
-                      "notesInFlow":  true,
-                      "notes":  "Menampung PDF yang gagal validasi agar mudah dicek."
-                  },
-                  {
-                      "parameters":  {
-                                         "amount":  3
-                                     },
-                      "id":  "434f6b84-f4cc-456a-9e3f-a32d2ef5840a",
-                      "name":  "Pause Before Next PDF",
-                      "type":  "n8n-nodes-base.wait",
-                      "typeVersion":  1.1,
-                      "position":  [
-                                       5744,
-                                       608
-                                   ],
-                      "notesInFlow":  true,
-                      "webhookId":  "YOUR_WEBHOOK_ID",
-                      "notes":  "Jeda 3 detik setelah laporan atau review."
-                  }
-              ],
-    "tags":  [
-
-             ],
-    "description":  "Menerima file PDF tagihan Utility Provider dari Google Forms, mengekstrak 12 field via Gemini OCR, memvalidasi hasil, menyimpan ke Google Sheets tanpa duplikat, dan memicu pembuatan template laporan Utility Provider via Apps Script."
+{
+  "name": "Utility Bill Report (All Sites)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "YOUR_WEBHOOK_PATH_09",
+        "options": {}
+      },
+      "id": "8bda570d-fcaa-5b22-b593-387c9a62e48b",
+      "name": "Receive Google Forms Files",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// v14.7: validate technician at ingress and carry it through the PDF loop.\nconst incoming = $input.first().json;\nconst data = incoming.body ?? incoming;\nconst normalize = v => Array.isArray(v) ? String(v[0] ?? '').trim() : String(v ?? '').trim();\nconst fields = data.namedValues ?? data.named_values ?? data.form_response ?? data;\nconst tech = normalize(data.technician || data.nama_teknisi || data['Nama Teknisi'] || data['Nama teknisi'] || data['Technician'] || fields.technician || fields.nama_teknisi || fields['Nama Teknisi'] || fields['Nama teknisi'] || fields['Technician']);\nif (!tech) throw new Error('TECHNICIAN_MISSING_AT_WEBHOOK: Google Form sender must include Nama Teknisi in webhook JSON.');\nlet files = data.file_ids ?? data.files ?? [];\nif (typeof files === 'string') files = files.split(',').map(s=>s.trim()).filter(Boolean);\nif (!Array.isArray(files) || files.length===0) throw new Error('FILE_IDS_MISSING: Google Form webhook must send file_ids array');\nif (files.length>30) throw new Error('MAX_30_PDFS');\nconst seen=new Set(), out=[];\nfor(const f of files){\n  const id=normalize(typeof f==='object' ? (f.id ?? f.file_id) : f);\n  if(!/^[A-Za-z0-9_-]{10,}$/.test(id)) throw new Error('INVALID_PDF_FILE_ID: '+id);\n  if(seen.has(id)) continue;\n  seen.add(id);\n  out.push({\n    json:{\n      file_id:id,\n      file_name:typeof f==='object'?normalize(f.name):'',\n      submission_id:data.submission_id??'',\n      technician:tech,\n      enable_pdf:false\n    }\n  });\n}\nreturn out;"
+      },
+      "id": "523a4d1b-cf84-57cc-afa1-5472a81f0dd8",
+      "name": "Split PDF IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "6082e14d-079f-59b3-9758-a54cfc068e20",
+      "name": "Process PDFs Sequentially",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        608,
+        384
+      ],
+      "notesInFlow": true,
+      "notes": "Batch size 1; setiap PDF diproses sampai selesai sebelum PDF berikutnya."
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.file_id }}"
+        },
+        "options": {
+          "binaryPropertyName": "data"
+        }
+      },
+      "id": "fcd44700-4acc-546b-b2d6-40725cd2edf2",
+      "name": "Download PDF",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        880,
+        288
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash",
+          "mode": "id"
+        },
+        "text": "You are a high-precision OCR extraction engine specialized in Indonesian PLN electricity bills (Rincian Rekening Listrik PT PLN Persero).\n\nExtract exactly these 12 fields from the document. Return ONLY a single raw valid JSON object (no markdown, no ```json codeblocks):\n- id_pelanggan: (string) 11-13 digit customer number from 'ID Pelanggan'. Do NOT take NIK, NPWP, or Nomor Rekening.\n- nama_pelanggan: (string) Exact customer name from 'Nama Pelanggan'.\n- jatuh_tempo_bulan: (string) Indonesian month name ONLY from 'Jatuh Tempo' (e.g. 'November').\n- jatuh_tempo_tahun: (integer) 4-digit year from 'Jatuh Tempo' (e.g. 2026).\n- total_tagihan: (integer) Pure electricity bill strictly from 'Total Tagihan**' before stamp duty (e.g. YOUR_REFERENCE_01_ID). Strip 'Rp', dots, spaces.\n- total_harus_dibayar: (integer) Final charge strictly from 'Total Yang Harus Dibayarkan*' after stamp duty (e.g. YOUR_REFERENCE_02_ID). Strip 'Rp', dots, spaces.\n- stand_akhir_lwbp: (string decimal) LWBP closing reading.\n- stand_akhir_wbp: (string decimal) WBP closing reading.\n- stand_awal_lwbp: (string decimal) LWBP opening reading.\n- stand_awal_wbp: (string decimal) WBP opening reading.\n- stand_akhir_kvarh: (string decimal) kVArh closing reading.\n- stand_awal_kvarh: (string decimal) kVArh opening reading.\n\nCRITICAL TABLE RULES FOR 'Rincian Tagihan Bulan Berjalan':\n1. ROW LAYOUT: Row 1 (TOP) is ALWAYS 'Stand Akhir'. Row 2 (BOTTOM) is ALWAYS 'Stand Awal'. DO NOT INVERT OR SWAP STAND AWAL AND STAND AKHIR!\n2. COLUMNS: Col 1 = LWBP, Col 2 = WBP, Col 3 = kVARh.\n3. NUMBER FORMAT: In PLN bills, dots (.) are thousands separators and commas (,) are decimals. Convert all meter readings to numerical strings with a period (.) as decimal and NO thousand separators (e.g. '24.514,962' => '24514.962', '4.899,318' => '4899.318', '5.279,927' => '5279.927').",
+        "inputType": "binary",
+        "options": {
+          "maxOutputTokens": 2048
+        }
+      },
+      "id": "a62d58e2-b337-5c00-8ebd-d41bf706d28f",
+      "name": "Gemini Extract PLN",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        1168,
+        288
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// v14.7: Robust PLN OCR Extraction & Exact Math for Apps Script Matching\nconst source = $input.item.json || {};\nconst keys = [\n  'id_pelanggan', 'nama_pelanggan', 'jatuh_tempo_bulan',\n  'jatuh_tempo_tahun', 'total_tagihan', 'total_harus_dibayar',\n  'stand_akhir_lwbp', 'stand_akhir_wbp',\n  'stand_awal_lwbp', 'stand_awal_wbp',\n  'stand_akhir_kvarh', 'stand_awal_kvarh'\n];\nconst candidates = [];\nconst examined = new WeakSet();\nconst issues = [];\nconst priority = ['text', 'output', 'response', 'result', 'content', 'parts', 'data', 'candidates', 'message', 'generations', 'choices', 'json'];\n\nfunction parseEmbeddedJson(text) {\n  if (typeof text !== 'string') return null;\n  let clean = text.trim();\n  if (clean.startsWith('```')) {\n    clean = clean.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```\\s*$/, '').trim();\n  }\n  try { return JSON.parse(clean); } catch (e) {}\n  const start = clean.indexOf('{');\n  if (start < 0) return null;\n  let depth = 0, quoted = false, slash = false;\n  for (let i = start; i < clean.length; i++) {\n    const ch = clean[i];\n    if (quoted) {\n      if (slash) slash = false;\n      else if (ch === '\\\\') slash = true;\n      else if (ch === '\"') quoted = false;\n      continue;\n    }\n    if (ch === '\"') quoted = true;\n    else if (ch === '{') depth++;\n    else if (ch === '}' && --depth === 0) {\n      try { return JSON.parse(clean.slice(start, i + 1)); } catch (e) { return null; }\n    }\n  }\n  return null;\n}\n\nfunction explore(node, path, depth) {\n  if (depth > 10 || node === null || node === undefined) return;\n  if (typeof node === 'string') {\n    const parsed = parseEmbeddedJson(node);\n    if (parsed !== null) explore(parsed, path + ' [JSON text]', depth + 1);\n    return;\n  }\n  if (typeof node !== 'object') return;\n  if (examined.has(node)) return;\n  examined.add(node);\n  if (Array.isArray(node)) {\n    for (let i = 0; i < Math.min(node.length, 20); i++) explore(node[i], `${path}[${i}]`, depth + 1);\n    return;\n  }\n  const matches = keys.filter(k => Object.prototype.hasOwnProperty.call(node, k));\n  if (matches.length) candidates.push({ data: node, path, matched: matches.length });\n  for (const key of priority) {\n    if (Object.prototype.hasOwnProperty.call(node, key)) explore(node[key], `${path}.${key}`, depth + 1);\n  }\n  for (const [key, value] of Object.entries(node)) {\n    if (!priority.includes(key) && typeof value === 'object') explore(value, `${path}.${key}`, depth + 1);\n  }\n}\n\nexplore(source, '$json', 0);\ncandidates.sort((a, b) => b.matched - a.matched);\nconst best = candidates[0] || null;\nconst extracted = best ? best.data : {};\nconst rec = {};\nfor (const k of keys) rec[k] = Object.prototype.hasOwnProperty.call(extracted, k) ? extracted[k] : null;\n\nif (!best) issues.push('Gemini response did not contain recognizable OCR JSON fields');\n\n// 1. Customer ID\nif (rec.id_pelanggan !== null) {\n  rec.id_pelanggan = String(rec.id_pelanggan).replace(/[^0-9]/g, '');\n  if (!/^\\d{10,13}$/.test(rec.id_pelanggan)) issues.push('Invalid customer ID');\n} else issues.push('Missing id_pelanggan');\n\n// 2. Customer Name\nif (rec.nama_pelanggan !== null) rec.nama_pelanggan = String(rec.nama_pelanggan).trim();\nelse issues.push('Missing nama_pelanggan');\n\n// 3. Due Date\nif (rec.jatuh_tempo_tahun !== null) {\n  rec.jatuh_tempo_tahun = Number(String(rec.jatuh_tempo_tahun).replace(/[^0-9]/g, ''));\n  if (!Number.isInteger(rec.jatuh_tempo_tahun) || rec.jatuh_tempo_tahun < 2000 || rec.jatuh_tempo_tahun > 2100) issues.push('Invalid due year');\n} else issues.push('Missing jatuh_tempo_tahun');\n\nconst months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];\nconst alias = {jan:1,january:1,januari:1,feb:2,february:2,februari:2,mar:3,march:3,maret:3,apr:4,april:4,may:5,mei:5,jun:6,june:6,juni:6,jul:7,july:7,juli:7,aug:8,august:8,agustus:8,agu:8,sep:9,sept:9,september:9,oct:10,okt:10,oktober:10,nov:11,november:11,dec:12,des:12,desember:12};\nif (rec.jatuh_tempo_bulan !== null) {\n  const raw = String(rec.jatuh_tempo_bulan).trim().toLowerCase();\n  const index = /^\\d{1,2}$/.test(raw) ? Number(raw) : months.findIndex(m => m.toLowerCase() === raw) + 1 || alias[raw];\n  if (!Number.isInteger(index) || index < 1 || index > 12) issues.push('Invalid due month');\n  else rec.jatuh_tempo_bulan = months[index - 1];\n} else issues.push('Missing jatuh_tempo_bulan');\n\n// 4. Exact PLN Bill Calculation (Bea materai Rp 10.000 hanya berlaku untuk tagihan > Rp 5.000.000)\nconst cleanInt = v => v !== null && v !== undefined ? Number(String(v).replace(/[^0-9]/g, '')) : NaN;\nrec.total_tagihan = cleanInt(rec.total_tagihan);\nrec.total_harus_dibayar = cleanInt(rec.total_harus_dibayar);\n\nif (!isNaN(rec.total_harus_dibayar) && (isNaN(rec.total_tagihan) || rec.total_tagihan === rec.total_harus_dibayar)) {\n  rec.total_tagihan = rec.total_harus_dibayar >= 5010000 ? rec.total_harus_dibayar - 10000 : rec.total_harus_dibayar;\n}\nif (isNaN(rec.total_harus_dibayar) && !isNaN(rec.total_tagihan)) {\n  rec.total_harus_dibayar = rec.total_tagihan > 5000000 ? rec.total_tagihan + 10000 : rec.total_tagihan;\n}\n\n// 5. Intelligent Meter Reading Sanitizer\nfunction sanitizeMeter(val) {\n  if (val === null || val === undefined) return null;\n  let s = String(val).trim().replace(/\\s+/g, '');\n  if (!s) return null;\n  if (/^\\d{1,3}(\\.\\d{3})+(,\\d+)?$/.test(s)) s = s.replace(/\\./g, '').replace(',', '.');\n  else if (/^\\d{1,3}(,\\d{3})+(\\.\\d+)?$/.test(s)) s = s.replace(/,/g, '');\n  else if (/^\\d+,\\d+$/.test(s)) s = s.replace(',', '.');\n  return s;\n}\n\nfor (const k of keys.filter(k => k.startsWith('stand_'))) {\n  rec[k] = sanitizeMeter(rec[k]);\n  if (rec[k] === null || !/^\\d+(\\.\\d+)?$/.test(rec[k])) issues.push('Invalid meter reading ' + k);\n}\n\n// 6. Cross-Check: Stand Akhir vs Stand Awal\nconst meterPairs = [['stand_akhir_lwbp', 'stand_awal_lwbp'], ['stand_akhir_wbp', 'stand_awal_wbp'], ['stand_akhir_kvarh', 'stand_awal_kvarh']];\nlet invertedCount = 0;\nfor (const [akh, awl] of meterPairs) {\n  const a = parseFloat(rec[akh]), b = parseFloat(rec[awl]);\n  if (!isNaN(a) && !isNaN(b) && a < b) invertedCount++;\n}\nif (invertedCount >= 2) {\n  for (const [akh, awl] of meterPairs) {\n    const tmp = rec[akh]; rec[akh] = rec[awl]; rec[awl] = tmp;\n  }\n  rec._ocr_warning = 'AUTO_CORRECTED_INVERTED_STAND_TABLE_ROWS';\n}\n\n// 7. Inherit metadata safely\nlet meta = {};\ntry {\n  const seq = $('Process PDFs Sequentially').item.json || {};\n  const dl = $('Download PDF').item.json || {};\n  meta = {\n    file_id: seq.file_id || dl.id || dl.file_id,\n    file_name: seq.file_name || dl.name || dl.file_name,\n    submission_id: seq.submission_id || '',\n    technician: seq.technician || ''\n  };\n} catch (e) {\n  issues.push('Unable to link source metadata: ' + e.message);\n}\n\nreturn {\n  json: {\n    processed_at: new Date().toISOString(),\n    file_id: meta.file_id || null,\n    file_name: meta.file_name || null,\n    submission_id: meta.submission_id || null,\n    technician: meta.technician || null,\n    ocr_status: issues.length ? 'NEEDS_REVIEW' : 'VALID',\n    ...rec,\n    validation_errors: issues\n  }\n};"
+      },
+      "id": "57004851-5d75-5fdb-99c3-8b52fae0820a",
+      "name": "Validate 11 Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "ocr-valid-condition",
+              "leftValue": "={{ $json.ocr_status }}",
+              "rightValue": "VALID",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "25252a29-2d2b-5823-963b-6990e910b0ee",
+      "name": "Only Valid OCR",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1712,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_DRIVE_47_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "PLN OCR Results",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp OCR": "={{ $json.processed_at }}",
+            "ID Pelanggan": "={{ $json.id_pelanggan }}",
+            "Nama Pelanggan": "={{ $json.nama_pelanggan }}",
+            "Bulan Jatuh Tempo": "={{ $json.jatuh_tempo_bulan }}",
+            "Tahun Jatuh Tempo": "={{ $json.jatuh_tempo_tahun }}",
+            "Total Harus Dibayar": "={{ $json.total_tagihan }}",
+            "Stand Akhir LWBP": "={{ $json.stand_akhir_lwbp }}",
+            "Stand Akhir WBP": "={{ $json.stand_akhir_wbp }}",
+            "Stand Awal LWBP": "={{ $json.stand_awal_lwbp }}",
+            "Stand Awal WBP": "={{ $json.stand_awal_wbp }}",
+            "Stand Akhir kVArh": "={{ $json.stand_akhir_kvarh }}",
+            "Stand Awal kVArh": "={{ $json.stand_awal_kvarh }}",
+            "File ID": "={{ $json.file_id }}",
+            "Status OCR": "={{ $json.ocr_status }}"
+          },
+          "matchingColumns": [
+            "File ID"
+          ],
+          "schema": [
+            {
+              "id": "Timestamp OCR",
+              "displayName": "Timestamp OCR",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ID Pelanggan",
+              "displayName": "ID Pelanggan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Nama Pelanggan",
+              "displayName": "Nama Pelanggan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Bulan Jatuh Tempo",
+              "displayName": "Bulan Jatuh Tempo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Tahun Jatuh Tempo",
+              "displayName": "Tahun Jatuh Tempo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total Harus Dibayar",
+              "displayName": "Total Harus Dibayar",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Stand Akhir LWBP",
+              "displayName": "Stand Akhir LWBP",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Stand Akhir WBP",
+              "displayName": "Stand Akhir WBP",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Stand Awal LWBP",
+              "displayName": "Stand Awal LWBP",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Stand Awal WBP",
+              "displayName": "Stand Awal WBP",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Stand Akhir kVArh",
+              "displayName": "Stand Akhir kVArh",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Stand Awal kVArh",
+              "displayName": "Stand Awal kVArh",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "File ID",
+              "displayName": "File ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status OCR",
+              "displayName": "Status OCR",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "c7b0c7f7-4869-5d09-9828-a90b5c38a3db",
+      "name": "Append OCR to Form Spreadsheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1984,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID_09/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  secret: \"YOUR_SHARED_SECRET\",\n  action: \"create_report\",\n  customer_id: $('Validate 11 Fields').item.json.id_pelanggan || $json[\"ID Pelanggan\"],\n  due_month: $('Validate 11 Fields').item.json.jatuh_tempo_bulan || $json[\"Bulan Jatuh Tempo\"],\n  due_year: $('Validate 11 Fields').item.json.jatuh_tempo_tahun || $json[\"Tahun Jatuh Tempo\"],\n  amount: $('Validate 11 Fields').item.json.total_tagihan,\n  file_id: $('Validate 11 Fields').item.json.file_id || $json[\"File ID\"],\n  technician: $('Validate 11 Fields').item.json.technician || $('Process PDFs Sequentially').item.json.technician || \"\"\n}) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "fad2e36a-dc77-55aa-b104-051761e9add7",
+      "name": "Generate PLN Report Auto Template",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2256,
+        160
+      ],
+      "retryOnFail": true,
+      "notesInFlow": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "notes": "v14.7: Mengirimkan total_tagihan murni (Rp 143.281.261) ke sheet dan Apps Script."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const raw = $input.item.json || {};\nlet body = raw;\nif (typeof raw.body === 'string') {\n  try { body = JSON.parse(raw.body); } catch (e) { body = { ok: false, error: 'NON_JSON_RESPONSE', raw: raw.body.slice(0, 500) }; }\n} else if (raw.body && typeof raw.body === 'object') {\n  body = raw.body;\n}\n\nconst validStatuses = ['PENDING_REVIEW', 'WAITING_HISTORY'];\nconst isSheetUrlValid = /^https:\\/\\/docs\\.google\\.com\\/spreadsheets\\/d\\//.test(body.sheet_url || '');\n\nif (body.ok !== true || !validStatuses.includes(body.status) || !body.sheet_id || !isSheetUrlValid) {\n  return {\n    json: {\n      ok: false,\n      report_status: 'REPORT_CREATION_FAILED',\n      file_id: $('Validate 11 Fields').item.json.file_id,\n      customer_id: $('Validate 11 Fields').item.json.id_pelanggan,\n      technician: $('Validate 11 Fields').item.json.technician,\n      error_detail: JSON.stringify(body).slice(0, 1000)\n    }\n  };\n}\n\nreturn {\n  json: {\n    ok: true,\n    report_status: body.status,\n    file_id: body.file_id,\n    google_sheet_url: body.sheet_url,\n    customer_name: body.customer_name,\n    technician: body.technician,\n    comparison_ready: body.comparison_ready,\n    missing_periods: body.missing_periods || [],\n    warnings: body.warnings || [],\n    pdf_status: body.status === 'PENDING_REVIEW' ? 'WAITING_MANUAL_APPROVAL' : 'WAITING_HISTORY',\n    message: 'Google Sheets created: ' + body.sheet_url\n  }\n};"
+      },
+      "id": "8bded3c6-c4cb-54f3-a84e-fbd0a079047d",
+      "name": "Verify PLN Report Links",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2544,
+        160
+      ],
+      "notesInFlow": true,
+      "notes": "v14.3: Tidak menghentikan sisa antrean PDF jika 1 laporan gagal dibuat."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $input.item.json || {};\nreturn {\n  json: {\n    processed_at: item.processed_at,\n    file_id: item.file_id,\n    file_name: item.file_name,\n    submission_id: item.submission_id,\n    technician: item.technician,\n    ocr_status: item.ocr_status,\n    validation_errors: (item.validation_errors || []).join('; '),\n    raw_extracted: {\n      id_pelanggan: item.id_pelanggan,\n      nama_pelanggan: item.nama_pelanggan,\n      jatuh_tempo_bulan: item.jatuh_tempo_bulan,\n      jatuh_tempo_tahun: item.jatuh_tempo_tahun,\n      total_tagihan: item.total_tagihan,\n      total_harus_dibayar: item.total_harus_dibayar\n    }\n  }\n};"
+      },
+      "id": "bc480ded-974e-54ce-82d3-06323983fbb8",
+      "name": "Log OCR Needs Review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2544,
+        400
+      ],
+      "notesInFlow": true,
+      "notes": "Menampung PDF yang gagal validasi agar mudah dicek."
+    },
+    {
+      "parameters": {
+        "amount": 3
+      },
+      "id": "0e30c138-7e1b-5efc-ad62-b78dbf02a7d7",
+      "name": "Pause Before Next PDF",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2816,
+        400
+      ],
+      "notesInFlow": true,
+      "notes": "Jeda 3 detik setelah laporan atau review."
+    },
+    {
+      "id": "75b019ba-7382-5372-b55c-4386fb21d275",
+      "name": "Rekap hasil batch PLN",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        48
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const results = $input.all();\nconst failed = results.filter(item => item.json.report_status === 'REPORT_CREATION_FAILED');\nconst review = results.filter(item => !item.json.report_status);\nif (failed.length) {\n  const ids = failed.map(item => item.json.file_id || 'unknown');\n  throw new Error('PLN: ' + failed.length + '/' + results.length +\n    ' laporan gagal dibuat. File ID: ' + ids.join(', ') +\n    '. Perlu tinjauan OCR: ' + review.length);\n}\nreturn [{json: {\n  total: results.length,\n  reports: results.length - review.length,\n  review: review.length,\n  results: results.map(item => item.json)\n}}];"
+      }
+    },
+    {
+      "id": "e0f16cb3-aa23-5db4-97fe-dfe2ccaa814e",
+      "name": "Panduan teknisi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -432
+      ],
+      "parameters": {
+        "width": 464,
+        "height": 320,
+        "color": 5,
+        "content": "## Laporan PLN All Site\n\nGoogle Forms → unduh PDF → OCR → catat data → buat laporan PLN.\n\n**Pemeriksaan hasil**\n\nPeriksa Rekap hasil batch PLN dan tautan Sheet untuk setiap pelanggan."
+      }
+    },
+    {
+      "id": "3ac2c3f7-389c-5050-8338-8ba87d64de09",
+      "name": "Lokasi konfigurasi akses",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        432,
+        -432
+      ],
+      "parameters": {
+        "width": 688,
+        "height": 320,
+        "color": 3,
+        "content": "## Token, secret dan credential\n\n- `Generate PLN Report Auto Template` → JSON Body → `secret` sesuai Apps Script.\n- Node Gemini → Credential → Google Gemini API → `API Key`.\n- `Download PDF` dan `Append OCR to Form Spreadsheet` → Credential OAuth2 Drive dan Sheets.\n\n**Handover** · Berikan akses melalui pengelola sandi. Jangan tulis nilai rahasia di catatan ini."
+      }
+    },
+    {
+      "id": "4f1985d5-1c4e-58d9-a19d-ec9cfd8ce3ab",
+      "name": "Telegram — Monitoring Sukses",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1216,
+        48
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ [($json.review ? '⚠️ PERLU REVIEW' : '✅ BERHASIL') + ' · ' + $workflow.name, 'Laporan siap · ' + ($json.reports ?? 0), 'OCR perlu tinjauan · ' + ($json.review ?? 0), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join('\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Receive Google Forms Files": {
+      "main": [
+        [
+          {
+            "node": "Split PDF IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split PDF IDs": {
+      "main": [
+        [
+          {
+            "node": "Process PDFs Sequentially",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process PDFs Sequentially": {
+      "main": [
+        [
+          {
+            "node": "Rekap hasil batch PLN",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download PDF": {
+      "main": [
+        [
+          {
+            "node": "Gemini Extract PLN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Extract PLN": {
+      "main": [
+        [
+          {
+            "node": "Validate 11 Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate 11 Fields": {
+      "main": [
+        [
+          {
+            "node": "Only Valid OCR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only Valid OCR": {
+      "main": [
+        [
+          {
+            "node": "Append OCR to Form Spreadsheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log OCR Needs Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append OCR to Form Spreadsheet": {
+      "main": [
+        [
+          {
+            "node": "Generate PLN Report Auto Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate PLN Report Auto Template": {
+      "main": [
+        [
+          {
+            "node": "Verify PLN Report Links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify PLN Report Links": {
+      "main": [
+        [
+          {
+            "node": "Pause Before Next PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log OCR Needs Review": {
+      "main": [
+        [
+          {
+            "node": "Pause Before Next PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pause Before Next PDF": {
+      "main": [
+        [
+          {
+            "node": "Process PDFs Sequentially",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rekap hasil batch PLN": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Sukses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID"
+  },
+  "nodeGroups": [
+    {
+      "id": "2cd71e0a-84f8-56c3-a73f-5b848a93fe82",
+      "name": "Loop Ekstraksi & Simpan PLN",
+      "nodeIds": [
+        "6082e14d-079f-59b3-9758-a54cfc068e20",
+        "fcd44700-4acc-546b-b2d6-40725cd2edf2",
+        "a62d58e2-b337-5c00-8ebd-d41bf706d28f",
+        "57004851-5d75-5fdb-99c3-8b52fae0820a",
+        "25252a29-2d2b-5823-963b-6990e910b0ee",
+        "c7b0c7f7-4869-5d09-9828-a90b5c38a3db",
+        "fad2e36a-dc77-55aa-b104-051761e9add7",
+        "8bded3c6-c4cb-54f3-a84e-fbd0a079047d",
+        "bc480ded-974e-54ce-82d3-06323983fbb8",
+        "0e30c138-7e1b-5efc-ad62-b78dbf02a7d7"
+      ]
+    }
+  ]
 }
-
