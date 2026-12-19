@@ -1,4 +1,4 @@
-﻿# Telemetry Workflow Automation
+# Telemetry Workflow Automation
 
 ![n8n](https://img.shields.io/badge/n8n-workflows-EA4B71) ![Apps Script](https://img.shields.io/badge/Google-Apps%20Script-4285F4) ![FastAPI](https://img.shields.io/badge/Python-FastAPI-009688) ![AWS](https://img.shields.io/badge/AWS-EC2-FF9900) ![NGINX](https://img.shields.io/badge/NGINX-reverse%20proxy-009639)
 
@@ -18,10 +18,11 @@ Automation for field telemetry and maintenance operations: collecting meter read
 3. [Google Apps Script modules](#google-apps-script-modules)
 4. [Standalone Python service](#standalone-python-service)
 5. [AWS EC2 and NGINX setup](#aws-ec2-and-nginx-setup)
-6. [Repository structure](#repository-structure)
-7. [Getting started](#getting-started)
-8. [Testing](#testing)
-9. [Security](#security)
+6. [Cloud database mini project](#cloud-database-mini-project)
+7. [Repository structure](#repository-structure)
+8. [Getting started](#getting-started)
+9. [Testing](#testing)
+10. [Security](#security)
 
 ---
 
@@ -198,6 +199,15 @@ sudo ufw status
 ```
 
 Verified: `nginx.service` is enabled and running, NGINX listens on `0.0.0.0:80` and `[::]:80`, UFW is inactive, and the public test page loads.
+
+
+---
+
+## Cloud database mini project
+
+[`projects/mini-project-1-rds-mysql/`](projects/mini-project-1-rds-mysql/) contains a sanitized Amazon RDS MySQL lab project. It documents database creation, application access control, automated backups, restore verification, and resource cleanup. The project includes a reusable [`schema.sql`](projects/mini-project-1-rds-mysql/schema.sql) and a backup runbook.
+
+All AWS identifiers, endpoints, IP addresses, usernames, passwords, and snapshot names are placeholders. Fill them in privately during setup and keep credentials in AWS Secrets Manager or another secret store.
 
 ---
 
