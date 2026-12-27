@@ -75,8 +75,8 @@ The 25 workflows live in [`n8n-workflows/`](n8n-workflows/). They are exports of
 |---|------|--------------|
 | 01 | `01-master-metering-builder.json` | Builds the monthly master metering spreadsheet from a template (Site A). Works out the number of weeks (4 or 5) and the template to use. |
 | 15 | `15-master-metering-builder-site-b.json` | Builds the monthly master metering spreadsheet from a template (Site B). |
-| 04 | `04-daily-operations-report.json` | Processes Site A receipts, requests Telegram approval and assembles PDF reports. |
-| 25 | `25-daily-operations-report-site-b.json` | Runs the receipt and approval flow for Site B. |
+| 04 | `04-daily-operations-report.json` | Processes Site A receipts with Telegram approval, hybrid Google Drive v3 / Sheets API v4 PDF & stamped-receipt uploads, `/cek_dobel` MD5 pre-fetch, interactive audit-failure decisions and anti-duplicate export lock. |
+| 25 | `25-daily-operations-report-site-b.json` | Processes Site B receipts with Telegram approval, hybrid Google Drive v3 / Sheets API v4 PDF & stamped-receipt uploads, `/cek_dobel` MD5 pre-fetch, interactive audit-failure decisions and anti-duplicate export lock. |
 | 21 | `21-generator-master-builder-site-a.json` | Builds the Site A generator master spreadsheet. |
 | 05 | `05-cleaning-report-sites-c-d.json` | Generates cleaning reports for Sites C and D from form submissions. |
 | 08 | `08-routine-visit-report-sites-c-d.json` | Generates routine site visit reports as PDF through the Google Docs API. |
