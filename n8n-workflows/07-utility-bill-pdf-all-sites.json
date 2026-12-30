@@ -3,463 +3,1375 @@
   "active": false,
   "nodes": [
     {
+      "id": "f9ef66dd-9290-44d2-9b08-47f4477c95e6",
+      "name": "Webhook: PLN Finalize V2",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        96
+      ],
       "parameters": {
         "httpMethod": "POST",
         "path": "YOUR_WEBHOOK_PATH_07",
+        "authentication": "headerAuth",
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "56c01092-6417-5bb1-ad04-224f44b93a76",
-      "name": "Finalize Webhook1",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
+      "notes": "Buat credential Header Auth baru (Judul: PLN Finalize Webhook Auth, Name: X-PLN-Secret) lalu pilih di node ini sebelum publish."
+    },
+    {
+      "id": "d588c741-e110-4f7f-b770-24e4c948a46c",
+      "name": "Validate Webhook Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
       "position": [
-        0,
+        224,
+        96
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "file_id",
+              "name": "file_id",
+              "type": "string",
+              "value": "={{ String(($json.body ?? $json).file_id || ($json.body ?? $json).sheet_id || '').trim() }}"
+            },
+            {
+              "id": "valid",
+              "name": "valid",
+              "type": "boolean",
+              "value": "={{ Boolean(String(($json.body ?? $json).file_id || ($json.body ?? $json).sheet_id || '').trim().length >= 10) }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5e4d8722-71c1-420a-b559-c043c0c0999e",
+      "name": "Is Webhook Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.valid === true) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "57fa0d06-7104-4f1d-89ae-375c43600302",
+      "name": "Respond 400 Invalid Payload",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
         0
-      ]
-    },
-    {
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "const input = $json;\nconst body = input.body || input;\n\nconst EXPECTED_TOKEN =\n  'YOUR_SHARED_SECRET';\n\nif (String(body.token || '') !== EXPECTED_TOKEN) {\n  throw new Error('UNAUTHORIZED_FINALIZATION: Token finalisasi tidak valid');\n}\n\n// Mendukung file_id maupun spreadsheet_id dari Google Apps Script v15.8\nconst fileId = String(body.file_id || body.spreadsheet_id || '').trim();\n\nif (!/^[A-Za-z0-9_-]{15,}$/.test(fileId)) {\n  throw new Error('INVALID_REPORT_FILE_ID: ID spreadsheet tidak valid (' + fileId + ')');\n}\n\nreturn {\n  json: {\n    authorized: true,\n    file_id: fileId,\n    action: 'finalize_pdf'\n  }\n};"
-      },
-      "id": "d0c59a04-f78d-5d3e-8259-ff90c35b6f36",
-      "name": "Verify Finalization Token1",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        336,
-        160
       ],
-      "onError": "continueErrorOutput"
-    },
-    {
       "parameters": {
-        "method": "POST",
-        "url": "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID_07/exec",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  secret: 'YOUR_SHARED_SECRET',\n  action: 'prepare_pdf',\n  file_id: $json.file_id\n}) }}",
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, status: 'FAILED', error: 'validation_error', message: 'file_id wajib diisi.' } }}",
         "options": {
-          "timeout": 120000
+          "responseCode": 400
         }
-      },
-      "id": "31fedc40-33e0-51bb-89e3-676d39afc383",
-      "name": "Prepare Reviewed PDF1",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        608,
-        160
-      ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000,
-      "onError": "continueErrorOutput"
+      }
     },
     {
-      "parameters": {
-        "jsCode": "// Ambil data output dari node sebelumnya (Prepare Reviewed PDF1)\nconst raw = $input.first().json || {};\nlet p = raw.body ?? raw;\n\nif (typeof p === 'string') {\n  try {\n    p = JSON.parse(p);\n  } catch (e) {\n    throw new Error('APPS_SCRIPT_NON_JSON_RESPONSE: ' + p.slice(0, 400));\n  }\n}\n\nif (p.ok !== true || p.status !== 'PREPARED') {\n  throw new Error('PREPARE_FAILED: ' + JSON.stringify(p).slice(0, 1000));\n}\n\nconst tnId = String(p.tn_pdf_file_id || '').trim();\nconst compId = String(p.comparison_pdf_file_id || '').trim();\nconst hitungId = String(p.hitung_pdf_file_id || '').trim();\nconst invoiceId = String(p.original_pdf_file_id || p.source_file_id || '').trim();\nconst folderId = String(p.output_folder_id || '').trim();\nconst reportFileId = String(p.file_id || '').trim();\n\nif (!tnId || !compId || !reportFileId || !folderId) {\n  throw new Error('PDF_INPUTS_OR_METADATA_MISSING: ' + JSON.stringify(p).slice(0, 1000));\n}\n\nconst filename = String(p.final_pdf_name || 'PLN_FINAL_REPORT.pdf')\n  .replace(/\\.pdf$/i, '')\n  .replace(/[\\\\/:*?\"<>|]/g, '_') + '.pdf';\n\nconst items = [\n  {\n    json: {\n      order: 1,\n      type: 'TN',\n      file_id: tnId,\n      report_file_id: reportFileId,\n      customer_id: p.customer_id,\n      final_pdf_name: filename,\n      output_folder_id: folderId\n    }\n  },\n  {\n    json: {\n      order: 2,\n      type: 'COMPARISON',\n      file_id: compId,\n      report_file_id: reportFileId,\n      customer_id: p.customer_id,\n      final_pdf_name: filename,\n      output_folder_id: folderId\n    }\n  }\n];\n\nlet nextOrder = 3;\nif (hitungId) {\n  items.push({\n    json: {\n      order: nextOrder++,\n      type: 'HITUNG',\n      file_id: hitungId,\n      report_file_id: reportFileId,\n      customer_id: p.customer_id,\n      final_pdf_name: filename,\n      output_folder_id: folderId\n    }\n  });\n}\n\n// Tambahkan Invoice PLN asli jika tersedia (menjadi 4 halaman untuk CUSTOMER_B)\nif (invoiceId) {\n  items.push({\n    json: {\n      order: nextOrder,\n      type: 'INVOICE',\n      file_id: invoiceId,\n      report_file_id: reportFileId,\n      customer_id: p.customer_id,\n      final_pdf_name: filename,\n      output_folder_id: folderId\n    }\n  });\n}\n\nreturn items;"
-      },
-      "id": "0b5d4c08-4781-5a80-bec6-c375d530ae19",
-      "name": "Prepare Download Items",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "d798b0e6-fb9c-4292-9997-367be560617b",
+      "name": "Finalize PLN PDF (Webhook)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
       "position": [
-        880,
-        160
+        672,
+        192
       ],
-      "onError": "continueErrorOutput"
-    },
-    {
       "parameters": {
-        "operation": "download",
-        "fileId": {
-          "__rl": true,
-          "value": "={{ $json.file_id }}",
-          "mode": "id"
-        },
-        "options": {
-          "binaryPropertyName": "data"
-        }
-      },
-      "id": "YOUR_DRIVE_42_ID",
-      "name": "Download PDF Files",
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
-      "position": [
-        1168,
-        160
-      ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000,
-      "onError": "continueErrorOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "let PDFDocument;\ntry {\n  const pdflib = require('pdf-lib');\n  PDFDocument = pdflib.PDFDocument;\n} catch (err) {\n  throw new Error('MODULE_PDF_LIB_NOT_FOUND: ' + err.message);\n}\n\nconst items = $input.all();\nif (!items || items.length === 0) {\n  throw new Error('NO_PDF_ITEMS_RECEIVED');\n}\n\n// 1. Urutkan: 1. TN, 2. COMPARISON, 3. HITUNG (jika ada), 4. INVOICE\nitems.sort((a, b) => (Number(a.json.order) || 0) - (Number(b.json.order) || 0));\n\nif (items.length < 2) {\n  throw new Error(`Diharapkan minimal 2 PDF (TN dan COMPARISON), menerima ${items.length} item.`);\n}\n\nconst mergedPdf = await PDFDocument.create();\n\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  const itemType = String(item.json.type || '').toUpperCase();\n  const buffer = await this.helpers.getBinaryDataBuffer(i, 'data');\n  \n  if (!buffer || buffer.length < 50 || buffer.subarray(0, 5).toString() !== '%PDF-') {\n    throw new Error(`INVALID_PDF_BUFFER: Dokumen \"${itemType}\" bukan file PDF valid.`);\n  }\n\n  const sourcePdf = await PDFDocument.load(buffer, { ignoreEncryption: true });\n  const indices = sourcePdf.getPageIndices();\n\n  // Untuk sheet internal (TN, COMPARISON, HITUNG): kunci hanya 1 halaman\n  if ((itemType === 'TN' || itemType === 'COMPARISON' || itemType === 'HITUNG') && indices.length > 1) {\n    indices.length = 1;\n  }\n\n  const copiedPages = await mergedPdf.copyPages(sourcePdf, indices);\n  copiedPages.forEach((page) => mergedPdf.addPage(page));\n}\n\n// Simpan PDF yang sudah bersih dari lembar instruksi\nconst mergedPdfBytes = await mergedPdf.save();\nconst meta = items[0].json;\nconst finalFilename = meta.final_pdf_name || 'PLN_FINAL_REPORT.pdf';\n\nconst binaryData = await this.helpers.prepareBinaryData(\n  Buffer.from(mergedPdfBytes),\n  finalFilename,\n  'application/pdf'\n);\n\nreturn [{\n  json: {\n    file_id: meta.report_file_id || meta.file_id,\n    customer_id: meta.customer_id,\n    final_pdf_name: finalFilename,\n    output_folder_id: meta.output_folder_id,\n    pdf_size_bytes: mergedPdfBytes.length,\n    total_pages: mergedPdf.getPageCount()\n  },\n  binary: {\n    data: binaryData\n  }\n}];"
-      },
-      "id": "71f08575-ea0f-51d4-9f2a-6d7d9c8fe31e",
-      "name": "Merge PDFs with pdf-lib",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1440,
-        160
-      ],
-      "onError": "continueErrorOutput"
-    },
-    {
-      "parameters": {
-        "name": "={{ $json.final_pdf_name }}",
-        "driveId": {
-          "__rl": true,
-          "mode": "list",
-          "value": "My Drive"
-        },
-        "folderId": {
+        "mode": "each",
+        "source": "database",
+        "workflowId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $json.output_folder_id }}"
+          "value": "YOUR_WORKFLOW_34_ID",
+          "cachedResultName": "Finalize PLN Report PDF (All Site)"
         },
-        "options": {}
-      },
-      "id": "be184ff6-6eee-5600-8bd6-27257ff7fbbe",
-      "name": "Upload Final Merged PDF1",
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
-      "position": [
-        1712,
-        160
-      ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000,
-      "onError": "continueErrorOutput"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID_07/exec",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  secret: 'YOUR_SHARED_SECRET',\n  action: 'finalize_pdf',\n  file_id: $('Merge PDFs with pdf-lib').first().json.file_id,\n  final_pdf_id: $json.id\n}) }}",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "file_id": "={{ $('Validate Webhook Input').item.json.file_id }}",
+            "source": "webhook"
+          },
+          "schema": [
+            {
+              "id": "file_id",
+              "displayName": "file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
         "options": {
-          "timeout": 120000
+          "waitForSubWorkflow": true
         }
-      },
-      "id": "0f81fabb-227a-5197-bc11-7ddcee88adb7",
-      "name": "Finalize PLN Report Log1",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1984,
-        160
-      ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000,
-      "onError": "continueErrorOutput"
+      }
     },
     {
+      "id": "4e797513-7b36-4007-815b-b5cd2cedb306",
+      "name": "Webhook Finalize Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        192
+      ],
       "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "const raw = $input.item.json || {};\nlet r = raw.body ?? raw;\nif (typeof r === 'string') {\n  try {\n    r = JSON.parse(r);\n  } catch (e) {\n    throw new Error('FINALIZE_NON_JSON_RESPONSE: ' + r.slice(0, 300));\n  }\n}\n\nif (r.ok !== true) {\n  throw new Error('FINALIZE_FAILED: ' + JSON.stringify(r));\n}\n\nconst status = String(r.status || '').toUpperCase();\nif (!['COMPLETED', 'FINALIZED', 'ALREADY_FINALIZED'].includes(status)) {\n  throw new Error('INVALID_FINAL_STATUS: ' + status);\n}\n\nconst reportId = String(\n  r.file_id || r.sheet_id || $('Merge PDFs with pdf-lib').first().json.file_id || ''\n).trim();\nconst uploadedId = String($('Upload Final Merged PDF1').first().json.id || '').trim();\nconst finalPdfId = String(r.final_pdf_id || r.pdf_file_id || uploadedId).trim();\n\nif (!reportId || !finalPdfId) {\n  throw new Error('REPORT_OR_FINAL_PDF_ID_MISSING');\n}\n\nif (uploadedId && finalPdfId !== uploadedId) {\n  throw new Error('FINALIZED_PDF_ID_MISMATCH');\n}\n\nconst pdfUrl = String(r.pdf_url || `https://drive.google.com/file/d/${finalPdfId}/view`).trim();\nif (!/^https:\\/\\/drive\\.google\\.com\\//.test(pdfUrl)) {\n  throw new Error('INVALID_PDF_URL: ' + pdfUrl);\n}\n\nconst mergeInfo = $('Merge PDFs with pdf-lib').first().json;\n\nreturn {\n  json: {\n    ok: true,\n    status: 'COMPLETED',\n    report_status: 'COMPLETED',\n    converter: 'pdf-lib',\n    file_id: reportId,\n    final_pdf_id: finalPdfId,\n    pdf_url: pdfUrl,\n    pdf_name: mergeInfo.final_pdf_name,\n    total_pages: mergeInfo.total_pages,\n    size_bytes: mergeInfo.pdf_size_bytes,\n    message: 'PLN report successfully merged locally via pdf-lib and finalized.'\n  }\n};"
-      },
-      "id": "YOUR_DRIVE_43_ID",
-      "name": "Verify Merged PDF1",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2256,
-        160
-      ],
-      "onError": "continueErrorOutput"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.ok === true) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
     },
     {
+      "id": "4f878686-ce4e-4dea-9c3a-1f2130387f89",
+      "name": "Respond 200 Finalized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1120,
+        96
+      ],
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ $json }}",
         "options": {
           "responseCode": 200
         }
+      }
+    },
+    {
+      "id": "2b860790-53eb-45cd-bdfc-17aa8f13aa53",
+      "name": "Telegram — Monitoring Sukses (Webhook)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1344,
+        96
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ (() => { const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const r = $('Finalize PLN PDF (Webhook)').item.json || {}; return ['✅ BERHASIL · PLN PDF All Site V2 (Webhook)', 'File · ' + esc(r.pdf_name || r.file_id), 'Halaman · ' + esc(r.total_pages ?? '-'), 'PDF · ' + esc(r.pdf_url || '-'), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join(String.fromCharCode(10)); })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
       },
-      "id": "8bb202f5-8b38-54e4-b9f0-4dc2fedb1fdf",
-      "name": "Respond Final PDF Success",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "5223febe-ae8e-4596-a713-f0306f9a3dbc",
+      "name": "Respond 500 Finalize Error",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        2544,
-        160
+        1120,
+        288
       ],
-      "notes": "Mengembalikan respons JSON sukses (200) ke pemanggil webhook."
-    },
-    {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ {\n  ok: false,\n  status: 'FAILED',\n  error: $json.error?.name || 'FINALIZATION_ERROR',\n  message: $json.error?.message || $json.message || 'Gagal memfinalisasi PDF laporan PLN.'\n} }}",
+        "responseBody": "={{ $json }}",
         "options": {
-          "responseCode": "={{ (() => {\n  const msg = String($json.error?.message || $json.message || $json.error || '');\n  if (msg.includes('UNAUTHORIZED_FINALIZATION')) return 401;\n  if (msg.includes('INVALID_REPORT_FILE_ID')) return 400;\n  if (msg.includes('APPS_SCRIPT') || msg.includes('PREPARE_FAILED') || msg.includes('FINALIZE_')) return 502;\n  return 500;\n})() }}"
+          "responseCode": 500
+        }
+      }
+    },
+    {
+      "id": "7e837588-ce7e-4bf8-990f-a2bfc0aaf259",
+      "name": "Telegram — Monitoring Error (Webhook)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1344,
+        288
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ (() => { const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const r = $('Finalize PLN PDF (Webhook)').item.json || {}; return ['❌ ERROR · PLN PDF All Site V2 (Webhook)', 'Report ID · ' + esc(r.file_id || '-'), 'Pesan · ' + esc(r.message || 'Gagal finalisasi PDF PLN.'), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join(String.fromCharCode(10)); })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
         }
       },
-      "id": "b518b68e-b86d-5a84-8b38-3ac3231856f3",
-      "name": "Respond Final PDF Error",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "e6e153c0-eb89-4a4b-826a-d1cc6e337258",
+      "name": "Sweeper Review PLN Tiap 2 Menit",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        608
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2e84c2e3-b16d-4b88-847a-9dfe043721d4",
+      "name": "Read PLN_REPORT_LOG (Sweeper)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        608
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/YOUR_DRIVE_109_ID/values/PLN_REPORT_LOG!A:G?valueRenderOption=FORMATTED_VALUE",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "dbee93f6-9f92-4dc0-9d5e-ee7f04611bdd",
+      "name": "Pick Pending Review Reports",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        608
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const rows = Array.isArray($input.first()?.json?.values) ? $input.first().json.values : [];\nconst allowedStatuses = ['PENDING_REVIEW', 'FINALIZATION_REQUESTED', 'FINALIZING'];\nconst seen = new Set();\nconst candidates = [];\nconst startIdx = Math.max(1, rows.length - 25);\nfor (let i = rows.length - 1; i >= startIdx; i--) {\n  const row = rows[i] || [];\n  const status = String(row[6] || '').trim().toUpperCase();\n  if (!allowedStatuses.includes(status)) continue;\n  const sheetUrl = String(row[3] || '');\n  const m = sheetUrl.match(/\\/d\\/([a-zA-Z0-9_-]{15,})/);\n  if (!m) continue;\n  const fileId = m[1];\n  if (seen.has(fileId)) continue;\n  seen.add(fileId);\n  candidates.push({ json: { file_id: fileId, logRow: i + 1, logStatus: status } });\n  if (candidates.length >= 5) break;\n}\nreturn candidates;"
+      }
+    },
+    {
+      "id": "fe3f2585-0e00-45f3-8e67-f02d6ed5c314",
+      "name": "Read Report CONTROL Approval",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        672,
+        608
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($json.file_id) + '/values/CONTROL!B6:B9?valueRenderOption=FORMATTED_VALUE' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "238db14e-3208-491c-813d-da857d204efd",
+      "name": "Filter Approved Reports",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        608
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const responses = $input.all().map((i) => i.json || {});\nconst candidates = $('Pick Pending Review Reports').all().map((i) => i.json || {});\nconst approved = [];\nfor (let i = 0; i < Math.min(responses.length, candidates.length); i++) {\n  const res = responses[i];\n  const cand = candidates[i];\n  if (res.error) continue;\n  const vals = Array.isArray(res.values) ? res.values : [];\n  const status = String((vals[0] && vals[0][0]) || '').trim().toUpperCase();\n  const reviewApproved = String((vals[2] && vals[2][0]) || '').trim().toUpperCase();\n  if (status !== 'COMPLETED' && reviewApproved === 'TRUE') {\n    approved.push({ json: { file_id: cand.file_id, source: 'sweeper' } });\n    if (approved.length >= 3) break;\n  }\n}\nreturn approved;"
+      }
+    },
+    {
+      "id": "2e7d8ede-e7d2-421d-8289-b94783161d58",
+      "name": "Finalize PLN PDF (Sweeper)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        608
+      ],
+      "parameters": {
+        "mode": "each",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WORKFLOW_34_ID",
+          "cachedResultName": "Finalize PLN Report PDF (All Site)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "file_id": "={{ $json.file_id }}",
+            "source": "sweeper"
+          },
+          "schema": [
+            {
+              "id": "file_id",
+              "displayName": "file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "15ea6855-cdeb-4d57-96b8-d8709de8e52a",
+      "name": "Sweeper Finalize Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1344,
+        608
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.ok === true) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "0283bc19-9abd-47d4-a963-3f86b00cc9c8",
+      "name": "Telegram — Monitoring Sukses (Sweeper)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1568,
+        512
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ (() => { const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const r = $('Finalize PLN PDF (Sweeper)').item.json || {}; return ['✅ BERHASIL · PLN PDF All Site V2 (Sweeper)', 'File · ' + esc(r.pdf_name || r.file_id), 'Halaman · ' + esc(r.total_pages ?? '-'), 'PDF · ' + esc(r.pdf_url || '-'), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join(String.fromCharCode(10)); })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "5343b0f4-f483-4096-a561-d1608d0e07e8",
+      "name": "Telegram — Monitoring Error (Sweeper)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1568,
+        704
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ (() => { const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const r = $('Finalize PLN PDF (Sweeper)').item.json || {}; return ['❌ ERROR · PLN PDF All Site V2 (Sweeper)', 'Report ID · ' + esc(r.file_id || '-'), 'Pesan · ' + esc(r.message || 'Gagal finalisasi PDF PLN.'), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join(String.fromCharCode(10)); })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "40873b35-f0ec-4986-94f6-ac5b3cdb2b23",
+      "name": "Sticky Note eb61d3ec",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -56,
+        -80
+      ],
+      "parameters": {
+        "content": "### Intake Real-time (Header Auth: X-PLN-Secret)\nPanggil sub-workflow pure-n8n (0 Apps Script) lalu balas 200/400/500 dan kirim status Telegram HTML.",
+        "color": 5,
+        "width": 1560,
+        "height": 488
+      }
+    },
+    {
+      "id": "9857411d-d241-40b5-91db-afb58f4ead05",
+      "name": "Sticky Note c91df0ea",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -56,
+        432
+      ],
+      "parameters": {
+        "content": "### Sweeper Review Approval (Tiap 2 Menit)\nCek baris pending di PLN_REPORT_LOG yang CONTROL!B8 = TRUE (cadangan otomatis selain tombol instan Telegram).",
+        "color": 4,
+        "width": 1784,
+        "height": 400
+      }
+    },
+    {
+      "id": "83fed844-bfd6-4a28-a535-2b19151bf0d5",
+      "name": "Webhook: Approve Instan PLN V2",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        1088
+      ],
+      "parameters": {
+        "authentication": "none",
+        "httpMethod": "GET",
+        "options": {},
+        "path": "YOUR_WEBHOOK_PATH_07_APPROVE",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "85427729-e7a3-4714-8d0a-8a9b0f2c5c26",
+      "name": "Validasi Format Token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        1088
+      ],
+      "parameters": {
+        "jsCode": "const token = String($input.first()?.json?.query?.t || '').trim();\nconst validFormat = /^[a-f0-9]{24,64}$/i.test(token);\nreturn [{ json: { token, validFormat } }];",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "6ac01844-28fb-4ca7-8213-9d5502302a30",
+      "name": "Format Token Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        1088
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "fmt-valid",
+              "leftValue": "={{ Boolean($json.validFormat === true) }}",
+              "operator": {
+                "operation": "equals",
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3534a2a9-a8a1-46bd-b02e-1e5d3fd264bf",
+      "name": "Respond HTML Token Tidak Valid",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        2544,
-        448
-      ],
-      "notes": "Mengembalikan error terstruktur dengan HTTP status code sesuai penyebab kegagalan."
-    },
-    {
-      "id": "6e0340e5-6150-5b5e-bc8f-43de19444709",
-      "name": "Panduan teknisi",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        -64,
-        -432
+        672,
+        1232
       ],
       "parameters": {
-        "width": 464,
-        "height": 320,
-        "color": 5,
-        "content": "## PLN PDF All Site\n\nWebhook persetujuan → validasi token → gabung PDF → unggah dan catat hasil.\n\n**Pemeriksaan hasil**\n\nPastikan tautan PDF akhir dapat dibuka dan log finalisasi sudah terisi."
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        },
+        "respondWith": "text",
+        "responseBody": "<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Link Tidak Valid</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#f4f6f8;margin:0;padding:24px;display:flex;justify-content:center;align-items:center;min-height:85vh}.card{background:#fff;border-radius:14px;padding:28px;max-width:420px;width:100%;box-shadow:0 6px 24px rgba(0,0,0,.08);text-align:center}h1{font-size:20px;margin:0 0 10px;color:#b91c1c}p{color:#475569;font-size:14px;line-height:1.5;margin:0}</style></head><body><div class=\"card\"><h1>Link Approval Tidak Valid</h1><p>Format token tidak sesuai. Silakan buka kembali tombol dari grup Monitoring N8N atau centang CONTROL!B8 di Google Sheet.</p></div></body></html>"
       }
     },
     {
-      "id": "4ba42849-a41b-50e6-b7af-1c5f88a58db0",
-      "name": "Lokasi konfigurasi akses",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
+      "id": "78df775b-36e5-4ae0-848f-834db06187e9",
+      "name": "Cari Token di Data Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
       "position": [
-        432,
-        -448
+        672,
+        1024
       ],
       "parameters": {
-        "width": 688,
-        "height": 336,
-        "color": 3,
-        "content": "## Token, secret dan credential\n\n- `Verify Finalization Token1` → JavaScript → `EXPECTED_TOKEN`. Cocokkan dengan token dari pengirim webhook.\n- `Prepare Reviewed PDF1` dan `Finalize PLN Report Log1` → JSON Body → `secret` sesuai Apps Script.\n- `Download PDF Files` dan `Upload Final Merged PDF1` → Credential Google Drive OAuth2.\n\n**Handover** · Berikan akses melalui pengelola sandi. Jangan tulis nilai rahasia di catatan ini."
+        "dataTableId": {
+          "__rl": true,
+          "cachedResultName": "PLN Approve Tokens",
+          "mode": "id",
+          "value": "YOUR_TABLE_06_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "token",
+              "keyValue": "={{ $json.token }}"
+            }
+          ]
+        },
+        "limit": 1,
+        "matchType": "allConditions",
+        "operation": "get",
+        "resource": "row",
+        "returnAll": false
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ef06a5fd-8686-43f6-b695-6c9fc92ee5c7",
+      "name": "Evaluasi Status Token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        1024
+      ],
+      "parameters": {
+        "jsCode": "const row = $input.first()?.json || {};\nif (!row.token || !row.sheetId) {\n  return [{ json: { action: 'invalid', httpCode: 404, title: 'Link Tidak Ditemukan', detail: 'Token approval tidak ditemukan atau sudah tidak berlaku.' } }];\n}\nif (row.expiresAt && Date.now() > Date.parse(row.expiresAt)) {\n  return [{ json: { action: 'expired', httpCode: 410, title: 'Link Kedaluwarsa', detail: 'Masa berlaku tombol instan sudah habis. Silakan centang CONTROL!B8 di Google Sheet.' } }];\n}\nconst st = String(row.status || '').toUpperCase();\nif (st === 'COMPLETED' && row.pdfUrl) {\n  return [{ json: { action: 'already_done', httpCode: 200, token: row.token, sheetId: row.sheetId, customerName: row.customerName || '', pdfUrl: row.pdfUrl, pdfName: row.pdfName || '' } }];\n}\nif (st === 'PROCESSING') {\n  return [{ json: { action: 'busy', httpCode: 200, token: row.token, sheetId: row.sheetId, customerName: row.customerName || '' } }];\n}\nreturn [{ json: { action: 'process', httpCode: 200, token: row.token, sheetId: row.sheetId, customerName: row.customerName || '' } }];",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
       }
     },
     {
-      "id": "adabe3fc-0b21-5f30-8271-9c5819dbfc46",
-      "name": "Telegram — Monitoring Sukses",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
+      "id": "a77545d9-d177-4157-8406-6f77ae2834c8",
+      "name": "Boleh Proses Finalisasi?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
       "position": [
-        2784,
-        160
+        1120,
+        1024
       ],
       "parameters": {
-        "resource": "message",
-        "operation": "sendMessage",
-        "chatId": "YOUR_CHAT_01_ID",
-        "text": "={{ [\"✅ BERHASIL\" + ' · ' + $workflow.name, 'Hasil · ' + (\"PDF final tersimpan dan terverifikasi\"), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join('\\n') }}",
-        "additionalFields": {
-          "appendAttribution": false
-        }
-      },
-      "onError": "continueRegularOutput",
-      "executeOnce": true
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "can-process",
+              "leftValue": "={{ Boolean($json.action === 'process') }}",
+              "operator": {
+                "operation": "equals",
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
     },
     {
-      "id": "a71994b6-fa17-5cce-909f-2639b76004e6",
-      "name": "Telegram — Monitoring Error",
+      "id": "8e3250dc-1d6c-4955-a912-d36f53209bf1",
+      "name": "Respond HTML Status Token",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1344,
+        1216
+      ],
+      "parameters": {
+        "options": {
+          "responseCode": "={{ $json.httpCode || 200 }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        },
+        "respondWith": "text",
+        "responseBody": "={{ (() => { const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); const d = $json || {}; let heading = d.title || 'Status Approval'; let body = d.detail || ''; let color = '#b91c1c'; let btn = ''; if (d.action === 'already_done') { heading = 'Laporan Sudah Final'; color = '#15803d'; body = (d.customerName ? esc(d.customerName) + '<br>' : '') + (d.pdfName ? '<b>' + esc(d.pdfName) + '</b><br>' : '') + 'PDF sudah dibuat sebelumnya.'; if (d.pdfUrl) btn = '<a class=\"btn\" href=\"' + esc(d.pdfUrl) + '\" target=\"_blank\" rel=\"noopener\">Buka PDF di Drive</a>'; } else if (d.action === 'busy') { heading = 'Sedang Diproses'; color = '#0369a1'; body = 'Laporan ini sedang difinalisasi. Mohon tunggu sebentar lalu cek grup Monitoring N8N.'; } else { body = esc(body); } return '<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>' + esc(heading) + '</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#f4f6f8;margin:0;padding:24px;display:flex;justify-content:center;align-items:center;min-height:85vh}.card{background:#fff;border-radius:14px;padding:28px;max-width:420px;width:100%;box-shadow:0 6px 24px rgba(0,0,0,.08);text-align:center}h1{font-size:20px;margin:0 0 10px;color:' + color + '}p{color:#475569;font-size:14px;line-height:1.5;margin:0 0 18px}.btn{display:inline-block;background:#16a34a;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:600;font-size:14px}</style></head><body><div class=\"card\"><h1>' + esc(heading) + '</h1><p>' + body + '</p>' + btn + '</div></body></html>'; })() }}"
+      }
+    },
+    {
+      "id": "4d9b51d2-e154-4ce3-87d6-e599435711e4",
+      "name": "Tandai Token PROCESSING",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        992
+      ],
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "status",
+              "id": "status",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "status": "PROCESSING"
+          }
+        },
+        "dataTableId": {
+          "__rl": true,
+          "cachedResultName": "PLN Approve Tokens",
+          "mode": "id",
+          "value": "YOUR_TABLE_06_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "token",
+              "keyValue": "={{ $json.token }}"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "operation": "update",
+        "resource": "row"
+      }
+    },
+    {
+      "id": "be23d9b3-99e0-4909-abe7-4d81894a546f",
+      "name": "Finalize PLN PDF (Tombol Instan)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1568,
+        992
+      ],
+      "parameters": {
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Finalize PLN Report PDF (All Site)",
+          "mode": "id",
+          "value": "YOUR_WORKFLOW_34_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "file_id",
+              "id": "file_id",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "source",
+              "id": "source",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "file_id": "={{ $('Evaluasi Status Token').first().json.sheetId }}",
+            "source": "telegram_button"
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "bd568352-1da7-412d-992d-42cf626d65bb",
+      "name": "Normalisasi Hasil Tombol Instan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        992
+      ],
+      "parameters": {
+        "jsCode": "const meta = $('Evaluasi Status Token').first()?.json || {};\nconst res = $input.first()?.json || {};\nconst ok = Boolean(res.ok === true);\nreturn [{\n  json: {\n    token: meta.token || '',\n    sheetId: meta.sheetId || '',\n    customerName: meta.customerName || '',\n    ok,\n    finalStatus: ok ? 'COMPLETED' : 'FAILED',\n    already: res.status === 'ALREADY_FINALIZED',\n    pdfUrl: String(res.pdf_url || ''),\n    pdfName: String(res.pdf_name || ''),\n    totalPages: Number(res.total_pages || 0),\n    message: String(res.message || res.error?.message || (typeof res.error === 'string' ? res.error : ''))\n  }\n}];",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "7c3ff266-5339-4f62-a340-484df2eaba1c",
+      "name": "Update Status Token Akhir",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        992
+      ],
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "status",
+              "id": "status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "pdfUrl",
+              "id": "pdfUrl",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "pdfName",
+              "id": "pdfName",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "pdfName": "={{ $json.pdfName }}",
+            "pdfUrl": "={{ $json.pdfUrl }}",
+            "status": "={{ $json.finalStatus }}"
+          }
+        },
+        "dataTableId": {
+          "__rl": true,
+          "cachedResultName": "PLN Approve Tokens",
+          "mode": "id",
+          "value": "YOUR_TABLE_06_ID"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "token",
+              "keyValue": "={{ $json.token }}"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "operation": "update",
+        "resource": "row"
+      }
+    },
+    {
+      "id": "06e73584-e101-4602-b971-4bdb7d47e42a",
+      "name": "Tombol Finalize Berhasil?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2240,
+        992
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "btn-ok",
+              "leftValue": "={{ Boolean($('Normalisasi Hasil Tombol Instan').first().json.ok === true) }}",
+              "operator": {
+                "operation": "equals",
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4c5e241e-e1ec-4c43-b020-7bc27c2b26b1",
+      "name": "Respond HTML Sukses PDF",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2464,
+        896
+      ],
+      "parameters": {
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        },
+        "respondWith": "text",
+        "responseBody": "={{ (() => { const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); const r = $('Normalisasi Hasil Tombol Instan').first().json || {}; const heading = r.already ? 'ℹ️ Laporan Sudah Final' : '✅ PDF PLN Berhasil Dibuat'; const lines = []; if (r.customerName) lines.push(esc(r.customerName)); if (r.pdfName) lines.push('<b>' + esc(r.pdfName) + '</b>'); if (Number(r.totalPages || 0) > 0) lines.push('Total halaman: ' + esc(r.totalPages)); const btn = r.pdfUrl ? '<a class=\"btn\" href=\"' + esc(r.pdfUrl) + '\" target=\"_blank\" rel=\"noopener\">Buka PDF di Drive</a>' : ''; return '<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>' + esc(heading) + '</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#f4f6f8;margin:0;padding:24px;display:flex;justify-content:center;align-items:center;min-height:85vh}.card{background:#fff;border-radius:14px;padding:28px;max-width:440px;width:100%;box-shadow:0 6px 24px rgba(0,0,0,.08);text-align:center}h1{font-size:20px;margin:0 0 12px;color:#15803d}p{color:#475569;font-size:14px;line-height:1.6;margin:0 0 20px}.btn{display:inline-block;background:#16a34a;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:600;font-size:14px}</style></head><body><div class=\"card\"><h1>' + esc(heading) + '</h1><p>' + lines.join('<br>') + '</p>' + btn + '</div></body></html>'; })() }}"
+      }
+    },
+    {
+      "id": "5c6d0e31-49d2-4a7f-8ed7-3b1d5ba86b0f",
+      "name": "Telegram — Monitoring Sukses (Tombol Instan)",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        2784,
-        448
+        2688,
+        896
       ],
       "parameters": {
-        "resource": "message",
-        "operation": "sendMessage",
-        "chatId": "YOUR_CHAT_01_ID",
-        "text": "={{ [\"❌ ERROR\" + ' · ' + $workflow.name, 'Hasil · ' + (\"Validasi, penggabungan, atau finalisasi PDF gagal\"), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join('\\n') }}",
         "additionalFields": {
-          "appendAttribution": false
-        }
-      },
-      "onError": "continueRegularOutput",
-      "executeOnce": true
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        },
+        "chatId": "YOUR_CHAT_01_ID",
+        "operation": "sendMessage",
+        "resource": "message",
+        "text": "={{ (() => { const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const r = $('Normalisasi Hasil Tombol Instan').first().json || {}; const lines = [r.already ? 'ℹ️ SUDAH FINAL · PLN PDF All Site V2 (Tombol Instan)' : '✅ BERHASIL · PLN PDF All Site V2 (Tombol Instan)', 'File · ' + esc(r.pdfName || r.sheetId)]; if (r.customerName) lines.splice(1, 0, 'Site · ' + esc(r.customerName)); if (Number(r.totalPages || 0) > 0) lines.push('Halaman · ' + esc(r.totalPages)); lines.push('PDF · ' + esc(r.pdfUrl || '-')); lines.push('Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB'); lines.push('Eksekusi · #' + $execution.id); return lines.join(String.fromCharCode(10)); })() }}"
+      }
+    },
+    {
+      "id": "9b80a911-98aa-455c-bf8e-f4d623900261",
+      "name": "Respond HTML Error PDF",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2464,
+        1088
+      ],
+      "parameters": {
+        "options": {
+          "responseCode": 500,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        },
+        "respondWith": "text",
+        "responseBody": "={{ (() => { const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); const r = $('Normalisasi Hasil Tombol Instan').first().json || {}; return '<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Gagal Finalisasi PDF</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#f4f6f8;margin:0;padding:24px;display:flex;justify-content:center;align-items:center;min-height:85vh}.card{background:#fff;border-radius:14px;padding:28px;max-width:440px;width:100%;box-shadow:0 6px 24px rgba(0,0,0,.08);text-align:center}h1{font-size:20px;margin:0 0 12px;color:#b91c1c}p{color:#475569;font-size:14px;line-height:1.6;margin:0}</style></head><body><div class=\"card\"><h1>❌ Gagal Finalisasi PDF</h1><p>' + esc(r.message || 'Terjadi kesalahan saat membuat PDF.') + '<br><br>Anda bisa menutup halaman ini lalu klik ulang tombol di Telegram untuk mencoba lagi.</p></div></body></html>'; })() }}"
+      }
+    },
+    {
+      "id": "a19c32fb-21e2-4556-b0cf-85077393ebe3",
+      "name": "Telegram — Monitoring Error (Tombol Instan)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2688,
+        1088
+      ],
+      "parameters": {
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        },
+        "chatId": "YOUR_CHAT_01_ID",
+        "operation": "sendMessage",
+        "resource": "message",
+        "text": "={{ (() => { const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const r = $('Normalisasi Hasil Tombol Instan').first().json || {}; return ['❌ ERROR · PLN PDF All Site V2 (Tombol Instan)', 'Report ID · ' + esc(r.sheetId || '-'), 'Pesan · ' + esc(r.message || 'Gagal finalisasi PDF PLN.'), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join(String.fromCharCode(10)); })() }}"
+      }
+    },
+    {
+      "id": "3977d2de-a5da-4a2c-91b6-d7f61ccc425d",
+      "name": "Sticky Note — Tombol Approve Instan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -56,
+        832
+      ],
+      "parameters": {
+        "color": 4,
+        "content": "### Approval Instan Telegram (GET /webhook/YOUR_WEBHOOK_PATH_07_APPROVE?t=<token>)\nValidasi one-time token di Data Table PLN Approve Tokens -> Finalisasi PDF -> HTML konfirmasi & Telegram.",
+        "height": 560,
+        "width": 2920
+      }
     }
   ],
   "connections": {
-    "Finalize Webhook1": {
+    "Webhook: PLN Finalize V2": {
       "main": [
         [
           {
-            "node": "Verify Finalization Token1",
+            "node": "Validate Webhook Input",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Verify Finalization Token1": {
+    "Validate Webhook Input": {
       "main": [
         [
           {
-            "node": "Prepare Reviewed PDF1",
+            "node": "Is Webhook Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Webhook Valid?": {
+      "main": [
+        [
+          {
+            "node": "Finalize PLN PDF (Webhook)",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Respond Final PDF Error",
+            "node": "Respond 400 Invalid Payload",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Prepare Reviewed PDF1": {
+    "Finalize PLN PDF (Webhook)": {
       "main": [
         [
           {
-            "node": "Prepare Download Items",
+            "node": "Webhook Finalize Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Finalize Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Finalized",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Respond Final PDF Error",
+            "node": "Respond 500 Finalize Error",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Prepare Download Items": {
+    "Respond 200 Finalized": {
       "main": [
         [
           {
-            "node": "Download PDF Files",
+            "node": "Telegram — Monitoring Sukses (Webhook)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond 500 Finalize Error": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Error (Webhook)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PLN_REPORT_LOG (Sweeper)": {
+      "main": [
+        [
+          {
+            "node": "Pick Pending Review Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Pending Review Reports": {
+      "main": [
+        [
+          {
+            "node": "Read Report CONTROL Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Report CONTROL Approval": {
+      "main": [
+        [
+          {
+            "node": "Filter Approved Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Approved Reports": {
+      "main": [
+        [
+          {
+            "node": "Finalize PLN PDF (Sweeper)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize PLN PDF (Sweeper)": {
+      "main": [
+        [
+          {
+            "node": "Sweeper Finalize Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sweeper Finalize Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Sukses (Sweeper)",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Respond Final PDF Error",
+            "node": "Telegram — Monitoring Error (Sweeper)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Download PDF Files": {
+    "Sweeper Review PLN Tiap 2 Menit": {
       "main": [
         [
           {
-            "node": "Merge PDFs with pdf-lib",
+            "node": "Read PLN_REPORT_LOG (Sweeper)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Approve Instan PLN V2": {
+      "main": [
+        [
+          {
+            "node": "Validasi Format Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validasi Format Token": {
+      "main": [
+        [
+          {
+            "node": "Format Token Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Token Valid?": {
+      "main": [
+        [
+          {
+            "node": "Cari Token di Data Table",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Respond Final PDF Error",
+            "node": "Respond HTML Token Tidak Valid",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Merge PDFs with pdf-lib": {
+    "Cari Token di Data Table": {
       "main": [
         [
           {
-            "node": "Upload Final Merged PDF1",
+            "node": "Evaluasi Status Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluasi Status Token": {
+      "main": [
+        [
+          {
+            "node": "Boleh Proses Finalisasi?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Boleh Proses Finalisasi?": {
+      "main": [
+        [
+          {
+            "node": "Tandai Token PROCESSING",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Respond Final PDF Error",
+            "node": "Respond HTML Status Token",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Upload Final Merged PDF1": {
+    "Tandai Token PROCESSING": {
       "main": [
         [
           {
-            "node": "Finalize PLN Report Log1",
+            "node": "Finalize PLN PDF (Tombol Instan)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize PLN PDF (Tombol Instan)": {
+      "main": [
+        [
+          {
+            "node": "Normalisasi Hasil Tombol Instan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalisasi Hasil Tombol Instan": {
+      "main": [
+        [
+          {
+            "node": "Update Status Token Akhir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Status Token Akhir": {
+      "main": [
+        [
+          {
+            "node": "Tombol Finalize Berhasil?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tombol Finalize Berhasil?": {
+      "main": [
+        [
+          {
+            "node": "Respond HTML Sukses PDF",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Respond Final PDF Error",
+            "node": "Respond HTML Error PDF",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Finalize PLN Report Log1": {
+    "Respond HTML Sukses PDF": {
       "main": [
         [
           {
-            "node": "Verify Merged PDF1",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Respond Final PDF Error",
+            "node": "Telegram — Monitoring Sukses (Tombol Instan)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Verify Merged PDF1": {
+    "Respond HTML Error PDF": {
       "main": [
         [
           {
-            "node": "Respond Final PDF Success",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Respond Final PDF Error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Respond Final PDF Success": {
-      "main": [
-        [
-          {
-            "node": "Telegram — Monitoring Sukses",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Respond Final PDF Error": {
-      "main": [
-        [
-          {
-            "node": "Telegram — Monitoring Error",
+            "node": "Telegram — Monitoring Error (Tombol Instan)",
             "type": "main",
             "index": 0
           }
@@ -469,27 +1381,8 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate",
-    "errorWorkflow": "YOUR_WORKFLOW_20_ID"
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta"
   },
-  "nodeGroups": [
-    {
-      "id": "fc219a5b-73b5-5cdc-8c67-569657bfab6f",
-      "name": "Validasi, Merge & Finalisasi PDF",
-      "nodeIds": [
-        "d0c59a04-f78d-5d3e-8259-ff90c35b6f36",
-        "31fedc40-33e0-51bb-89e3-676d39afc383",
-        "0b5d4c08-4781-5a80-bec6-c375d530ae19",
-        "YOUR_DRIVE_42_ID",
-        "71f08575-ea0f-51d4-9f2a-6d7d9c8fe31e",
-        "be184ff6-6eee-5600-8bd6-27257ff7fbbe",
-        "0f81fabb-227a-5197-bc11-7ddcee88adb7",
-        "YOUR_DRIVE_43_ID",
-        "8bb202f5-8b38-54e4-b9f0-4dc2fedb1fdf",
-        "b518b68e-b86d-5a84-8b38-3ac3231856f3",
-        "adabe3fc-0b21-5f30-8271-9c5819dbfc46",
-        "a71994b6-fa17-5cce-909f-2639b76004e6"
-      ]
-    }
-  ]
+  "nodeGroups": []
 }

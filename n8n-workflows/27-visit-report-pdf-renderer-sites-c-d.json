@@ -1,0 +1,711 @@
+{
+  "name": "Visit Report PDF Renderer (Sites C-D)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "8dc501d7-fed6-41eb-b8cb-0807a4d4b5b7",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        624
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "reportName",
+              "type": "string"
+            },
+            {
+              "name": "templateDocId",
+              "type": "string"
+            },
+            {
+              "name": "outputDocFolderId",
+              "type": "string"
+            },
+            {
+              "name": "outputPdfFolderId",
+              "type": "string"
+            },
+            {
+              "name": "textPlaceholders",
+              "type": "object"
+            },
+            {
+              "name": "imagePlaceholders",
+              "type": "array"
+            },
+            {
+              "name": "thumbWidth",
+              "type": "number"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5b9fb296-927f-45e4-b8e7-91772909d035",
+      "name": "Copy Template Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        624
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $(\"When Executed by Another Workflow\").first().json.templateDocId }}/copy?supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $(\"When Executed by Another Workflow\").first().json.reportName, parents: [$(\"When Executed by Another Workflow\").first().json.outputDocFolderId] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "41f6ff9b-173b-4be5-b2b3-aa67d007f40c",
+      "name": "Build Text Requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        560
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const input = $('When Executed by Another Workflow').first().json;\nconst textPlaceholders = input.textPlaceholders || {};\nconst requests = [];\n\nfor (const [placeholder, value] of Object.entries(textPlaceholders)) {\n  if (!placeholder) continue;\n  requests.push({\n    replaceAllText: {\n      containsText: { text: placeholder, matchCase: true },\n      replaceText: value == null ? '' : String(value),\n    },\n  });\n}\n\nif (requests.length === 0) {\n  requests.push({\n    replaceAllText: {\n      containsText: { text: '[[NOOP_EMPTY_TEXT]]', matchCase: true },\n      replaceText: '',\n    },\n  });\n}\n\nconst docId = $input.first().json.id;\nreturn [{\n  json: {\n    documentId: docId,\n    docUrl: 'https://docs.google.com/document/d/' + docId + '/edit',\n    reportName: input.reportName,\n    outputPdfFolderId: input.outputPdfFolderId,\n    thumbWidth: input.thumbWidth,\n    imagePlaceholders: Array.isArray(input.imagePlaceholders) ? input.imagePlaceholders : [],\n    requests,\n  },\n}];"
+      }
+    },
+    {
+      "id": "9ec9851b-941a-4324-b0ea-d8089afe48cd",
+      "name": "Replace Text Placeholders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        672,
+        560
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://docs.googleapis.com/v1/documents/{{ $(\"Build Text Requests\").first().json.documentId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: $(\"Build Text Requests\").first().json.requests }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "be85ad62-6d75-49f1-9e70-f8e7dfedf269",
+      "name": "Get Document Structure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        896,
+        480
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://docs.googleapis.com/v1/documents/{{ $(\"Build Text Requests\").first().json.documentId }}?fields=body/content(paragraph/elements(startIndex,endIndex,textRun/content),table/tableRows/tableCells/content,tableOfContents/content)",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "15d37e02-7319-4c51-9d4f-d96831e02c2a",
+      "name": "Build Image Batches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        288
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const doc = $input.first().json;\nconst base = $('Build Text Requests').first().json;\nconst thumbWidth = Number(base.thumbWidth || 900);\nconst imagePlaceholders = Array.isArray(base.imagePlaceholders) ? base.imagePlaceholders : [];\n\nconst allTokens = [];\n\nfunction scanParagraph(elements = []) {\n  let fullText = '';\n  const runs = [];\n  for (const pe of elements) {\n    const content = pe.textRun?.content || '';\n    if (!content) continue;\n    const strStart = fullText.length;\n    fullText += content;\n    runs.push({\n      strStart,\n      strEnd: fullText.length,\n      docStart: pe.startIndex,\n      docEnd: pe.endIndex,\n    });\n  }\n  if (!fullText || runs.length === 0) return;\n\n  function toDocIndex(strPos, isEnd) {\n    for (const r of runs) {\n      if (isEnd) {\n        if (strPos > r.strStart && strPos <= r.strEnd) {\n          return r.docStart + (strPos - r.strStart);\n        }\n      } else {\n        if (strPos >= r.strStart && strPos < r.strEnd) {\n          return r.docStart + (strPos - r.strStart);\n        }\n      }\n    }\n    return isEnd ? runs[runs.length - 1].docEnd : runs[0].docStart;\n  }\n\n  const regex = /<<[^>]+>>/g;\n  let m;\n  while ((m = regex.exec(fullText)) !== null) {\n    const startIndex = toDocIndex(m.index, false);\n    const endIndex = toDocIndex(m.index + m[0].length, true);\n    if (typeof startIndex === 'number' && typeof endIndex === 'number' && endIndex > startIndex) {\n      allTokens.push({\n        text: m[0],\n        startIndex,\n        endIndex,\n      });\n    }\n  }\n}\n\nfunction scan(elements = []) {\n  for (const el of elements) {\n    if (el.paragraph?.elements) {\n      scanParagraph(el.paragraph.elements);\n    }\n    if (el.table?.tableRows) {\n      for (const row of el.table.tableRows || []) {\n        for (const cell of row.tableCells || []) {\n          scan(cell.content || []);\n        }\n      }\n    }\n    if (el.tableOfContents?.content) {\n      scan(el.tableOfContents.content || []);\n    }\n  }\n}\n\nscan(doc.body?.content || []);\n\nconst imageMap = {};\nfor (const item of imagePlaceholders) {\n  if (!item || !item.placeholder) continue;\n  const fileId = String(item.fileId || '').trim();\n  const url = fileId\n    ? 'https://lh3.googleusercontent.com/d/' + fileId + '=w' + thumbWidth\n    : String(item.publicImageUrl || '').trim();\n  if (url) {\n    imageMap[String(item.placeholder).trim()] = url;\n  }\n}\n\nconst placeholderGroups = {\n  building_shelter: ['<<Bangunlink1>>', '<<Bangunlink2>>', '<<Bangunlink3>>', '<<Bangunlink4>>', '<<Bangunlink5>>'],\n  building_pagar: ['<<Bangunpagar1>>', '<<Bangunpagar2>>', '<<Bangunpagar3>>', '<<Bangunpagar4>>', '<<Bangunpagar5>>'],\n  building_pondasi: ['<<Pondasi1>>', '<<Pondasi2>>', '<<Pondasi3>>', '<<Pondasi4>>', '<<Pondasi5>>'],\n  building_pos: ['<<Pos1>>', '<<Pos2>>', '<<Pos3>>', '<<Pos4>>', '<<Pos5>>'],\n  tx: ['<<TX1>>', '<<TX2>>', '<<TX3>>', '<<TX4>>', '<<TX5>>'],\n  head: ['<<Head1>>', '<<Head2>>', '<<Head3>>', '<<Head4>>', '<<Head5>>'],\n  tv: ['<<TV1>>', '<<TV2>>', '<<TV3>>', '<<TV4>>', '<<TV5>>'],\n  sf: ['<<SF1>>', '<<SF2>>', '<<SF3>>', '<<SF4>>', '<<SF5>>'],\n  feed: ['<<Feed1>>', '<<Feed2>>', '<<Feed3>>', '<<Feed4>>', '<<Feed5>>'],\n  tower: ['<<Ltower1>>', '<<Ltower2>>', '<<Ltower3>>', '<<Ltower4>>', '<<Ltower5>>'],\n  mcb: ['<<MCB1>>', '<<MCB2>>', '<<MCB3>>', '<<MCB4>>', '<<MCB5>>'],\n  pu: ['<<PU1>>', '<<PU2>>', '<<PU3>>', '<<PU4>>', '<<PU5>>'],\n  ups: ['<<UPS1>>', '<<UPS2>>', '<<UPS3>>', '<<UPS4>>', '<<UPS5>>'],\n  pla: ['<<PLA1>>', '<<PLA2>>', '<<PLA3>>', '<<PLA4>>', '<<PLA5>>'],\n  actx: ['<<ACTX1>>', '<<ACTX2>>', '<<ACTX3>>', '<<ACTX4>>', '<<ACTX5>>'],\n  genset: ['<<Genset1>>', '<<Genset2>>', '<<Genset3>>', '<<Genset4>>', '<<Genset5>>'],\n  lruang: ['<<Lruang1>>', '<<Lruang2>>', '<<Lruang3>>', '<<Lruang4>>', '<<Lruang5>>'],\n  lt: ['<<LT1>>', '<<LT2>>', '<<LT3>>', '<<LT4>>', '<<LT5>>'],\n  gr: ['<<GR1>>', '<<GR2>>', '<<GR3>>', '<<GR4>>', '<<GR5>>'],\n};\n\nconst tokenToGroup = {};\nconst groupActiveCounts = {};\nfor (const [groupName, tokens] of Object.entries(placeholderGroups)) {\n  tokens.forEach((token, index) => {\n    tokenToGroup[token] = { groupName, index };\n  });\n  groupActiveCounts[groupName] = tokens.filter((t) => !!imageMap[t]).length;\n}\n\nfunction getImageSize(tokenText) {\n  const meta = tokenToGroup[tokenText];\n  if (!meta) return { width: 84, height: 84 };\n  const activeCount = groupActiveCounts[meta.groupName] || 0;\n  if (activeCount <= 1) return { width: 112, height: 112 };\n  if (activeCount === 2) return { width: 102, height: 102 };\n  if (activeCount === 3) return { width: 92, height: 92 };\n  if (activeCount === 4) return { width: 82, height: 82 };\n  return { width: 72, height: 72 };\n}\n\nallTokens.sort((a, b) => b.startIndex - a.startIndex);\n\nconst MAX_TOKENS_PER_BATCH = 20;\nconst batches = [];\n\nfor (let i = 0; i < allTokens.length; i += MAX_TOKENS_PER_BATCH) {\n  const chunk = allTokens.slice(i, i + MAX_TOKENS_PER_BATCH);\n  const requests = [];\n  for (const token of chunk) {\n    requests.push({\n      deleteContentRange: {\n        range: { startIndex: token.startIndex, endIndex: token.endIndex },\n      },\n    });\n    const imageUrl = imageMap[token.text];\n    if (imageUrl) {\n      const size = getImageSize(token.text);\n      requests.push({\n        insertInlineImage: {\n          location: { index: token.startIndex },\n          uri: imageUrl,\n          objectSize: {\n            width: { magnitude: size.width, unit: 'PT' },\n            height: { magnitude: size.height, unit: 'PT' },\n          },\n        },\n      });\n    }\n  }\n  if (requests.length > 0) batches.push(requests);\n}\n\nif (batches.length === 0) {\n  batches.push([{\n    replaceAllText: {\n      containsText: { text: '[[NO_TOKEN_MATCH]]', matchCase: true },\n      replaceText: '',\n    },\n  }]);\n}\n\nconst totalBatches = batches.length;\nreturn batches.map((requests, idx) => ({\n  json: {\n    batchIndex: idx + 1,\n    totalBatches,\n    documentId: base.documentId,\n    requests,\n  },\n}));"
+      }
+    },
+    {
+      "id": "749bc2b7-b4d9-4b5e-ac37-86e104620c8c",
+      "name": "Export PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1568,
+        128
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $(\"Build Text Requests\").first().json.documentId }}/export?mimeType=application/pdf",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "10e54502-3565-455d-8057-d14cab7b0f62",
+      "name": "Upload PDF to Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1792,
+        48
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "inputDataFieldName": "data",
+        "name": "={{ $(\"Build Text Requests\").first().json.reportName + \".pdf\" }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive",
+          "cachedResultName": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DRIVE_111_ID",
+          "cachedResultName": "Output PDF"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "e8808e44-8631-4fbb-ab44-42771f12a333",
+      "name": "Trash Temp Doc (Success)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $(\"Build Text Requests\").first().json.documentId }}?supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ trashed: true }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "4492a276-9c6b-4b3f-9e5d-dd20375233ad",
+      "name": "Return Attempt Success",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": "={{ true }}",
+              "type": "boolean"
+            },
+            {
+              "id": "thumbWidth",
+              "name": "thumbWidth",
+              "value": "={{ Number($(\"Build Text Requests\").first().json.thumbWidth) }}",
+              "type": "number"
+            },
+            {
+              "id": "documentId",
+              "name": "documentId",
+              "value": "={{ $(\"Build Text Requests\").first().json.documentId }}",
+              "type": "string"
+            },
+            {
+              "id": "docUrl",
+              "name": "docUrl",
+              "value": "={{ $(\"Build Text Requests\").first().json.docUrl }}",
+              "type": "string"
+            },
+            {
+              "id": "pdfFileId",
+              "name": "pdfFileId",
+              "value": "={{ $(\"Upload PDF to Drive\").first().json.id || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "pdfUrl",
+              "name": "pdfUrl",
+              "value": "={{ $(\"Upload PDF to Drive\").first().json.webViewLink || ($(\"Upload PDF to Drive\").first().json.id ? \"https://drive.google.com/file/d/\" + $(\"Upload PDF to Drive\").first().json.id + \"/view\" : \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "reportName",
+              "name": "reportName",
+              "value": "={{ $(\"Build Text Requests\").first().json.reportName }}",
+              "type": "string"
+            },
+            {
+              "id": "errorMessage",
+              "name": "errorMessage",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "d438dca0-d7d4-44e1-88c8-546a40c5cb14",
+      "name": "Insert Images Batch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1568,
+        368
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://docs.googleapis.com/v1/documents/{{ $json.documentId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: $json.requests }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c6981ccf-4e96-48a3-b113-3ee071b4706b",
+      "name": "Loop Image Batches",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1344,
+        288
+      ],
+      "parameters": {
+        "batchSize": 1
+      }
+    },
+    {
+      "id": "0633951f-ee51-42d4-b0c8-1b51d394dc65",
+      "name": "Extract Attempt Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        432
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "let input = {};\ntry { input = $('When Executed by Another Workflow').first().json || {}; } catch (e) {}\n\nlet documentId = '';\ntry {\n  const b = $('Build Text Requests').first();\n  if (b?.json?.documentId) documentId = b.json.documentId;\n} catch (e) {}\nif (!documentId) {\n  try {\n    const c = $('Copy Template Doc').first();\n    if (c?.json?.id) documentId = c.json.id;\n  } catch (e) {}\n}\n\nconst errItem = $input.first()?.json || {};\nconst errObj = errItem.error || {};\nconst errorMessage = String(\n  errObj.message || errItem.message || errObj.description || errItem.description || 'Gagal merender dokumen/PDF'\n).slice(0, 500);\n\nreturn [{\n  json: {\n    documentId,\n    thumbWidth: Number(input.thumbWidth || 0),\n    reportName: String(input.reportName || ''),\n    errorMessage,\n  },\n}];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "1f20caae-093b-415e-a150-4f260f4556af",
+      "name": "Has Temp Doc?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2240,
+        432
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ String($json.documentId || '').trim().length }}",
+              "operator": {
+                "operation": "gt",
+                "type": "number"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "0f2ef940-1e9b-4673-84fb-db6477f98e47",
+      "name": "Trash Temp Doc (On Error)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2464,
+        368
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $(\"Extract Attempt Error\").first().json.documentId }}?supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ trashed: true }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "018fea1a-8568-4727-b677-f379ff6833ad",
+      "name": "Return Attempt Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2688,
+        432
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": "={{ false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "thumbWidth",
+              "name": "thumbWidth",
+              "value": "={{ Number($(\"Extract Attempt Error\").first().json.thumbWidth) }}",
+              "type": "number"
+            },
+            {
+              "id": "documentId",
+              "name": "documentId",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "docUrl",
+              "name": "docUrl",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "pdfFileId",
+              "name": "pdfFileId",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "pdfUrl",
+              "name": "pdfUrl",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "reportName",
+              "name": "reportName",
+              "value": "={{ $(\"Extract Attempt Error\").first().json.reportName }}",
+              "type": "string"
+            },
+            {
+              "id": "errorMessage",
+              "name": "errorMessage",
+              "value": "={{ $(\"Extract Attempt Error\").first().json.errorMessage }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Copy Template Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Template Doc": {
+      "main": [
+        [
+          {
+            "node": "Build Text Requests",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Attempt Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Text Requests": {
+      "main": [
+        [
+          {
+            "node": "Replace Text Placeholders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace Text Placeholders": {
+      "main": [
+        [
+          {
+            "node": "Get Document Structure",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Attempt Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Document Structure": {
+      "main": [
+        [
+          {
+            "node": "Build Image Batches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Attempt Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Image Batches": {
+      "main": [
+        [
+          {
+            "node": "Loop Image Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export PDF": {
+      "main": [
+        [
+          {
+            "node": "Upload PDF to Drive",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Attempt Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload PDF to Drive": {
+      "main": [
+        [
+          {
+            "node": "Trash Temp Doc (Success)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Attempt Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trash Temp Doc (Success)": {
+      "main": [
+        [
+          {
+            "node": "Return Attempt Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Images Batch": {
+      "main": [
+        [
+          {
+            "node": "Loop Image Batches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Attempt Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Image Batches": {
+      "main": [
+        [
+          {
+            "node": "Export PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Insert Images Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Attempt Error": {
+      "main": [
+        [
+          {
+            "node": "Has Temp Doc?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Temp Doc?": {
+      "main": [
+        [
+          {
+            "node": "Trash Temp Doc (On Error)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Attempt Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trash Temp Doc (On Error)": {
+      "main": [
+        [
+          {
+            "node": "Return Attempt Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta"
+  },
+  "nodeGroups": []
+}

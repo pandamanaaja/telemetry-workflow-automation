@@ -1,0 +1,248 @@
+{
+  "name": "Workflow Monitoring Error Retry",
+  "active": false,
+  "nodes": [
+    {
+      "id": "2201f970-a5f8-4a8a-9649-4f501ac711b8",
+      "name": "Parse dan cegah Retry ganda",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        96
+      ],
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst callback = input.callback_query || {};\nconst requestedId = input.query?.executionId || (String(callback.data || '').startsWith('retry:') ? String(callback.data).slice(6) : '');\nif (!/^[1-9]\\d*$/.test(String(requestedId))) return [];\nconst executionId = String(requestedId);\nconst store = $getWorkflowStaticData('global');\nstore.retryRequests ||= {};\nconst existing = store.retryRequests[executionId];\nconst already = Boolean(existing);\nif (!existing) store.retryRequests[executionId] = { requestedAt: Date.now(), callbackId: String(callback.id || '') };\nreturn [{ json: { executionId, chatId: String(input.query?.chatId || callback.message?.chat?.id || 'YOUR_CHAT_01_ID'), already, text: already ? '⚠️ Retry sudah pernah diminta untuk execution #' + executionId : '' } }];"
+      }
+    },
+    {
+      "id": "c9641e51-1651-4412-bf19-506950b56040",
+      "name": "Retry baru?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        576,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.already }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ae3b8ca0-d72d-4d5d-9328-6be59c0de93a",
+      "name": "Ulangi execution n8n",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        752,
+        -128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://your-n8n-domain.example.com/api/v1/executions/' + $json.executionId + '/retry' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "n8nApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0f973d0f-756f-4d47-bd59-de442d710767",
+      "name": "Susun hasil Retry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        -128
+      ],
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst source = $('Parse dan cegah Retry ganda').first().json;\nconst failed = Number(response?.statusCode || 0) >= 400 || Boolean(response?.body?.message && !response?.body?.id);\nif (failed) { const state = $getWorkflowStaticData('global'); if (state.retryRequests) delete state.retryRequests[source.executionId]; }\nconst text = failed ? '❌ RETRY GAGAL\\nExecution #' + source.executionId + ' tidak dapat dijalankan ulang. ' + String(response?.body?.message || 'Periksa akses API n8n.') : '🔄 RETRY DIMULAI\\nExecution #' + source.executionId + ' sudah diminta untuk dijalankan ulang.';\nreturn [{ json: { chatId: source.chatId, text } }];"
+      }
+    },
+    {
+      "id": "3e4d8d68-2d00-420a-9337-4b1e644a2c81",
+      "name": "Kirim hasil Retry ke Monitoring",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        -128
+      ],
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "45968df1-98f4-4edf-b2aa-d7276d6e576a",
+      "name": "Info Retry sudah diminta",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        752,
+        64
+      ],
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "a0c63734-dc00-411a-91dc-dec11e6ff7bc",
+      "name": "Retry Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        -32
+      ],
+      "parameters": {
+        "path": "YOUR_WEBHOOK_PATH_38",
+        "options": {}
+      }
+    },
+    {
+      "id": "e95881e3-e060-466f-9e3a-647580168c28",
+      "name": "Panduan teknisi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -496
+      ],
+      "parameters": {
+        "color": 5,
+        "content": "## Monitoring N8N — Retry Error\n\nTombol 🔁 Retry di Telegram → webhook → cek anti-dobel → ulangi eksekusi via n8n API → kirim status.\n\n**Pemeriksaan hasil**\n\nJika muncul `RETRY GAGAL`, periksa akses API n8n dan pastikan penyebab error sudah diperbaiki sebelum klik ulang.",
+        "height": 320,
+        "width": 464
+      }
+    },
+    {
+      "id": "40f19071-7921-46b8-9eac-800ee8048f1b",
+      "name": "Lokasi konfigurasi akses",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        432,
+        -496
+      ],
+      "parameters": {
+        "color": 3,
+        "content": "## Token, secret dan credential\n\n- `Ulangi execution n8n` → Credential `n8n API` (domain publik n8n).\n- `Kirim hasil Retry ke Monitoring` & `Info Retry sudah diminta` → Credential Telegram API (`Monitoring`).\n\n**Handover** · Berikan akses melalui pengelola sandi. Jangan tulis nilai rahasia di catatan ini.",
+        "height": 320,
+        "width": 688
+      }
+    }
+  ],
+  "connections": {
+    "Parse dan cegah Retry ganda": {
+      "main": [
+        [
+          {
+            "node": "Retry baru?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry baru?": {
+      "main": [
+        [
+          {
+            "node": "Ulangi execution n8n",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Info Retry sudah diminta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ulangi execution n8n": {
+      "main": [
+        [
+          {
+            "node": "Susun hasil Retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Susun hasil Retry": {
+      "main": [
+        [
+          {
+            "node": "Kirim hasil Retry ke Monitoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse dan cegah Retry ganda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta"
+  },
+  "nodeGroups": [
+    {
+      "id": "grp-YOUR_WORKFLOW_38_ID-main",
+      "name": "Alur Utama",
+      "nodeIds": [
+        "2201f970-a5f8-4a8a-9649-4f501ac711b8",
+        "c9641e51-1651-4412-bf19-506950b56040"
+      ]
+    }
+  ]
+}

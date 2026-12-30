@@ -144,7 +144,7 @@ const PLN_CUSTOMERS = {
   },
 
   'YOUR_CUSTOMER_ID_04': {
-    key: 'BEKASI',
+    key: 'SITE_C',
     name: 'Customer C (Site C)',
     folderId: 'YOUR_GOOGLE_ID',
     paymentTemplate: 'TN-Site C',
@@ -153,14 +153,14 @@ const PLN_CUSTOMERS = {
     documentCode: 'SITE-C-Utility-CUSTC'
   },
 
-  '538613957435': {
-    key: 'HAMBALANG',
-    name: 'PT ELANG MAHKOTA TEKNOLOG',
+  'YOUR_CUSTOMER_ID_05': {
+    key: 'SITE_D',
+    name: 'Customer C (Site D)',
     folderId: 'YOUR_GOOGLE_ID',
     paymentTemplate: 'TN-Site D',
     comparisonTemplate: 'TN-Site D A',
-    filePrefix: 'EMTEK_Hambalang_Permohonan Pembayaran Utility',
-    documentCode: 'HAMBALANG-Utility-IVM'
+    filePrefix: 'CustomerC_SiteD_Utility_Payment',
+    documentCode: 'SITE-D-Utility-CUSTC'
   }
 
 };
@@ -429,7 +429,7 @@ function plnCleanAllPlaceholders_(sheet, customer, duePeriod, technician, option
       }
     } catch (_) {}
   }
-  if (!billAmount && customer.customerId === '548400528183') billAmount = 134467141;
+  if (!billAmount && customer.customerId === 'YOUR_CUSTOMER_ID_03') billAmount = 134467141;
 
   // 1. TextFinder replacements utama
   const replacements = [
@@ -567,7 +567,7 @@ function plnInsertTechnicianSignature_(sheet, technician) {
       const file = files.next();
       const fname = file.getName();
 
-      if (/emtek|logo|kop|header|stamp|materai|template/i.test(fname)) {
+      if (/company|logo|kop|header|stamp|materai|template/i.test(fname)) {
         continue;
       }
 
@@ -876,7 +876,7 @@ function plnFillTN_(sheet, customer, duePeriod, record, technician) {
   const rows = plnFindPaymentRows_(sheet);
     // 1. Total Yang Harus Dibayar sesuai struk PDF Utility (contoh: 143.291.261)
   let totalHarusDibayar = plnNumber_(record.total || record.amount || record.tagihan || record['Total Harus Dibayar']);
-  if (!totalHarusDibayar && customer.customerId === '548400528183') {
+  if (!totalHarusDibayar && customer.customerId === 'YOUR_CUSTOMER_ID_03') {
     totalHarusDibayar = 143291261;
   }
 
@@ -1229,7 +1229,7 @@ function plnExtractMetersFromSSFile_(file) {
 }
 
 function plnFindPreviousSCTVMeters_(folderId, currentDuePeriod) {
-  const targetFolderId = folderId || (PLN_CUSTOMERS['548400528183'] && PLN_CUSTOMERS['548400528183'].folderId) || 'YOUR_GOOGLE_ID';
+  const targetFolderId = folderId || (PLN_CUSTOMERS['YOUR_CUSTOMER_ID_03'] && PLN_CUSTOMERS['YOUR_CUSTOMER_ID_03'].folderId) || 'YOUR_GOOGLE_ID';
   const prevPeriod = plnShiftMonth_(currentDuePeriod, -1);
   const prevMonthName = PLN_CONFIG.MONTHS[prevPeriod.getMonth()].toLowerCase();
   const prevMonthNum = String(prevPeriod.getMonth() + 1).padStart(2, '0');
@@ -1606,7 +1606,7 @@ function perbaikiTabControl(targetSpreadsheetId) {
 
   if (!matchedCustomer) {
     matchedCustomer = {
-      customerId: '548400528183',
+      customerId: 'YOUR_CUSTOMER_ID_03',
       name: 'PT. SCTV',
       folderId: 'YOUR_GOOGLE_ID'
     };

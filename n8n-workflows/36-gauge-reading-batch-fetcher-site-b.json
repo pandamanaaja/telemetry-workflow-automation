@@ -1,0 +1,190 @@
+{
+  "name": "Gauge Reading Batch Fetcher (Site B)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "b3dbeb32-7dfd-412e-8d06-0954cfe3ba29",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "spreadsheet_id",
+              "type": "string"
+            },
+            {
+              "name": "tanggal",
+              "type": "string"
+            },
+            {
+              "name": "jam_laporan",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a1c508ab-4171-4f7f-b43a-694d48a9b809",
+      "name": "Read PA Sheets (TX A & TX B)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ ($json.spreadsheet_id || 'YOUR_DRIVE_92_ID').trim() }}/values:batchGet?ranges=OCR_TX_A!A1:AF&ranges=OCR_TX_B!A1:AF&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "79f35241-e090-4474-b927-6d039cd0f57b",
+      "name": "Build PA Batch Snapshot & Baselines",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const PA_NUM_FIELDS = [\n  'db_value', 'op_w', 'rp_w', 'temp_c', 'dg_v', 'dpa1_a', 'dpa2_a',\n  'fpa1_a', 'fpa2_a', 'fpa3_a', 'fpa4_a', 'fpa5_a', 'fpa6_a', 'fpa7_a', 'fpa8_a'\n];\n\nfunction pad2(n) {\n  return String(Math.floor(n)).padStart(2, '0');\n}\n\nfunction isEmptyOrUnreadable(value) {\n  if (value === null || value === undefined || value === '') return true;\n  const s = String(value).trim().toLowerCase();\n  return ['#n/a', '#value!', '#ref!', '#name?', '#num!', '#null!', '#error!', 'tidak terbaca', 'unreadable', 'null', 'undefined', '-'].indexOf(s) !== -1;\n}\n\nfunction parseNumStrict(val) {\n  if (val === null || val === undefined || val === '') return null;\n  if (typeof val === 'number') return Number.isNaN(val) ? null : val;\n  let s = String(val).trim();\n  if (!s || isEmptyOrUnreadable(s)) return null;\n  if (s.indexOf(',') !== -1 && s.indexOf('.') === -1) s = s.replace(',', '.');\n  const n = Number(s);\n  return Number.isNaN(n) ? null : n;\n}\n\nfunction isValidPAMeasurement(fieldName, val, txLabel) {\n  if (fieldName === 'db_value') return val >= 48.5 && val <= 50.5;\n  if (fieldName === 'op_w') return txLabel === 'TX A' ? (val >= 940 && val <= 1070) : (val >= 820 && val <= 950);\n  if (fieldName === 'rp_w') return val >= 0 && val <= 50;\n  if (fieldName === 'temp_c') return val >= 25 && val <= 55;\n  if (fieldName === 'dg_v') return val >= 37.0 && val <= 41.0;\n  if (fieldName === 'dpa1_a') return val >= 0.3 && val <= 1.2;\n  if (fieldName === 'dpa2_a') return val >= 3.5 && val <= 6.0;\n  if (fieldName.indexOf('fpa') === 0) return val >= 7.5 && val <= 12.0;\n  return true;\n}\n\nfunction formatAngkaPA(fieldName, val) {\n  const num = Number(val);\n  if (fieldName === 'op_w' || fieldName === 'rp_w' || fieldName === 'temp_c') return Math.round(num);\n  if (fieldName === 'db_value') return Math.round(num * 100) / 100;\n  return Math.round(num * 10) / 10;\n}\n\nfunction getPaColumnMap(headerRow) {\n  const h = (headerRow || []).map((x) => String(x || '').trim().toLowerCase());\n  const names = [\n    'submitted_at', 'response_id', 'batch_id', 'form_title', 'image_index', 'image_name',\n    'drive_file_id', 'drive_url', 'monitor_status', 'db_value', 'pa_id', 'op_w', 'rp_w',\n    'temp_c', 'dg_v', 'dpa1_a', 'dpa2_a', 'fpa1_a', 'fpa2_a', 'fpa3_a', 'fpa4_a',\n    'fpa5_a', 'fpa6_a', 'fpa7_a', 'fpa8_a', 'raw_text', 'parse_status', 'tx',\n    'jam_laporan', 'jam_submit', 'unique_id'\n  ];\n  const out = {};\n  for (let i = 0; i < names.length; i++) out[names[i]] = h.indexOf(names[i]);\n  return out;\n}\n\nfunction serialToDateUTC(serial) {\n  const ms = Math.round((serial - 25569) * 86400000);\n  return new Date(ms);\n}\n\nfunction parseTanggal(val) {\n  if (val === null || val === undefined || val === '') return null;\n  if (typeof val === 'number' && val >= 25569 && val < 100000) {\n    return serialToDateUTC(val);\n  }\n  if (val instanceof Date) return val;\n  if (typeof val === 'string') {\n    const str = val.trim();\n    if (!str) return null;\n    const datePart = str.split(' ')[0].split('T')[0];\n    const sep = datePart.indexOf('/') !== -1 ? '/' : (datePart.indexOf('-') !== -1 ? '-' : null);\n    if (sep) {\n      const dParts = datePart.split(sep);\n      if (dParts.length === 3) {\n        const p1 = parseInt(dParts[0], 10);\n        const p2 = parseInt(dParts[1], 10);\n        const p3 = parseInt(dParts[2], 10);\n        if (p1 > 1000) return new Date(Date.UTC(p1, p2 - 1, p3));\n        return new Date(Date.UTC(p3 < 100 ? 2000 + p3 : p3, p2 - 1, p1));\n      }\n    }\n    const parsed = new Date(str);\n    if (!Number.isNaN(parsed.getTime())) return parsed;\n  }\n  return null;\n}\n\nfunction formatTanggalSaja(val) {\n  if (val === null || val === undefined || val === '') return '';\n  if (typeof val === 'number' && val >= 25569 && val < 100000) {\n    const d = serialToDateUTC(val);\n    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());\n  }\n  if (val instanceof Date) {\n    return val.getUTCFullYear() + '-' + pad2(val.getUTCMonth() + 1) + '-' + pad2(val.getUTCDate());\n  }\n  const str = String(val).trim();\n  const mIso = str.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);\n  if (mIso) return mIso[1] + '-' + pad2(parseInt(mIso[2], 10)) + '-' + pad2(parseInt(mIso[3], 10));\n  const d = parseTanggal(str);\n  if (d && !Number.isNaN(d.getTime())) {\n    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());\n  }\n  return str.split(' ')[0];\n}\n\nfunction formatNilaiJam(val) {\n  if (val === null || val === undefined || val === '') return '';\n  if (typeof val === 'number' && !Number.isNaN(val)) {\n    const frac = val >= 1 ? (val - Math.floor(val)) : val;\n    const totalSec = Math.round(frac * 86400) % 86400;\n    const hh = Math.floor(totalSec / 3600);\n    const mm = Math.floor((totalSec % 3600) / 60);\n    const ss = totalSec % 60;\n    return pad2(hh) + ':' + pad2(mm) + ':' + pad2(ss);\n  }\n  if (val instanceof Date) {\n    return pad2(val.getUTCHours()) + ':' + pad2(val.getUTCMinutes()) + ':' + pad2(val.getUTCSeconds());\n  }\n  const str = String(val).trim();\n  const m = str.match(/^(\\d{1,2})[:.](\\d{1,2})(?:[:.](\\d{1,2}))?$/);\n  if (m) {\n    return pad2(parseInt(m[1], 10)) + ':' + pad2(parseInt(m[2], 10)) + ':' + pad2(parseInt(m[3] || '0', 10));\n  }\n  return str.toUpperCase();\n}\n\nfunction hitungBaselinePerPA(values, txLabel) {\n  if (!values || values.length <= 1) return {};\n  const m = getPaColumnMap(values[0]);\n  const bucket = {};\n  for (let r = 1; r < values.length; r++) {\n    const row = values[r] || [];\n    const pa = String(row[m.pa_id] ?? '').trim().toUpperCase();\n    if (!pa) continue;\n    if (!bucket[pa]) bucket[pa] = {};\n    for (let f = 0; f < PA_NUM_FIELDS.length; f++) {\n      const fn = PA_NUM_FIELDS[f];\n      const ci = m[fn];\n      if (ci === -1) continue;\n      const v = parseNumStrict(row[ci]);\n      if (v !== null && isValidPAMeasurement(fn, v, txLabel)) {\n        if (!bucket[pa][fn]) bucket[pa][fn] = [];\n        bucket[pa][fn].push(v);\n      }\n    }\n  }\n  const out = {};\n  for (const paKey of Object.keys(bucket)) {\n    out[paKey] = {};\n    for (const fnKey of Object.keys(bucket[paKey])) {\n      const arr = bucket[paKey][fnKey].sort((a, b) => a - b);\n      const med = arr[Math.floor(arr.length / 2)];\n      out[paKey][fnKey] = formatAngkaPA(fnKey, med);\n    }\n  }\n  return out;\n}\n\nfunction ekstrakSlotRows(values, targetDateStr, targetJamNorm) {\n  if (!values || values.length <= 1) return [];\n  const m = getPaColumnMap(values[0]);\n  const rows = [];\n  for (let r = 1; r < values.length; r++) {\n    const row = values[r] || [];\n    const dStr = formatTanggalSaja(row[m.submitted_at]);\n    const jStr = formatNilaiJam(row[m.jam_laporan]);\n    if (dStr === targetDateStr && jStr === targetJamNorm) {\n      const obj = {\n        row: r + 1,\n        pa_id: String(row[m.pa_id] ?? '').trim().toUpperCase(),\n        monitor_status: m.monitor_status !== -1 ? String(row[m.monitor_status] ?? '') : '',\n        parse_status: m.parse_status !== -1 ? String(row[m.parse_status] ?? '') : ''\n      };\n      for (let f = 0; f < PA_NUM_FIELDS.length; f++) {\n        const fn = PA_NUM_FIELDS[f];\n        obj[fn] = (m[fn] !== -1 && row[m[fn]] !== undefined) ? row[m[fn]] : '';\n      }\n      rows.push(obj);\n    }\n  }\n  return rows;\n}\n\nconst inp = $('When Executed by Another Workflow').first().json || {};\nconst spreadsheetId = String(inp.spreadsheet_id || 'YOUR_DRIVE_92_ID').trim();\nconst apiRes = $input.first().json || {};\nconst vr = Array.isArray(apiRes.valueRanges) ? apiRes.valueRanges : [];\nconst valA = Array.isArray(vr[0]?.values) ? vr[0].values : [];\nconst valB = Array.isArray(vr[1]?.values) ? vr[1].values : [];\n\nlet targetDate = inp.tanggal ? formatTanggalSaja(inp.tanggal) : '';\nlet targetJam = inp.jam_laporan ? formatNilaiJam(inp.jam_laporan) : '';\n\nif (!targetDate || !targetJam) {\n  const refVals = valA.length > 1 ? valA : valB;\n  if (refVals.length > 1) {\n    const mr = getPaColumnMap(refVals[0]);\n    const lastR = refVals[refVals.length - 1] || [];\n    if (!targetDate) targetDate = formatTanggalSaja(lastR[mr.submitted_at]);\n    if (!targetJam) targetJam = formatNilaiJam(lastR[mr.jam_laporan]);\n  }\n}\n\nconst rowsA = ekstrakSlotRows(valA, targetDate, targetJam);\nconst rowsB = ekstrakSlotRows(valB, targetDate, targetJam);\n\nreturn [{\n  json: {\n    status: 'ok',\n    spreadsheet_id: spreadsheetId,\n    tanggal: targetDate,\n    jam_laporan: targetJam,\n    tx_a_count: rowsA.length,\n    tx_b_count: rowsB.length,\n    tx_a_rows: rowsA,\n    tx_b_rows: rowsB,\n    pa_baseline_a: hitungBaselinePerPA(valA, 'TX A'),\n    pa_baseline_b: hitungBaselinePerPA(valB, 'TX B')\n  }\n}];"
+      }
+    },
+    {
+      "id": "1f1745d5-8da5-4933-adcc-77a320d47ec6",
+      "name": "Return PA Snapshot",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "type": "string",
+              "value": "={{ $json.status }}"
+            },
+            {
+              "id": "spreadsheet_id",
+              "name": "spreadsheet_id",
+              "type": "string",
+              "value": "={{ $json.spreadsheet_id }}"
+            },
+            {
+              "id": "tanggal",
+              "name": "tanggal",
+              "type": "string",
+              "value": "={{ $json.tanggal }}"
+            },
+            {
+              "id": "jam_laporan",
+              "name": "jam_laporan",
+              "type": "string",
+              "value": "={{ $json.jam_laporan }}"
+            },
+            {
+              "id": "tx_a_count",
+              "name": "tx_a_count",
+              "type": "number",
+              "value": "={{ $json.tx_a_count }}"
+            },
+            {
+              "id": "tx_b_count",
+              "name": "tx_b_count",
+              "type": "number",
+              "value": "={{ $json.tx_b_count }}"
+            },
+            {
+              "id": "tx_a_rows",
+              "name": "tx_a_rows",
+              "type": "array",
+              "value": "={{ $json.tx_a_rows }}"
+            },
+            {
+              "id": "tx_b_rows",
+              "name": "tx_b_rows",
+              "type": "array",
+              "value": "={{ $json.tx_b_rows }}"
+            },
+            {
+              "id": "pa_baseline_a",
+              "name": "pa_baseline_a",
+              "type": "object",
+              "value": "={{ $json.pa_baseline_a }}"
+            },
+            {
+              "id": "pa_baseline_b",
+              "name": "pa_baseline_b",
+              "type": "object",
+              "value": "={{ $json.pa_baseline_b }}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Read PA Sheets (TX A & TX B)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PA Sheets (TX A & TX B)": {
+      "main": [
+        [
+          {
+            "node": "Build PA Batch Snapshot & Baselines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build PA Batch Snapshot & Baselines": {
+      "main": [
+        [
+          {
+            "node": "Return PA Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta"
+  },
+  "nodeGroups": []
+}

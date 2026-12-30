@@ -1,0 +1,1486 @@
+{
+  "name": "Visit Report Row Processor (Sites C-D)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "4832ce61-a2c5-4c60-bf9c-b848c027f22a",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "source",
+              "type": "string"
+            },
+            {
+              "name": "timestamp",
+              "type": "string"
+            },
+            {
+              "name": "rowNumber",
+              "type": "number"
+            },
+            {
+              "name": "rawRowData",
+              "type": "object"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "8b15baeb-9d38-40b8-ae18-70450dc3f51e",
+      "name": "Normalize & Map Visit Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const input = $input.first().json || {};\nconst raw = input.rawRowData && typeof input.rawRowData === 'object' ? input.rawRowData : {};\n\nconst rowData = {};\nfor (const [k, v] of Object.entries(raw)) {\n  const cleanKey = String(k).trim();\n  const existing = rowData[cleanKey];\n  const valStr = v == null ? '' : String(v).trim();\n  if (existing === undefined || existing === '') {\n    rowData[cleanKey] = v == null ? '' : String(v);\n  } else if (valStr !== '' && String(existing).trim() === '') {\n    rowData[cleanKey] = String(v);\n  }\n}\n\nfunction pickField(keys) {\n  for (const k of keys) {\n    if (Object.prototype.hasOwnProperty.call(rowData, k)) {\n      const val = rowData[k];\n      if (val !== undefined && val !== null && String(val).trim() !== '') {\n        return String(val);\n      }\n    }\n  }\n  return '';\n}\n\nconst TEXT_PLACEHOLDER_MAP = [\n  [['Lokasi Site'], '<<Lokasi Site>>'],\n  [['Tanggal Kunjungan'], '<<Tanggal Kunjungan>>'],\n  [['Nama Teknisi'], '<<Nama Teknisi>>'],\n  [['Keterangan Kunjungan'], '<<Keterangan Kunjungan>>'],\n  [['Deskripsi Pekerjaan'], '<<Deskripsi Pekerjaan>>'],\n\n  [['Kondisi Banguan Shelter', 'Kondisi Bangunan Shelter'], '<<Kondisi Bangunan Shelter>>'],\n  [['Kondisi Pagar'], '<<Kondisi Pagar>>'],\n  [['Kondisi Pondasi Shelter'], '<<Kondisi Pondasi Shelter>>'],\n  [['Kondisi Pos Security'], '<<Kondisi Pos Security>>'],\n\n  [['Forward'], '<<Forward>>'],\n  [['Reflected'], '<<Reflected>>'],\n  [['Kondisi Headend & NMS'], '<<Kondisi Head>>'],\n  [['Kondisi TV Monitoring'], '<<Kondisi TV>>'],\n  [['Kondisi Switch Frame Antena & Dehidrator'], '<<Switchframe>>'],\n  [['Kondisi Feeder,Tray Feeder & Claim Feeder'], '<<Feeder>>'],\n  [['Kondisi Tower,Lampu Tower Dan Panel Antena'], '<<Kondisi Lampu Tower>>'],\n\n  [['Kondisi MCB Incoming PLN & ATS', 'Kondisi MCB Incoming Utility & ATS'], '<<MCB>>'],\n  [['Voltage R-S'], '<<VR-S>>'],\n  [['Voltage S-T'], '<<VS-T>>'],\n  [['Voltage T-R'], '<<VT-R>>'],\n  [['Ampere R-S'], '<<AR-S>>'],\n  [['Ampere S-T'], '<<AS-T>>'],\n  [['Ampere T-R'], '<<AT-R>>'],\n\n  [['Input Voltage R-S'], '<<UPSR-S>>'],\n  [['Input Voltage S-T'], '<<UPSS-T>>'],\n  [['Input Voltage T-R'], '<<UPST-R>>'],\n\n  [['Output Voltage R-S'], '<<OutUPSR-S>>'],\n  [['Output Voltage S-T'], '<<OutUPSS-T>>'],\n  [['Output Voltage T-R'], '<<OutUPST-R>>'],\n\n  [['Output Current R-S'], '<<OutAUPSR-S>>'],\n  [['Output Current S-T'], '<<OutAUPSS-T>>'],\n  [['Output Current T-R'], '<<OutAUPST-R>>'],\n\n  [['Battery Voltage'], '<<BatV>>'],\n  [['Frekuensi'], '<<Frek>>'],\n  [['Stock Solar'], '<<Solar>>'],\n  [['Tegangan Accu'], '<<Accu>>'],\n\n  [['Kondisi Panel Lampu & Panel AC'], '<<Kondisi Panel Lampu>>'],\n  [['Kondisi AC Ruang TX & AC Ruang Panel'], '<<AC TX>>'],\n  [['Kondisi Lampu Ruangan'], '<<Kondisi Lampu Ruang>>'],\n  [['Kondisi Lampu Taman'], '<<Lampu Taman>>'],\n  [['Kondisi Grounding'], '<<Grounding>>'],\n];\n\nconst IMAGE_PLACEHOLDER_MAP = [\n  [['Dokumentasi Bangunan Shelter'], ['<<Bangunlink1>>', '<<Bangunlink2>>', '<<Bangunlink3>>', '<<Bangunlink4>>', '<<Bangunlink5>>']],\n  [['Dokumentasi Pagar'], ['<<Bangunpagar1>>', '<<Bangunpagar2>>', '<<Bangunpagar3>>', '<<Bangunpagar4>>', '<<Bangunpagar5>>']],\n  [['Dokumentasi Pondasi Shelter'], ['<<Pondasi1>>', '<<Pondasi2>>', '<<Pondasi3>>', '<<Pondasi4>>', '<<Pondasi5>>']],\n  [['Dokumentasi Pos security', 'Dokumentasi Pos Security'], ['<<Pos1>>', '<<Pos2>>', '<<Pos3>>', '<<Pos4>>', '<<Pos5>>']],\n\n  [['Dokumentasi Transmitter'], ['<<TX1>>', '<<TX2>>', '<<TX3>>', '<<TX4>>', '<<TX5>>']],\n  [['Dokumentasi Headend & NMS'], ['<<Head1>>', '<<Head2>>', '<<Head3>>', '<<Head4>>', '<<Head5>>']],\n  [['Dokumentasi TV Monitoring'], ['<<TV1>>', '<<TV2>>', '<<TV3>>', '<<TV4>>', '<<TV5>>']],\n  [['Switch Frame Antena & Dehidrator'], ['<<SF1>>', '<<SF2>>', '<<SF3>>', '<<SF4>>', '<<SF5>>']],\n  [['Feeder,Tray Feeder & Claim Feeder'], ['<<Feed1>>', '<<Feed2>>', '<<Feed3>>', '<<Feed4>>', '<<Feed5>>']],\n  [['Tower,Lampu Tower Dan Panel Antena'], ['<<Ltower1>>', '<<Ltower2>>', '<<Ltower3>>', '<<Ltower4>>', '<<Ltower5>>']],\n\n  [['Dokumentasi MCB Incoming PLN & ATS', 'Dokumentasi MCB Incoming Utility & ATS'], ['<<MCB1>>', '<<MCB2>>', '<<MCB3>>', '<<MCB4>>', '<<MCB5>>']],\n  [['Dokumentasi Panel Utama / MDB'], ['<<PU1>>', '<<PU2>>', '<<PU3>>', '<<PU4>>', '<<PU5>>']],\n  [['Dokumentasi UPS / AVR'], ['<<UPS1>>', '<<UPS2>>', '<<UPS3>>', '<<UPS4>>', '<<UPS5>>']],\n  [['Panel Lampu & Panel AC'], ['<<PLA1>>', '<<PLA2>>', '<<PLA3>>', '<<PLA4>>', '<<PLA5>>']],\n  [['AC Ruang TX & AC Ruang Panel'], ['<<ACTX1>>', '<<ACTX2>>', '<<ACTX3>>', '<<ACTX4>>', '<<ACTX5>>']],\n  [['Genset,Accu & Solar', 'Generator,Accu & Solar'], ['<<Genset1>>', '<<Genset2>>', '<<Genset3>>', '<<Genset4>>', '<<Genset5>>']],\n  [['Lampu Ruangan'], ['<<Lruang1>>', '<<Lruang2>>', '<<Lruang3>>', '<<Lruang4>>', '<<Lruang5>>']],\n  [['Lampu Taman'], ['<<LT1>>', '<<LT2>>', '<<LT3>>', '<<LT4>>', '<<LT5>>']],\n  [['Grouding', 'Grounding'], ['<<GR1>>', '<<GR2>>', '<<GR3>>', '<<GR4>>', '<<GR5>>']],\n];\n\nfunction sanitizeFileName(text) {\n  return String(text || '').replace(/[\\\\/:*?\"<>|]+/g, '_').replace(/\\s+/g, ' ').trim();\n}\n\nfunction formatTanggalFileName(value) {\n  return String(value || '').trim().replace(/\\//g, '-').replace(/\\s+/g, ' ');\n}\n\nfunction formatJakartaParts(dateObj) {\n  const parts = new Intl.DateTimeFormat('en-GB', {\n    timeZone: 'Asia/Jakarta',\n    day: '2-digit',\n    month: '2-digit',\n    year: 'numeric',\n    hour: '2-digit',\n    minute: '2-digit',\n    second: '2-digit',\n    hour12: false,\n  }).formatToParts(dateObj);\n  const get = (t) => parts.find((p) => p.type === t)?.value || '00';\n  return { dd: get('day'), mm: get('month'), yyyy: get('year'), hh: get('hour'), min: get('minute'), ss: get('second') };\n}\n\nfunction buildTimeSuffix(tsRaw) {\n  const str = String(tsRaw || '').trim();\n  const m = str.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})\\s+(\\d{1,2}):(\\d{1,2}):(\\d{1,2})$/);\n  if (m) {\n    return String(m[4]).padStart(2, '0') + '-' + String(m[5]).padStart(2, '0') + '-' + String(m[6]).padStart(2, '0');\n  }\n  const parsed = Date.parse(str);\n  if (!Number.isNaN(parsed)) {\n    const p = formatJakartaParts(new Date(parsed));\n    return p.hh + '-' + p.min + '-' + p.ss;\n  }\n  const p = formatJakartaParts(new Date());\n  return p.hh + '-' + p.min + '-' + p.ss;\n}\n\nfunction splitMultiUpload(rawValue) {\n  if (!rawValue) return [];\n  return String(rawValue).split(/\\s*,\\s*|\\n+/).map((s) => s.trim()).filter(Boolean).slice(0, 5);\n}\n\nfunction extractDriveFileId(url) {\n  if (!url) return '';\n  const patterns = [\n    /[?&]id=([a-zA-Z0-9_-]+)/,\n    /\\/file\\/d\\/([a-zA-Z0-9_-]+)/,\n    /\\/d\\/([a-zA-Z0-9_-]+)/,\n  ];\n  for (const p of patterns) {\n    const m = String(url).match(p);\n    if (m && m[1]) return m[1];\n  }\n  return '';\n}\n\nconst matchTimestamp = String(input.timestamp || rowData['Cap waktu'] || rowData['Timestamp'] || '').trim();\nconst lokasiSite = sanitizeFileName(pickField(['Lokasi Site']) || 'SITE');\nconst kunjunganKe = sanitizeFileName(pickField(['Keterangan Kunjungan']) || 'Kunjungan');\nconst nowParts = formatJakartaParts(new Date());\nconst defaultTanggal = nowParts.dd + '-' + nowParts.mm + '-' + nowParts.yyyy;\nconst tanggalKunjungan = formatTanggalFileName(pickField(['Tanggal Kunjungan']) || defaultTanggal);\nconst timeSuffix = buildTimeSuffix(matchTimestamp);\n\nconst reportName = ('Laporan Visit ' + lokasiSite + ' ' + kunjunganKe + ' ' + tanggalKunjungan + ' ' + timeSuffix).trim();\nconst pdfFileName = reportName + '.pdf';\n\nconst textPlaceholders = {};\nfor (const [headerKeys, placeholder] of TEXT_PLACEHOLDER_MAP) {\n  textPlaceholders[placeholder] = pickField(headerKeys);\n}\n\nconst imageSlots = [];\nconst seenFileIds = new Set();\nfor (const [headerKeys, slots] of IMAGE_PLACEHOLDER_MAP) {\n  const links = splitMultiUpload(pickField(headerKeys));\n  for (let i = 0; i < slots.length; i++) {\n    const fileId = extractDriveFileId(links[i] || '');\n    if (!fileId) continue;\n    seenFileIds.add(fileId);\n    imageSlots.push({ placeholder: slots[i], fileId });\n  }\n}\n\nreturn [{\n  json: {\n    source: String(input.source || 'apps-script'),\n    rowNumber: Number(input.rowNumber || 0),\n    matchTimestamp,\n    lokasiSite,\n    reportName,\n    pdfFileName,\n    textPlaceholders,\n    imageSlots,\n    uniquePhotoFileIds: Array.from(seenFileIds),\n    config: {\n      templateDocId: 'YOUR_DRIVE_90_ID',\n      outputDocFolderId: 'YOUR_DRIVE_86_ID',\n      outputPdfFolderId: 'YOUR_DRIVE_111_ID',\n      deleteUploadedImagesAfterSuccess: true,\n      thumbnailWidths: [900, 800, 700, 600, 500],\n    },\n  },\n}];"
+      }
+    },
+    {
+      "id": "9e4411f0-2519-4f3a-ae6c-2c493c96e9b3",
+      "name": "Check Existing PDF in Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendQuery": true,
+        "specifyQuery": "keypair",
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ \"name = '\" + $(\"Normalize & Map Visit Row\").first().json.pdfFileName.replace(/'/g, \"\\\\'\") + \"' and '\" + $(\"Normalize & Map Visit Row\").first().json.config.outputPdfFolderId + \"' in parents and trashed = false\" }}"
+            },
+            {
+              "name": "fields",
+              "value": "files(id,name,webViewLink)"
+            },
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            },
+            {
+              "name": "includeItemsFromAllDrives",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "2152d2c1-5589-4075-a28b-71829a1c9758",
+      "name": "PDF Already Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Array.isArray($json.files) ? $json.files.length : 0 }}",
+              "operator": {
+                "operation": "gt",
+                "type": "number"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "80268885-972d-4f93-8689-2b020973f904",
+      "name": "Mark Sheet Skipped",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DRIVE_87_ID",
+          "cachedResultName": "Master Visit Laporan Kunjungan"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": 1904833917,
+          "cachedResultName": "Form Responses 1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Cap waktu"
+          ],
+          "value": {
+            "Timestamp": "={{ $(\"Normalize & Map Visit Row\").first().json.matchTimestamp }}",
+            "Automation Status": "SKIPPED_ALREADY_EXISTS",
+            "Report Name": "={{ $(\"Normalize & Map Visit Row\").first().json.reportName }}",
+            "Doc URL": "",
+            "PDF URL": "={{ $(\"Check Existing PDF in Drive\").first().json.files?.[0]?.webViewLink || \"\" }}",
+            "Automation Error": "PDF sudah ada di Drive",
+            "Processed At": "={{ $now.toISO() }}",
+            "Cap waktu": "={{ $(\"Normalize & Map Visit Row\").first().json.matchTimestamp }}"
+          },
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Cap waktu",
+              "id": "Cap waktu",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Automation Status",
+              "id": "Automation Status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Report Name",
+              "id": "Report Name",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Doc URL",
+              "id": "Doc URL",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "PDF URL",
+              "id": "PDF URL",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Automation Error",
+              "id": "Automation Error",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Processed At",
+              "id": "Processed At",
+              "required": false,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "9ecf3176-cd8e-4783-aaee-8e4753447cb5",
+      "name": "Return Skipped",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": "={{ true }}",
+              "type": "boolean"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "value": "SKIPPED_ALREADY_EXISTS",
+              "type": "string"
+            },
+            {
+              "id": "reportName",
+              "name": "reportName",
+              "value": "={{ $(\"Normalize & Map Visit Row\").first().json.reportName }}",
+              "type": "string"
+            },
+            {
+              "id": "pdfUrl",
+              "name": "pdfUrl",
+              "value": "={{ $(\"Check Existing PDF in Drive\").first().json.files?.[0]?.webViewLink || \"\" }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "aacceede-2e13-4405-adda-94ccfac483ae",
+      "name": "Mark Sheet Processing",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DRIVE_87_ID",
+          "cachedResultName": "Master Visit Laporan Kunjungan"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": 1904833917,
+          "cachedResultName": "Form Responses 1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Cap waktu"
+          ],
+          "value": {
+            "Timestamp": "={{ $(\"Normalize & Map Visit Row\").first().json.matchTimestamp }}",
+            "Automation Status": "PROCESSING",
+            "Report Name": "={{ $(\"Normalize & Map Visit Row\").first().json.reportName }}",
+            "Doc URL": "",
+            "PDF URL": "",
+            "Automation Error": "",
+            "Processed At": "={{ $now.toISO() }}",
+            "Cap waktu": "={{ $(\"Normalize & Map Visit Row\").first().json.matchTimestamp }}"
+          },
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Cap waktu",
+              "id": "Cap waktu",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Automation Status",
+              "id": "Automation Status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Report Name",
+              "id": "Report Name",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Doc URL",
+              "id": "Doc URL",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "PDF URL",
+              "id": "PDF URL",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Automation Error",
+              "id": "Automation Error",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Processed At",
+              "id": "Processed At",
+              "required": false,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "646d0e5e-8a87-457d-80e8-5bf0a292cbd5",
+      "name": "Has Uploaded Photos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1120,
+        192
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Array.isArray($(\"Normalize & Map Visit Row\").first().json.uniquePhotoFileIds) ? $(\"Normalize & Map Visit Row\").first().json.uniquePhotoFileIds.length : 0 }}",
+              "operator": {
+                "operation": "gt",
+                "type": "number"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "2c034f6f-51f7-4e51-8311-58fec0db084a",
+      "name": "Expand Photo IDs for Sharing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const ids = $('Normalize & Map Visit Row').first().json.uniquePhotoFileIds || [];\nreturn ids.map((fileId) => ({ json: { fileId } }));"
+      }
+    },
+    {
+      "id": "bc0584f7-806b-4ef8-a3dd-bf949b00945e",
+      "name": "Grant Photo View Permission",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1568,
+        192
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $json.fileId }}/permissions?supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ role: \"reader\", type: \"anyone\" }) }}",
+        "options": {
+          "timeout": 30000,
+          "batching": {
+            "batch": {
+              "batchSize": 10,
+              "batchInterval": 250
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b45a9250-50fc-463c-9688-2c9040cb1efd",
+      "name": "Build Width Attempts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const base = $('Normalize & Map Visit Row').first().json;\nconst widths = base.config?.thumbnailWidths || [900, 800, 700, 600, 500];\nconst imageSlots = Array.isArray(base.imageSlots) ? base.imageSlots : [];\n\nreturn widths.map((thumbWidth) => ({\n  json: {\n    thumbWidth: Number(thumbWidth),\n    reportName: base.reportName,\n    templateDocId: base.config.templateDocId,\n    outputDocFolderId: base.config.outputDocFolderId,\n    outputPdfFolderId: base.config.outputPdfFolderId,\n    textPlaceholders: base.textPlaceholders || {},\n    imagePlaceholders: imageSlots.map((slot) => ({\n      placeholder: slot.placeholder,\n      fileId: slot.fileId,\n      publicImageUrl: 'https://lh3.googleusercontent.com/d/' + slot.fileId + '=w' + thumbWidth,\n    })),\n  },\n}));"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "b7806768-2ffa-4633-8620-5581909b23e2",
+      "name": "Build Failure Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const base = $('Normalize & Map Visit Row').first().json;\nconst notes = [];\nfor (let r = 0; r < 10; r++) {\n  let item;\n  try {\n    item = $('Call Render Visit Report PDF').first(0, r);\n  } catch (e) {\n    break;\n  }\n  if (!item || !item.json) break;\n  const msg = item.json.errorMessage || item.json.error?.message || item.json.message || 'unknown error';\n  notes.push('w=' + (item.json.thumbWidth || '?') + ': ' + String(msg).slice(0, 150));\n}\n\nconst errorMessage = 'Semua percobaan export gagal: ' + (notes.length ? notes.join(' || ') : 'tidak ada detail error');\nreturn [{\n  json: {\n    matchTimestamp: base.matchTimestamp,\n    reportName: base.reportName,\n    errorMessage: errorMessage.slice(0, 1500),\n  },\n}];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7ff8b120-7449-4d97-b34b-926355df0790",
+      "name": "Mark Sheet Error",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DRIVE_87_ID",
+          "cachedResultName": "Master Visit Laporan Kunjungan"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": 1904833917,
+          "cachedResultName": "Form Responses 1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Cap waktu"
+          ],
+          "value": {
+            "Timestamp": "={{ $(\"Build Failure Summary\").first().json.matchTimestamp }}",
+            "Automation Status": "ERROR",
+            "Report Name": "={{ $(\"Build Failure Summary\").first().json.reportName }}",
+            "Doc URL": "",
+            "PDF URL": "",
+            "Automation Error": "={{ $(\"Build Failure Summary\").first().json.errorMessage }}",
+            "Processed At": "={{ $now.toISO() }}",
+            "Cap waktu": "={{ $(\"Build Failure Summary\").first().json.matchTimestamp }}"
+          },
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Cap waktu",
+              "id": "Cap waktu",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Automation Status",
+              "id": "Automation Status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Report Name",
+              "id": "Report Name",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Doc URL",
+              "id": "Doc URL",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "PDF URL",
+              "id": "PDF URL",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Automation Error",
+              "id": "Automation Error",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Processed At",
+              "id": "Processed At",
+              "required": false,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c531d8df-d794-4420-ae80-f5eafb257ba0",
+      "name": "Telegram — Monitoring Error",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ [\"❌ ERROR · \" + $workflow.name, \"Laporan · \" + $(\"Build Failure Summary\").first().json.reportName, \"Detail · \" + $(\"Build Failure Summary\").first().json.errorMessage.slice(0, 400), \"Waktu · \" + $now.setZone(\"Asia/Jakarta\").toFormat(\"dd MMM yyyy HH:mm:ss\") + \" WIB\", \"Eksekusi · #\" + $execution.id].join(\"\\n\") }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0cc6b035-b640-42d2-bfee-cd09fa1bdc72",
+      "name": "Call Render Visit Report PDF",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2240,
+        192
+      ],
+      "parameters": {
+        "mode": "each",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WORKFLOW_27_ID",
+          "cachedResultName": "Render Visit Report PDF (Site C Site D)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "reportName": "={{ $json.reportName }}",
+            "templateDocId": "={{ $json.templateDocId }}",
+            "outputDocFolderId": "={{ $json.outputDocFolderId }}",
+            "outputPdfFolderId": "={{ $json.outputPdfFolderId }}",
+            "textPlaceholders": "={{ $json.textPlaceholders }}",
+            "imagePlaceholders": "={{ $json.imagePlaceholders }}",
+            "thumbWidth": "={{ $json.thumbWidth }}"
+          },
+          "schema": [
+            {
+              "id": "reportName",
+              "displayName": "reportName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "templateDocId",
+              "displayName": "templateDocId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outputDocFolderId",
+              "displayName": "outputDocFolderId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outputPdfFolderId",
+              "displayName": "outputPdfFolderId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "textPlaceholders",
+              "displayName": "textPlaceholders",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "object",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "imagePlaceholders",
+              "displayName": "imagePlaceholders",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thumbWidth",
+              "displayName": "thumbWidth",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "bcce7d64-48dc-405d-a669-31050558a57d",
+      "name": "Render Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2464,
+        336
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.ok === true) }}",
+              "operator": {
+                "operation": "equals",
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "81f8d663-cb5a-48d6-8f11-2ab5e5384649",
+      "name": "Prepare Success Sheet Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        336
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const base = $('Normalize & Map Visit Row').first().json;\nconst win = $input.first().json || {};\n\nconst retryNotes = [];\nfor (let r = 0; r < 10; r++) {\n  let item;\n  try {\n    item = $('Call Render Visit Report PDF').first(0, r);\n  } catch (e) {\n    break;\n  }\n  if (!item || !item.json) break;\n  if (item.json.ok !== true) {\n    const msg = item.json.errorMessage || item.json.error?.message || item.json.message || 'unknown error';\n    retryNotes.push('w=' + (item.json.thumbWidth || '?') + ': ' + String(msg).slice(0, 150));\n  }\n}\n\nreturn [{\n  json: {\n    matchTimestamp: base.matchTimestamp,\n    lokasiSite: base.lokasiSite,\n    reportName: win.reportName || base.reportName,\n    docUrl: win.docUrl || '',\n    pdfUrl: win.pdfUrl || '',\n    thumbWidth: Number(win.thumbWidth || 900),\n    retryNotes,\n    retryNotesText: retryNotes.length ? 'Retry: ' + retryNotes.join(' | ') : '',\n    uniquePhotoFileIds: base.uniquePhotoFileIds || [],\n    deleteUploadedImagesAfterSuccess: base.config?.deleteUploadedImagesAfterSuccess !== false,\n  },\n}];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "573e9340-0001-43ee-9bc2-423c6463c459",
+      "name": "Mark Sheet Done",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2912,
+        336
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DRIVE_87_ID",
+          "cachedResultName": "Master Visit Laporan Kunjungan"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": 1904833917,
+          "cachedResultName": "Form Responses 1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Cap waktu"
+          ],
+          "value": {
+            "Timestamp": "={{ $(\"Prepare Success Sheet Update\").first().json.matchTimestamp }}",
+            "Automation Status": "DONE",
+            "Report Name": "={{ $(\"Prepare Success Sheet Update\").first().json.reportName }}",
+            "Doc URL": "={{ $(\"Prepare Success Sheet Update\").first().json.docUrl }}",
+            "PDF URL": "={{ $(\"Prepare Success Sheet Update\").first().json.pdfUrl }}",
+            "Automation Error": "={{ $(\"Prepare Success Sheet Update\").first().json.retryNotesText }}",
+            "Processed At": "={{ $now.toISO() }}",
+            "Cap waktu": "={{ $(\"Prepare Success Sheet Update\").first().json.matchTimestamp }}"
+          },
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Cap waktu",
+              "id": "Cap waktu",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Automation Status",
+              "id": "Automation Status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Report Name",
+              "id": "Report Name",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Doc URL",
+              "id": "Doc URL",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "PDF URL",
+              "id": "PDF URL",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Automation Error",
+              "id": "Automation Error",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Processed At",
+              "id": "Processed At",
+              "required": false,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "c001beef-933f-4360-bcd5-3debbb040fa6",
+      "name": "Has Photos to Cleanup?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3136,
+        336
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($(\"Prepare Success Sheet Update\").first().json.deleteUploadedImagesAfterSuccess) }}",
+              "operator": {
+                "operation": "equals",
+                "type": "boolean"
+              },
+              "rightValue": true
+            },
+            {
+              "leftValue": "={{ Array.isArray($(\"Prepare Success Sheet Update\").first().json.uniquePhotoFileIds) ? $(\"Prepare Success Sheet Update\").first().json.uniquePhotoFileIds.length : 0 }}",
+              "operator": {
+                "operation": "gt",
+                "type": "number"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "b560a64e-ccc0-4964-af0b-4a50dda6cda3",
+      "name": "Expand Photo IDs for Trash",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const ids = $('Prepare Success Sheet Update').first().json.uniquePhotoFileIds || [];\nreturn ids.map((fileId) => ({ json: { fileId } }));"
+      }
+    },
+    {
+      "id": "4777cea0-65af-475d-b8d4-15bc468160eb",
+      "name": "Trash Uploaded Photos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3584,
+        192
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $json.fileId }}?supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ trashed: true }) }}",
+        "options": {
+          "timeout": 30000,
+          "batching": {
+            "batch": {
+              "batchSize": 10,
+              "batchInterval": 250
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "fea6a219-8589-47d0-8f53-f5ec941ec3af",
+      "name": "Summarize Photo Cleanup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3808,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const base = $('Prepare Success Sheet Update').first().json;\nconst expanded = $('Expand Photo IDs for Trash').all();\nconst results = $input.all();\n\nconst deleteErrors = [];\nfor (let i = 0; i < results.length; i++) {\n  const r = results[i]?.json || {};\n  if (r.error) {\n    const fileId = expanded[i]?.json?.fileId || 'unknown';\n    const msg = r.error?.message || r.message || 'failed';\n    deleteErrors.push(fileId + ': ' + String(msg).slice(0, 100));\n  }\n}\n\nconst parts = [];\nif (base.retryNotesText) parts.push(base.retryNotesText);\nif (deleteErrors.length) parts.push('Sebagian foto gagal dihapus: ' + deleteErrors.join(' | '));\n\nreturn [{\n  json: {\n    hasDeleteErrors: deleteErrors.length > 0,\n    deletedCount: results.length - deleteErrors.length,\n    deleteErrorCount: deleteErrors.length,\n    finalErrorMessage: parts.join(' || '),\n  },\n}];"
+      },
+      "executeOnce": false
+    },
+    {
+      "id": "bf44e17f-1226-4d77-ab8b-1a7cf8437cce",
+      "name": "Any Delete Errors?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4032,
+        192
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.hasDeleteErrors === true) }}",
+              "operator": {
+                "operation": "equals",
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "2a242cf2-ca95-499c-9e02-250869cc5c89",
+      "name": "Mark Sheet Delete Warning",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4256,
+        128
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DRIVE_87_ID",
+          "cachedResultName": "Master Visit Laporan Kunjungan"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": 1904833917,
+          "cachedResultName": "Form Responses 1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Cap waktu"
+          ],
+          "value": {
+            "Timestamp": "={{ $(\"Prepare Success Sheet Update\").first().json.matchTimestamp }}",
+            "Automation Status": "DONE_WITH_DELETE_WARNING",
+            "Report Name": "={{ $(\"Prepare Success Sheet Update\").first().json.reportName }}",
+            "Doc URL": "={{ $(\"Prepare Success Sheet Update\").first().json.docUrl }}",
+            "PDF URL": "={{ $(\"Prepare Success Sheet Update\").first().json.pdfUrl }}",
+            "Automation Error": "={{ $(\"Summarize Photo Cleanup\").first().json.finalErrorMessage }}",
+            "Processed At": "={{ $now.toISO() }}",
+            "Cap waktu": "={{ $(\"Prepare Success Sheet Update\").first().json.matchTimestamp }}"
+          },
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Cap waktu",
+              "id": "Cap waktu",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Automation Status",
+              "id": "Automation Status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Report Name",
+              "id": "Report Name",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Doc URL",
+              "id": "Doc URL",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "PDF URL",
+              "id": "PDF URL",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Automation Error",
+              "id": "Automation Error",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Processed At",
+              "id": "Processed At",
+              "required": false,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "8a67b13a-1641-4f6a-8fa9-2148ad16f3ea",
+      "name": "Telegram — Monitoring Sukses",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4480,
+        272
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ [\"✅ BERHASIL · \" + $workflow.name, \"Laporan · \" + $(\"Prepare Success Sheet Update\").first().json.reportName, \"Lebar Foto · w=\" + $(\"Prepare Success Sheet Update\").first().json.thumbWidth, \"PDF · \" + $(\"Prepare Success Sheet Update\").first().json.pdfUrl, \"Waktu · \" + $now.setZone(\"Asia/Jakarta\").toFormat(\"dd MMM yyyy HH:mm:ss\") + \" WIB\", \"Eksekusi · #\" + $execution.id].join(\"\\n\") }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "cbfc3e5f-fa4f-4568-a40d-db57945d43f3",
+      "name": "Loop Width Candidates",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2016,
+        192
+      ],
+      "parameters": {
+        "batchSize": 1
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Map Visit Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Map Visit Row": {
+      "main": [
+        [
+          {
+            "node": "Check Existing PDF in Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Existing PDF in Drive": {
+      "main": [
+        [
+          {
+            "node": "PDF Already Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF Already Exists?": {
+      "main": [
+        [
+          {
+            "node": "Mark Sheet Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Sheet Processing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Sheet Skipped": {
+      "main": [
+        [
+          {
+            "node": "Return Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Sheet Processing": {
+      "main": [
+        [
+          {
+            "node": "Has Uploaded Photos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Uploaded Photos?": {
+      "main": [
+        [
+          {
+            "node": "Expand Photo IDs for Sharing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Width Attempts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Photo IDs for Sharing": {
+      "main": [
+        [
+          {
+            "node": "Grant Photo View Permission",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Grant Photo View Permission": {
+      "main": [
+        [
+          {
+            "node": "Build Width Attempts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Width Attempts": {
+      "main": [
+        [
+          {
+            "node": "Loop Width Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Failure Summary": {
+      "main": [
+        [
+          {
+            "node": "Mark Sheet Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Sheet Error": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Render Visit Report PDF": {
+      "main": [
+        [
+          {
+            "node": "Render Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Success Sheet Update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Width Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Success Sheet Update": {
+      "main": [
+        [
+          {
+            "node": "Mark Sheet Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Sheet Done": {
+      "main": [
+        [
+          {
+            "node": "Has Photos to Cleanup?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Photos to Cleanup?": {
+      "main": [
+        [
+          {
+            "node": "Expand Photo IDs for Trash",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram — Monitoring Sukses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Photo IDs for Trash": {
+      "main": [
+        [
+          {
+            "node": "Trash Uploaded Photos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trash Uploaded Photos": {
+      "main": [
+        [
+          {
+            "node": "Summarize Photo Cleanup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Photo Cleanup": {
+      "main": [
+        [
+          {
+            "node": "Any Delete Errors?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Delete Errors?": {
+      "main": [
+        [
+          {
+            "node": "Mark Sheet Delete Warning",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram — Monitoring Sukses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Sheet Delete Warning": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Sukses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Width Candidates": {
+      "main": [
+        [
+          {
+            "node": "Build Failure Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call Render Visit Report PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta"
+  },
+  "nodeGroups": []
+}

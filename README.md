@@ -67,7 +67,7 @@ Google Apps Script collects data and sends it to n8n by webhook. n8n handles the
 
 ## n8n workflows
 
-The 25 workflows live in [`n8n-workflows/`](n8n-workflows/). They are exports of the production workflows, with credentials removed, and every workflow is **inactive** until you enable it.
+The 39 workflows live in [`n8n-workflows/`](n8n-workflows/). They are exports of the production workflows, with credentials removed, and every workflow is **inactive** until you enable it.
 
 ### Reporting
 
@@ -78,10 +78,18 @@ The 25 workflows live in [`n8n-workflows/`](n8n-workflows/). They are exports of
 | 04 | `04-daily-operations-report.json` | Processes Site A receipts with Telegram approval, hybrid Google Drive v3 / Sheets API v4 PDF & stamped-receipt uploads, `/cek_dobel` MD5 pre-fetch, interactive audit-failure decisions and anti-duplicate export lock. |
 | 25 | `25-daily-operations-report-site-b.json` | Processes Site B receipts with Telegram approval, hybrid Google Drive v3 / Sheets API v4 PDF & stamped-receipt uploads, `/cek_dobel` MD5 pre-fetch, interactive audit-failure decisions and anti-duplicate export lock. |
 | 21 | `21-generator-master-builder-site-a.json` | Builds the Site A generator master spreadsheet. |
-| 05 | `05-cleaning-report-sites-c-d.json` | Generates cleaning reports for Sites C and D from form submissions. |
-| 08 | `08-routine-visit-report-sites-c-d.json` | Generates routine site visit reports as PDF through the Google Docs API. |
-| 13 | `13-delivery-order-auto-generator.json` | Generates delivery orders automatically for Customer A. |
-| 16 | `16-delivery-order-auto-generator-customer-b.json` | Generates delivery orders automatically for Customer B. |
+| 05 | `05-cleaning-report-sites-c-d.json` | Pure-n8n webhook entry for Sites C and D cleaning reports; dispatches row processing and PDF rendering sub-workflows. |
+| 28 | `28-cleaning-report-row-processor-sites-c-d.json` | Sub-workflow that validates, formats, and writes cleaning report data for Sites C and D before PDF rendering. |
+| 29 | `29-cleaning-report-pdf-renderer-sites-c-d.json` | Sub-workflow that builds and exports cleaning report PDFs via Google Docs/Drive APIs for Sites C and D. |
+| 08 | `08-routine-visit-report-sites-c-d.json` | Pure-n8n webhook entry for Sites C and D routine visit reports; dispatches row processing and PDF rendering sub-workflows. |
+| 26 | `26-visit-report-row-processor-sites-c-d.json` | Sub-workflow that validates, prepares placeholders, and tracks status for routine visit reports (Sites C and D). |
+| 27 | `27-visit-report-pdf-renderer-sites-c-d.json` | Sub-workflow that populates the Google Docs template and exports routine visit PDFs to Drive (Sites C and D). |
+| 30 | `30-guestbook-report-sites-c-d.json` | Event-driven guestbook PDF report generator for Sites C and D using pointer state in n8n Data Table. |
+| 31 | `31-generator-report-sites-c-d.json` | Event-driven generator logbook PDF report generator for Sites C and D using pointer state in n8n Data Table. |
+| 32 | `32-sheet-tab-pdf-exporter-sites-c-d.json` | Reusable sub-workflow that hides trailing blank rows and exports a target Google Sheet tab to PDF on Drive. |
+| 13 | `13-delivery-order-auto-generator.json` | Pure-n8n Delivery Order trigger for Customer A calling the shared DO generator core sub-workflow. |
+| 16 | `16-delivery-order-auto-generator-customer-b.json` | Pure-n8n Delivery Order trigger for Customer B calling the shared DO generator core sub-workflow. |
+| 35 | `35-delivery-order-generator-core.json` | Shared pure-n8n sub-workflow generating bi-monthly attendance and schedule spreadsheets for Customers A and B. |
 
 ### Data quality and AI audit
 
@@ -95,9 +103,13 @@ The 25 workflows live in [`n8n-workflows/`](n8n-workflows/). They are exports of
 
 | # | File | What it does |
 |---|------|--------------|
-| 07 | `07-utility-bill-pdf-all-sites.json` | Merges bill documents (comparison sheet, calculation and supplier invoice) into one PDF per customer. |
-| 09 | `09-utility-bill-report-all-sites.json` | Reads utility bills with Gemini OCR and fills a report sheet. |
-| 10 | `10-gauge-reading-ocr-site-b.json` | Reads gauge values from photos (OCR), checks them and sends the audit result to Telegram. |
+| 07 | `07-utility-bill-pdf-all-sites.json` | Pure-n8n utility bill PDF orchestrator with scheduled sweeper and instant approval webhook for all customers. |
+| 09 | `09-utility-bill-report-all-sites.json` | Pure-n8n utility bill OCR ingestion workflow reading uploaded PDFs with Gemini and cleaning up processed uploads. |
+| 33 | `33-utility-bill-sheet-generator-all-sites.json` | Sub-workflow generating formatted utility bill calculation sheets, comparison sheets, and transparent signatures. |
+| 34 | `34-utility-bill-pdf-finalizer-all-sites.json` | Sub-workflow merging generated sheets and supplier invoices into final PDFs stored on Drive. |
+| 10 | `10-gauge-reading-ocr-site-b.json` | Pure-n8n gauge OCR workflow using credentialed Gemini Vision API, sub-workflow batch fetch/audit, and HTML Telegram alerts. |
+| 36 | `36-gauge-reading-batch-fetcher-site-b.json` | Pure-n8n sub-workflow reading latest OCR batches and computing per-unit median baselines from Google Sheets. |
+| 37 | `37-gauge-reading-autofix-engine-site-b.json` | Pure-n8n 4-stage auto-fix sub-workflow (dedupe, TX swap, shift/typo/imputation, missing slot insert) with audit log. |
 
 ### Backup and maintenance
 
@@ -112,7 +124,9 @@ The 25 workflows live in [`n8n-workflows/`](n8n-workflows/). They are exports of
 | 20 | `20-error-handler-site-b.json` | Catches unhandled workflow errors for Site B and sends Telegram alerts. |
 | 22 | `22-telegram-reply-cleanup.json` | Cleans up processed replies across three queues. |
 | 23 | `23-telegram-listener-generator-site-a.json` | Routes Site A generator replies to the audit queue. |
-| 24 | `24-telegram-listener-daily-summary.json` | Reports listener activity to Telegram at 23:55 WIB (16:55 UTC). |
+| 24 | `24-telegram-listener-daily-summary.json` | Unified workflow monitoring and daily status summary reporting across active workflows and listeners to Telegram. |
+| 38 | `38-workflow-monitoring-error-retry.json` | Monitoring sub-workflow and webhook endpoint for retrying failed workflow executions. |
+| 39 | `39-google-api-quota-counter.json` | Tracks Google API usage counts across OCR and automation workflows using an n8n Data Table. |
 
 ### Using a workflow
 
@@ -138,6 +152,9 @@ The shared monitoring filter excludes PA, RDO, backups and audits. Site error ha
 | `YOUR_TABLE_02_ID` | 11, 17, 22 | Metering replies for Site A |
 | `YOUR_TABLE_03_ID` | 12, 18, 22 | Metering replies for Site B |
 | `YOUR_TABLE_04_ID` | 17, 18, 23, 24 | Listener heartbeats |
+| `YOUR_TABLE_05_ID` | 30, 31, 32 | Guestbook & generator PDF report row pointers (Sites C-D) |
+| `YOUR_TABLE_06_ID` | 07, 33, 34 | Utility bill approval tokens |
+| `YOUR_TABLE_07_ID` | 39 | Google API quota counter state |
 
 Create reply queues with numeric `updateId` and `replyToMessageId`, boolean `isProcessed`, and string fields `chatId`, `text`, `callbackQueryId` and `senderName`. Heartbeats use strings `workflow_id` and `workflow_name` and a date field `observed_at`.
 
@@ -216,7 +233,7 @@ All AWS identifiers, endpoints, IP addresses, usernames, passwords, and snapshot
 ```text
 telemetry-workflow-automation/
 ├── .github/workflows/ci.yml   # CI: runs the tests
-├── n8n-workflows/             # 25 sanitized n8n workflows
+├── n8n-workflows/             # 39 sanitized n8n workflows
 ├── apps-script/               # Google Apps Script modules (01-08)
 ├── standalone-backend/        # FastAPI service, Docker, NGINX and systemd files
 ├── src/                       # Core algorithms used by the tests

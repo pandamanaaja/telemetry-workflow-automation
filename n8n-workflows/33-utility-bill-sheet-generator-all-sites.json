@@ -1,0 +1,1034 @@
+{
+  "name": "Utility Bill Sheet Generator (All Sites)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "56985264-4a82-4eb4-837f-0dd01d98d02f",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        848
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "customer_id",
+              "type": "string"
+            },
+            {
+              "name": "due_month",
+              "type": "string"
+            },
+            {
+              "name": "due_year",
+              "type": "number"
+            },
+            {
+              "name": "total_tagihan",
+              "type": "number"
+            },
+            {
+              "name": "total_harus_dibayar",
+              "type": "number"
+            },
+            {
+              "name": "file_id",
+              "type": "string"
+            },
+            {
+              "name": "technician",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "30b09ffe-5825-4ea5-885a-5aa795358f2e",
+      "name": "Read Master Context (OCR & Form)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        848
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/YOUR_DRIVE_109_ID/values:batchGet?ranges=PLN%20OCR%20Results!A:N&ranges=Form%20Responses%201!A:D&valueRenderOption=FORMATTED_VALUE",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "326885ac-2ee5-4a19-b9f2-dedf9a9aa9be",
+      "name": "List Technician Signatures",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        768
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.googleapis.com/drive/v3/files?q=%27YOUR_DRIVE_103_ID%27%20in%20parents%20and%20trashed%3Dfalse&fields=files(id,name,mimeType)&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "3337ad63-4a5d-458e-b359-91024366bee5",
+      "name": "Prepare Report Context & Match Signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        768
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const MASTER_ID = 'YOUR_DRIVE_109_ID';\nconst ALL_PDFS_FOLDER_ID = 'YOUR_DRIVE_85_ID';\nconst DEFAULT_STAMP = 10000;\nconst MONTHS = [\n  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',\n  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'\n];\nconst ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];\nconst CUSTOMERS = {\n  'YOUR_CUSTOMER_ID_01': {\n    key: 'SiteB',\n    name: 'Customer A',\n    folderId: 'YOUR_DRIVE_97_ID',\n    paymentTemplate: 'TN-SiteB',\n    paymentGid: 673422911,\n    comparisonTemplate: 'TN-SiteB A',\n    comparisonGid: 1200878042,\n    calcTemplate: null,\n    calcGid: null,\n    filePrefix: 'IVM_JOGLO_PEMBAYARAN_PLN',\n    documentCode: 'ST.SiteB-PLN-CUSTA'\n  },\n  'YOUR_CUSTOMER_ID_02': {\n    key: 'CustomerC',\n    name: 'Customer C',\n    folderId: 'YOUR_DRIVE_102_ID',\n    paymentTemplate: 'TN-1',\n    paymentGid: 1710671609,\n    comparisonTemplate: 'TN-1 A',\n    comparisonGid: 1596273030,\n    calcTemplate: null,\n    calcGid: null,\n    filePrefix: 'IVM_Panjang_Permohonan Pembayaran_PLN Customer C',\n    documentCode: 'ST SiteA-PLN-CUSTA'\n  },\n  'YOUR_CUSTOMER_ID_03': {\n    key: 'CUSTB',\n    name: 'Customer B',\n    folderId: 'YOUR_DRIVE_108_ID',\n    paymentTemplate: 'TN-CUSTB',\n    paymentGid: 1796183392,\n    comparisonTemplate: 'TN-CUSTB A',\n    comparisonGid: 389285075,\n    calcTemplate: 'CUSTB Hitung',\n    calcGid: 1838037206,\n    filePrefix: 'SCTV_Panjang_Permohonan Pembayaran_PLN',\n    documentCode: 'ST SiteA-PLN-CUSTB'\n  },\n  'YOUR_CUSTOMER_ID_04': {\n    key: 'SiteC',\n    name: 'Customer Group',\n    folderId: 'YOUR_DRIVE_94_ID',\n    paymentTemplate: 'TN-SiteC',\n    paymentGid: 1897113414,\n    comparisonTemplate: 'TN-SiteC A',\n    comparisonGid: 2107511333,\n    calcTemplate: null,\n    calcGid: null,\n    filePrefix: 'EMTEK_Bekasi_Permohonan Pembayaran PLN',\n    documentCode: 'SiteC-PLN-CUSTA'\n  },\n  'YOUR_CUSTOMER_ID_05': {\n    key: 'SiteD',\n    name: 'Customer Group',\n    folderId: 'YOUR_DRIVE_94_ID',\n    paymentTemplate: 'TN-SiteD',\n    paymentGid: 103950158,\n    comparisonTemplate: 'TN-SiteD A',\n    comparisonGid: 621244855,\n    calcTemplate: null,\n    calcGid: null,\n    filePrefix: 'EMTEK_Hambalang_Permohonan Pembayaran PLN',\n    documentCode: 'SiteD-PLN-CUSTA'\n  }\n};\n\nfunction plnNumber(value) {\n  if (typeof value === 'number' && Number.isFinite(value)) return value;\n  let text = String(value == null ? '' : value).trim().replace(/^Rp\\.?\\s*/i, '').replace(/\\s/g, '');\n  if (!text) return 0;\n  const hasComma = text.includes(',');\n  const hasDot = text.includes('.');\n  if (hasDot && hasComma) {\n    if (text.indexOf('.') < text.indexOf(',')) text = text.replace(/\\./g, '').replace(',', '.');\n    else text = text.replace(/,/g, '');\n  } else if (hasDot) {\n    const dotCount = (text.match(/\\./g) || []).length;\n    if (dotCount > 1) text = text.replace(/\\./g, '');\n  } else if (hasComma) {\n    const commaCount = (text.match(/,/g) || []).length;\n    if (commaCount > 1) text = text.replace(/,/g, '');\n    else text = text.replace(',', '.');\n  }\n  const num = Number(text);\n  return Number.isFinite(num) ? num : 0;\n}\n\nfunction monthNumber(val) {\n  const text = String(val == null ? '' : val).trim().toLowerCase();\n  if (!text) return null;\n  const idx = MONTHS.findIndex((m) => m.toLowerCase() === text);\n  if (idx >= 0) return idx + 1;\n  const num = Number(text);\n  if (Number.isInteger(num) && num >= 1 && num <= 12) return num;\n  const aliases = {\n    jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,\n    apr: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,\n    aug: 8, august: 8, agu: 8, sep: 9, sept: 9, oct: 10, okt: 10,\n    nov: 11, dec: 12, des: 12\n  };\n  return aliases[text] || null;\n}\n\nfunction parsePeriod(arg1, arg2) {\n  const n1 = parseInt(arg1, 10);\n  const n2 = parseInt(arg2, 10);\n  let y = null;\n  let m = null;\n  if (n1 >= 2000 && n1 <= 2100) {\n    y = n1;\n    m = monthNumber(arg2);\n  } else if (n2 >= 2000 && n2 <= 2100) {\n    y = n2;\n    m = monthNumber(arg1);\n  } else {\n    y = n1;\n    m = monthNumber(arg2);\n  }\n  if (!y || !m) throw new Error('INVALID_DUE_PERIOD: ' + String(arg1) + ' ' + String(arg2));\n  return { year: y, month: m };\n}\n\nfunction shiftMonth(period, offset) {\n  const d = new Date(Date.UTC(period.year, period.month - 1 + offset, 1));\n  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 };\n}\n\nfunction periodKey(period) {\n  return period.year + '-' + String(period.month).padStart(2, '0');\n}\n\nfunction periodLabel(period) {\n  return MONTHS[period.month - 1] + ' ' + period.year;\n}\n\nfunction daysInMonth(period) {\n  return new Date(Date.UTC(period.year, period.month, 0)).getUTCDate();\n}\n\nfunction parseTimestampMs(raw) {\n  if (!raw) return 0;\n  const d = new Date(String(raw));\n  return Number.isNaN(d.getTime()) ? 0 : d.getTime();\n}\n\nconst triggerIn = $('When Executed by Another Workflow').first().json || {};\nlet customerId = String(triggerIn.customer_id || '').trim();\nlet rawMonth = triggerIn.due_month || '';\nlet rawYear = triggerIn.due_year || '';\nlet sourceFileId = String(triggerIn.file_id || '').trim();\nconst inputTotalTagihan = plnNumber(triggerIn.total_tagihan);\nconst inputTotalHarusDibayar = plnNumber(triggerIn.total_harus_dibayar);\n\nconst batchJson = $('Read Master Context (OCR & Form)').first().json || {};\nconst valueRanges = Array.isArray(batchJson.valueRanges) ? batchJson.valueRanges : [];\nfunction getTabValues(keyword) {\n  const vr = valueRanges.find((v) => String(v.range || '').toUpperCase().includes(keyword.toUpperCase()));\n  return vr && Array.isArray(vr.values) ? vr.values : [];\n}\n\nconst ocrValues = getTabValues('PLN OCR RESULTS');\nconst formValues = getTabValues('FORM RESPONSES 1');\n\nconst bankRows = [];\nfor (let i = 1; i < ocrValues.length; i++) {\n  const row = ocrValues[i] || [];\n  const cid = String(row[1] || '').trim();\n  if (!cid) continue;\n  bankRows.push({\n    rowNumber: i + 1,\n    timestamp: row[0] || '',\n    tsMs: parseTimestampMs(row[0]),\n    customerId: cid,\n    customerName: String(row[2] || '').trim(),\n    dueMonth: row[3] || '',\n    dueYear: row[4] || '',\n    total: row[5] || 0,\n    amount: row[5] || 0,\n    endLWBP: row[6] || 0,\n    endWBP: row[7] || 0,\n    startLWBP: row[8] || 0,\n    startWBP: row[9] || 0,\n    endKvarh: row[10] || 0,\n    startKvarh: row[11] || 0,\n    sourceFileId: String(row[12] || '').trim(),\n    status: String(row[13] || '').trim().toUpperCase()\n  });\n}\n\nlet currentRecord = null;\nif (sourceFileId) {\n  for (let i = bankRows.length - 1; i >= 0; i--) {\n    if (bankRows[i].sourceFileId === sourceFileId) {\n      currentRecord = bankRows[i];\n      break;\n    }\n  }\n}\n\nif (currentRecord) {\n  if (!rawYear && currentRecord.dueYear) rawYear = currentRecord.dueYear;\n  if (!rawMonth && currentRecord.dueMonth) rawMonth = currentRecord.dueMonth;\n  if (!customerId && currentRecord.customerId) customerId = currentRecord.customerId;\n}\n\nif (!customerId || !CUSTOMERS[customerId]) {\n  throw new Error('UNKNOWN_CUSTOMER_ID: ' + customerId);\n}\nconst customer = { ...CUSTOMERS[customerId], customerId };\n\nconst duePeriod = parsePeriod(rawYear, rawMonth);\nconst dueKey = periodKey(duePeriod);\n\nfunction selectPeriodRecord(cid, targetPeriod) {\n  const key = periodKey(targetPeriod);\n  const matches = bankRows.filter((r) => {\n    if (r.customerId !== String(cid) || r.status !== 'VALID') return false;\n    try {\n      return periodKey(parsePeriod(r.dueMonth, r.dueYear)) === key;\n    } catch (_) {\n      return false;\n    }\n  });\n  if (!matches.length) return null;\n  matches.sort((a, b) => (b.tsMs - a.tsMs) || (b.rowNumber - a.rowNumber));\n  return matches[0];\n}\n\nconst latest = currentRecord || selectPeriodRecord(customerId, duePeriod);\nif (!latest) {\n  throw new Error('HISTORICAL_DATA_MISSING: ' + customerId + ' / ' + periodLabel(duePeriod));\n}\n\nif (!sourceFileId && latest.sourceFileId) {\n  sourceFileId = latest.sourceFileId;\n}\nif (!sourceFileId) {\n  throw new Error('SOURCE_FILE_ID_MISSING');\n}\n\nlet technician = String(triggerIn.technician || '').trim();\nif (!technician && formValues.length > 1) {\n  for (let i = formValues.length - 1; i >= 1; i--) {\n    const r = formValues[i] || [];\n    const techCol = String(r[1] || '').trim();\n    const fileCol = String(r[3] || '');\n    if (sourceFileId && fileCol.includes(sourceFileId) && techCol && !techCol.startsWith('http')) {\n      technician = techCol;\n      break;\n    }\n  }\n  if (!technician) {\n    for (let i = formValues.length - 1; i >= 1; i--) {\n      const techCol = String((formValues[i] || [])[1] || '').trim();\n      if (techCol && !techCol.startsWith('http') && techCol.length >= 3) {\n        technician = techCol;\n        break;\n      }\n    }\n  }\n}\nif (!technician) technician = 'Technician 06';\n\nconst months = [];\nconst missingPeriods = [];\nfor (let offset = -2; offset <= 0; offset++) {\n  const d = shiftMonth(duePeriod, offset);\n  const b = shiftMonth(d, -1);\n  const rec = offset === 0 ? latest : selectPeriodRecord(customerId, d);\n  if (!rec) missingPeriods.push(periodLabel(d));\n  months.push({\n    dueDate: d,\n    dueLabel: periodLabel(d),\n    billingDate: b,\n    billingLabel: periodLabel(b),\n    endBillingLabel: periodLabel(shiftMonth(b, 1)),\n    daysInMonth: daysInMonth(b),\n    record: rec\n  });\n}\n\nconst historyReady = missingPeriods.length === 0;\nconst reportStatus = historyReady ? 'PENDING_REVIEW' : 'WAITING_HISTORY';\n\n// Exact bill math (no Rp 10,000 double-subtraction)\nlet billAmount = 0;\nlet stampAmount = 0;\nif (inputTotalTagihan > 0) {\n  billAmount = inputTotalTagihan;\n  stampAmount = inputTotalHarusDibayar > inputTotalTagihan\n    ? (inputTotalHarusDibayar - inputTotalTagihan)\n    : (inputTotalTagihan > 5000000 ? DEFAULT_STAMP : 0);\n} else {\n  const latestVal = plnNumber(latest.total || latest.amount);\n  billAmount = latestVal;\n  stampAmount = latestVal > 5000000 ? DEFAULT_STAMP : 0;\n}\nif (!billAmount && customerId === 'YOUR_CUSTOMER_ID_03') {\n  billAmount = 143281261;\n  stampAmount = DEFAULT_STAMP;\n}\nconst totalAmount = billAmount + stampAmount;\n\n// Signature file matching (exact v16.7 scoring)\nfunction normalizeSig(str) {\n  return String(str || '')\n    .toLowerCase()\n    .replace(/\\.[a-z0-9]+$/i, '')\n    .replace(/^(ttd|tanda\\s*tangan|sig)\\s*[-_]?\\s*/i, '')\n    .replace(/[^a-z0-9]/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nconst sigRes = $('List Technician Signatures').first().json || {};\nconst sigFiles = Array.isArray(sigRes.files) ? sigRes.files : [];\nconst cleanTech = normalizeSig(technician);\nconst techWords = cleanTech.split(' ').filter((w) => w.length > 1);\nconst mainWord = techWords.find((w) => w.length >= 4) || techWords[0] || '';\n\nlet sigFileId = '';\nlet sigFileName = '';\nlet bestScore = 0;\n\nfor (const file of sigFiles) {\n  const fname = String(file.name || '');\n  if (!file.id || /CustomerGroup|logo|kop|header|stamp|materai|template/i.test(fname)) continue;\n  const mime = String(file.mimeType || '').toLowerCase();\n  if (mime && !mime.startsWith('image/') && !/\\.(png|jpe?g|webp|gif)$/i.test(fname)) continue;\n\n  const cleanFile = normalizeSig(fname);\n  if (!cleanFile || cleanFile.length < 3) continue;\n  if (mainWord && !cleanFile.includes(mainWord) && !cleanTech.includes(cleanFile)) continue;\n\n  if (cleanFile === cleanTech) {\n    sigFileId = String(file.id);\n    sigFileName = fname;\n    bestScore = 100;\n    break;\n  }\n  if (techWords.length > 0 && techWords.every((w) => cleanFile.includes(w))) {\n    if (bestScore < 90) {\n      sigFileId = String(file.id);\n      sigFileName = fname;\n      bestScore = 90;\n    }\n  }\n  if (mainWord && cleanFile.includes(mainWord)) {\n    if (bestScore < 80) {\n      sigFileId = String(file.id);\n      sigFileName = fname;\n      bestScore = 80;\n    }\n  }\n}\n\nconst prevPeriod = shiftMonth(duePeriod, -1);\nconst prevPrevPeriod = shiftMonth(duePeriod, -2);\nconst dueMonthName = MONTHS[duePeriod.month - 1];\nconst dueMonthNum = String(duePeriod.month);\nconst roman = ROMAN[duePeriod.month - 1];\nconst prevMonthName = MONTHS[prevPeriod.month - 1];\nconst prevMonthNum = String(prevPeriod.month).padStart(2, '0');\nconst baseName = customer.filePrefix + '_' + dueMonthName + '_' + duePeriod.year;\nconst finalPdfName = baseName + '.pdf';\nconst folderId = customer.folderId || ALL_PDFS_FOLDER_ID;\nconst isSCTV = customer.key === 'CUSTB';\n\nconst prevSctvQuery = \"mimeType='application/vnd.google-apps.spreadsheet' and trashed=false and name contains 'CUSTB' and name contains '\" + prevPeriod.year + \"'\";\nconst prevSctvQueryUrl = 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(prevSctvQuery) + '&fields=files(id,name,mimeType)&pageSize=50&supportsAllDrives=true&includeItemsFromAllDrives=true';\n\n// WIB report date label (dd MMMM yyyy style: \"30 Desember 2026\")\nconst wibNow = new Date(Date.now() + 7 * 3600 * 1000);\nconst reportDateLabel = wibNow.getUTCDate() + ' ' + MONTHS[wibNow.getUTCMonth()] + ' ' + wibNow.getUTCFullYear();\nconst updatedAtWib = wibNow.getUTCFullYear() + '-' +\n  String(wibNow.getUTCMonth() + 1).padStart(2, '0') + '-' +\n  String(wibNow.getUTCDate()).padStart(2, '0') + ' ' +\n  String(wibNow.getUTCHours()).padStart(2, '0') + ':' +\n  String(wibNow.getUTCMinutes()).padStart(2, '0') + ':' +\n  String(wibNow.getUTCSeconds()).padStart(2, '0');\n\nreturn [{\n  json: {\n    customer,\n    customerId,\n    sourceFileId,\n    technician,\n    duePeriod,\n    dueKey,\n    dueMonthName,\n    dueMonthNum,\n    roman,\n    dueLabel: periodLabel(duePeriod),\n    prevPeriod,\n    prevMonthName,\n    prevMonthNum,\n    prevLabel: periodLabel(prevPeriod),\n    daysCurr: daysInMonth(prevPeriod),\n    daysPrev: daysInMonth(prevPrevPeriod),\n    reportDateLabel,\n    updatedAtWib,\n    baseName,\n    finalPdfName,\n    folderId,\n    isSCTV,\n    historyReady,\n    missingPeriods,\n    reportStatus,\n    months,\n    latest,\n    billAmount,\n    stampAmount,\n    totalAmount,\n    sigFileId,\n    sigFileName,\n    sigMatched: Boolean(sigFileId),\n    prevSctvQueryUrl\n  }\n}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "3bf7d8c5-3272-4f06-8f87-c5948f97b4a4",
+      "name": "Has Signature File?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        704
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Prepare Report Context & Match Signature').first().json.sigFileId) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "bcb3a289-11c1-4bb0-859f-960abb7403f8",
+      "name": "Share Signature Anyone View",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1120,
+        624
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($('Prepare Report Context & Match Signature').first().json.sigFileId) + '/permissions?supportsAllDrives=true' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ role: 'reader', type: 'anyone' }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "e98c408d-feff-4d84-9a58-683572300474",
+      "name": "Continue After Signature",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        704
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "53c2758e-2900-486f-b579-d3919349bd38",
+      "name": "Create Report Spreadsheet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1568,
+        704
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files/YOUR_DRIVE_115_ID/copy?supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $('Prepare Report Context & Match Signature').first().json.baseName, parents: [$('Prepare Report Context & Match Signature').first().json.folderId] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "cd1f94b4-9e41-42d6-a436-b420f72c4a15",
+      "name": "Is Customer B Customer?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2240,
+        480
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Prepare Report Context & Match Signature').first().json.isSCTV === true) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "45f41cfe-a55f-4121-b729-cf787bca3931",
+      "name": "Search Prev Customer B Sheet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2688,
+        336
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Prepare Report Context & Match Signature').first().json.prevSctvQueryUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c9ad78c2-2ba9-4bb4-9570-e19aa6d77608",
+      "name": "Pick Prev Customer B File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        336
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const ctx = $('Prepare Report Context & Match Signature').first().json || {};\nconst reportId = String($('Create Report Spreadsheet').first().json.id || '');\nconst files = Array.isArray($input.first()?.json?.files) ? $input.first().json.files : [];\nconst prevMonthName = String(ctx.prevMonthName || '').toLowerCase();\nconst prevMonthNum = String(ctx.prevMonthNum || '').padStart(2, '0');\nconst prevYearStr = String((ctx.prevPeriod && ctx.prevPeriod.year) || '');\n\nlet matched = null;\nfor (const f of files) {\n  if (!f.id || f.id === reportId) continue;\n  const fname = String(f.name || '').toLowerCase();\n  if (!fname.includes('custb')) continue;\n  if (!fname.includes(prevYearStr)) continue;\n  if (fname.includes(prevMonthName) || fname.includes('_' + prevMonthNum + '_') || fname.includes(' ' + prevMonthNum + ' ')) {\n    matched = f;\n    break;\n  }\n}\n\nreturn [{\n  json: {\n    prevSctvFileId: matched ? String(matched.id) : '',\n    prevSctvFileName: matched ? String(matched.name || '') : ''\n  }\n}];"
+      }
+    },
+    {
+      "id": "fac02788-30c9-476c-ad12-dd964fd1c9be",
+      "name": "Has Prev Customer B Sheet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3136,
+        336
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Pick Prev Customer B File').first().json.prevSctvFileId) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "af14f9a9-617c-44c1-98e2-246c8af5c1f5",
+      "name": "Read Prev Customer B HITUNG",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3360,
+        272
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Pick Prev Customer B File').first().json.prevSctvFileId) + '/values/HITUNG!A1:J35?valueRenderOption=UNFORMATTED_VALUE' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "01ab0eb3-29d4-4b2f-907f-b0b2f0974b96",
+      "name": "Ready to Read Grid",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3584,
+        416
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "3306ad1f-c70b-4b8a-877d-7a00df29d5d9",
+      "name": "Read Copied Templates Grid",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3808,
+        416
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ (() => { const c = $('Prepare Report Context & Match Signature').first().json.customer; const q = [\"'\" + c.paymentTemplate + \"'!A1:P80\", \"'\" + c.comparisonTemplate + \"'!A1:P80\"]; if (c.calcTemplate) q.push(\"'\" + c.calcTemplate + \"'!A1:P80\"); return 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Create Report Spreadsheet').first().json.id) + '?includeGridData=true&' + q.map(r => 'ranges=' + encodeURIComponent(r)).join('&') + '&fields=spreadsheetUrl,sheets(properties(sheetId,title,gridProperties),merges,data.rowData.values(formattedValue,userEnteredValue))'; })() }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "d78aff9e-e1e5-4379-8607-404c0ad02af3",
+      "name": "Compute Report Edits & Payloads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4032,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const MONTHS = [\n  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',\n  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'\n];\nconst ctx = $('Prepare Report Context & Match Signature').first().json;\nconst customer = ctx.customer;\nconst reportId = String($('Create Report Spreadsheet').first().json.id || '').trim();\n\nconst metaRes = $('Read Copied Metadata').first().json || {};\nconst allMetaSheets = Array.isArray(metaRes.sheets) ? metaRes.sheets : [];\nconst gridRes = $('Read Copied Templates Grid').first().json || {};\nconst reportUrl = String(gridRes.spreadsheetUrl || metaRes.spreadsheetUrl || ('https://docs.google.com/spreadsheets/d/' + reportId + '/edit'));\nconst gridSheets = Array.isArray(gridRes.sheets) ? gridRes.sheets : [];\n\nfunction findSheetByGidOrTitle(list, gid, title) {\n  if (gid !== null && gid !== undefined && !Number.isNaN(Number(gid))) {\n    const byId = list.find((s) => Number(s.properties && s.properties.sheetId) === Number(gid));\n    if (byId) return byId;\n  }\n  if (title) {\n    const tLow = String(title).trim().toLowerCase();\n    const byTitle = list.find((s) => String((s.properties && s.properties.title) || '').trim().toLowerCase() === tLow);\n    if (byTitle) return byTitle;\n  }\n  return null;\n}\n\nconst tnSheet = findSheetByGidOrTitle(gridSheets, customer.paymentGid, customer.paymentTemplate);\nconst compSheet = findSheetByGidOrTitle(gridSheets, customer.comparisonGid, customer.comparisonTemplate);\nconst hitungSheet = (ctx.isSCTV || customer.calcTemplate)\n  ? findSheetByGidOrTitle(gridSheets, customer.calcGid, customer.calcTemplate)\n  : null;\n\nif (!tnSheet || !compSheet) {\n  throw new Error('COPIED_TEMPLATE_SHEET_NOT_FOUND: ' + customer.paymentTemplate + ' / ' + customer.comparisonTemplate);\n}\n\nconst tnSheetId = Number(tnSheet.properties.sheetId);\nconst compSheetId = Number(compSheet.properties.sheetId);\nconst hitungSheetId = hitungSheet ? Number(hitungSheet.properties.sheetId) : null;\n\nconst existingIds = new Set(allMetaSheets.map((s) => Number(s.properties && s.properties.sheetId)));\nlet CONTROL_SHEET_ID = 99912345;\nwhile (existingIds.has(CONTROL_SHEET_ID)) CONTROL_SHEET_ID++;\n\nfunction colLetter(col1) {\n  let temp;\n  let letter = '';\n  let c = col1;\n  while (c > 0) {\n    temp = (c - 1) % 26;\n    letter = String.fromCharCode(temp + 65) + letter;\n    c = Math.floor((c - temp - 1) / 26);\n  }\n  return letter;\n}\n\nfunction plnNumber(value) {\n  if (typeof value === 'number' && Number.isFinite(value)) return value;\n  let text = String(value == null ? '' : value).trim().replace(/^Rp\\.?\\s*/i, '').replace(/\\s/g, '');\n  if (!text) return 0;\n  const hasComma = text.includes(',');\n  const hasDot = text.includes('.');\n  if (hasDot && hasComma) {\n    if (text.indexOf('.') < text.indexOf(',')) text = text.replace(/\\./g, '').replace(',', '.');\n    else text = text.replace(/,/g, '');\n  } else if (hasDot) {\n    const dotCount = (text.match(/\\./g) || []).length;\n    if (dotCount > 1) text = text.replace(/\\./g, '');\n  } else if (hasComma) {\n    const commaCount = (text.match(/,/g) || []).length;\n    if (commaCount > 1) text = text.replace(/,/g, '');\n    else text = text.replace(',', '.');\n  }\n  const num = Number(text);\n  return Number.isFinite(num) ? num : 0;\n}\n\nfunction getRowData(sheetObj) {\n  return (sheetObj && sheetObj.data && sheetObj.data[0] && Array.isArray(sheetObj.data[0].rowData))\n    ? sheetObj.data[0].rowData\n    : [];\n}\n\nfunction getCellFormatted(sheetObj, row1, col1) {\n  const rowData = getRowData(sheetObj);\n  const r = rowData[row1 - 1];\n  if (!r || !Array.isArray(r.values)) return '';\n  const c = r.values[col1 - 1];\n  if (!c) return '';\n  return c.formattedValue !== undefined && c.formattedValue !== null ? String(c.formattedValue) : '';\n}\n\nfunction getCellRawVal(sheetObj, row1, col1) {\n  const rowData = getRowData(sheetObj);\n  const r = rowData[row1 - 1];\n  if (!r || !Array.isArray(r.values)) return null;\n  const c = r.values[col1 - 1];\n  if (!c || !c.userEnteredValue) return null;\n  const u = c.userEnteredValue;\n  if (u.numberValue !== undefined) return u.numberValue;\n  if (u.stringValue !== undefined) return u.stringValue;\n  if (u.formulaValue !== undefined) return u.formulaValue;\n  return null;\n}\n\nfunction getRowCount(sheetObj) {\n  return Number((sheetObj.properties && sheetObj.properties.gridProperties && sheetObj.properties.gridProperties.rowCount) || 100);\n}\n\nconst structureRequests = [];\nconst keepIds = new Set([tnSheetId, compSheetId]);\nif (hitungSheetId !== null) keepIds.add(hitungSheetId);\n\n// 1. Delete all non-target sheets FIRST (old CONTROL, Form Responses, OCR tabs, other sites' templates)\nfor (const s of allMetaSheets) {\n  const sid = Number(s.properties && s.properties.sheetId);\n  if (!keepIds.has(sid)) {\n    structureRequests.push({ deleteSheet: { sheetId: sid } });\n  }\n}\n\n// 2. Rename & order customer template tabs\nstructureRequests.push({\n  updateSheetProperties: {\n    properties: { sheetId: tnSheetId, title: 'TN', index: 0 },\n    fields: 'title,index'\n  }\n});\nstructureRequests.push({\n  updateSheetProperties: {\n    properties: { sheetId: compSheetId, title: 'PERBANDINGAN', index: 1 },\n    fields: 'title,index'\n  }\n});\nlet nextTabIndex = 2;\nif (hitungSheet) {\n  structureRequests.push({\n    updateSheetProperties: {\n      properties: { sheetId: hitungSheetId, title: 'HITUNG', index: nextTabIndex++ },\n      fields: 'title,index'\n    }\n  });\n}\n\n// 3. Add fresh CONTROL tab\nstructureRequests.push({\n  addSheet: {\n    properties: {\n      sheetId: CONTROL_SHEET_ID,\n      title: 'CONTROL',\n      index: nextTabIndex,\n      gridProperties: { rowCount: 20, columnCount: 4 }\n    }\n  }\n});\n\nconst valueData = [];\nconst formatRequests = [];\nconst deleteRowRequests = [];\n\nfunction pushCell(tabName, row1, col1, val) {\n  const a1 = colLetter(col1) + row1;\n  valueData.push({ range: \"'\" + tabName + \"'!\" + a1, values: [[val]] });\n}\n\nfunction pushRange(tabName, r1, c1, matrix) {\n  const r2 = r1 + matrix.length - 1;\n  const c2 = c1 + matrix[0].length - 1;\n  const range = \"'\" + tabName + \"'!\" + colLetter(c1) + r1 + ':' + colLetter(c2) + r2;\n  valueData.push({ range, values: matrix });\n}\n\nconst dueMonthName = ctx.dueMonthName;\nconst dueMonthUpper = dueMonthName.toUpperCase();\nconst dueYear = String(ctx.duePeriod.year);\nconst dueMonthNum = String(ctx.dueMonthNum);\nconst roman = ctx.roman;\nconst prevMonthName = ctx.prevMonthName;\nconst prevYear = String(ctx.prevPeriod.year);\nconst reportDateLabel = ctx.reportDateLabel;\nconst awalDateLabel = '1 ' + prevMonthName + ' ' + prevYear;\nconst akhirDateLabel = '1 ' + dueMonthName + ' ' + dueYear;\nconst technician = ctx.technician;\nconst billAmount = Number(ctx.billAmount || 0);\nconst stampAmount = Number(ctx.stampAmount || 10000);\n\nfunction cleanCellString(origVal, isTNMeta) {\n  let s = String(origVal || '');\n  if (!s) return s;\n\n  const isNoSurat = /no\\.?|surat|pln-|st[\\.\\s]|stasiu?n/i.test(s) ||\n    (customer.documentCode && s.toUpperCase().includes(customer.documentCode.toUpperCase()));\n\n  if (isTNMeta && isNoSurat) {\n    s = s.replace(/(^:?\\s*)(?:<{1,2}\\s*Bulan\\s*Jatuh\\s*Tempo\\s*dalam\\s*angka\\s*>{1,2}|<{1,2}\\s*Bulan\\s*Jatuh\\s*Tempo\\s*>{1,2}|\\d{1,2})(\\/)/i, '$1' + dueMonthNum + '$2');\n    s = s.replace(/<<\\s*Bulan\\s*Jatuh\\s*Tempo\\s*>>\\s*[\"\\u201C\\u201D]*\\s*dalam\\s*angka\\s*romawi\\s*[\"\\u201C\\u201D]*/gi, roman);\n    s = s.replace(/[A-Za-z]+\\s*[\"\\u201C\\u201D]*\\s*dalam\\s*angka\\s*romawi\\s*[\"\\u201C\\u201D]*/gi, roman);\n    s = s.replace(/[\"\\u201C\\u201D]*\\s*dalam\\s*angka\\s*romawi\\s*[\"\\u201C\\u201D]*/gi, roman);\n    s = s.replace(/(\\/)(?:[IVXLCDM]+|[A-Za-z]+)(\\/\\d{4})/i, '$1' + roman + '$2');\n    for (const m of MONTHS) {\n      s = s.replace(new RegExp('/' + m + '\\s*[/\\s]+\\s*' + roman + '(?=/)', 'gi'), '/' + roman);\n      s = s.replace(new RegExp('/' + m + '(?=/)', 'gi'), '/' + roman);\n    }\n    s = s.replace(/<<\\s*Tahun\\s*Jatuh\\s*Tempo\\s*>>/gi, dueYear);\n    s = s.replace(/\\/\\d{4}\\s*$/, '/' + dueYear);\n    s = s.replace(/^:\\s*/, ': ');\n  }\n\n  s = s.replace(/<<\\s*Nama Pelanggan\\s*>>/gi, customer.name);\n  s = s.replace(/<<\\s*ID Pelanggan\\s*>>/gi, customer.customerId);\n  s = s.replace(/<<\\s*Bulan\\s*Jatuh\\s*Tempo\\s*dalam\\s*angka\\s*>>/gi, dueMonthNum);\n  s = s.replace(/<<\\s*Bulan\\s*Jatuh\\s*Tempo\\s*>>\\s*[\"\\u201C\\u201D]*\\s*dalam\\s*angka\\s*romawi\\s*[\"\\u201C\\u201D]*/gi, roman);\n  s = s.replace(/[A-Za-z]+\\s*[\"\\u201C\\u201D]*\\s*dalam\\s*angka\\s*romawi\\s*[\"\\u201C\\u201D]*/gi, roman);\n  s = s.replace(/[\"\\u201C\\u201D]*\\s*dalam\\s*angka\\s*romawi\\s*[\"\\u201C\\u201D]*/gi, roman);\n  s = s.replace(/<<\\s*Tagihan 1 bulan sebelum\\s*>>/gi, prevMonthName + ' ' + prevYear);\n  s = s.replace(/Bulan\\s*<<\\s*Bulan Jatuh Tempo\\s*>>/gi, 'Bulan ' + (isTNMeta ? dueMonthUpper : dueMonthName));\n  s = s.replace(/<<\\s*Bulan\\s*Jatuh\\s*Tempo\\s*>>/gi, isTNMeta ? dueMonthUpper : dueMonthName);\n  s = s.replace(/<<\\s*Tahun\\s*Jatuh\\s*Tempo\\s*>>/gi, dueYear);\n  s = s.replace(/<<\\s*Awal tagihan\\s*>>[^\\n]*/gi, awalDateLabel);\n  s = s.replace(/<<\\s*Akhir tagihan\\s*>>[^\\n]*/gi, akhirDateLabel);\n  s = s.replace(/Jakarta,\\s*<<\\s*tanggal\\s*saat\\s*laporan\\s*dibuat\\s*>>/gi, 'Jakarta, ' + reportDateLabel);\n  s = s.replace(/<<\\s*tanggal\\s*saat\\s*laporan\\s*dibuat\\s*>>/gi, reportDateLabel);\n  s = s.replace(/<<\\s*Nama\\s*Teknisi\\s*>>/gi, technician);\n  s = s.replace(/<<\\s*nama\\s*teknisi\\s*>>/gi, technician);\n  s = s.replace(/<<\\s*teknisi\\s*>>/gi, technician);\n\n  if (billAmount > 0) {\n    if (/^\\s*<<\\s*(Total\\s*Harus\\s*Dibayar|Total\\s*Bayar|Jumlah\\s*Tagihan\\s*PLN|Jumlah\\s*Tagihan|Tagihan\\s*PLN)\\s*>>\\s*$/i.test(s)) {\n      return billAmount;\n    }\n    s = s.replace(/<<\\s*Total\\s*Harus\\s*Dibayar\\s*>>/gi, String(billAmount));\n    s = s.replace(/<<\\s*Total\\s*Bayar\\s*>>/gi, String(billAmount));\n    s = s.replace(/<<\\s*Jumlah\\s*Tagihan\\s*PLN\\s*>>/gi, String(billAmount));\n    s = s.replace(/<<\\s*Jumlah\\s*Tagihan\\s*>>/gi, String(billAmount));\n    s = s.replace(/<<\\s*Tagihan\\s*PLN\\s*>>/gi, String(billAmount));\n  }\n\n  return s;\n}\n\nfunction sweepPlaceholders(tabName, sheetObj, isTNMeta, skipCells, instructionRow) {\n  const maxR = Math.min(getRowCount(sheetObj), 70, instructionRow > 10 ? instructionRow - 1 : 70);\n  const maxC = 15;\n  for (let r = 1; r <= maxR; r++) {\n    for (let c = 1; c <= maxC; c++) {\n      if (skipCells && skipCells.has(r + ':' + c)) continue;\n      const raw = getCellRawVal(sheetObj, r, c);\n      if (typeof raw === 'string' && raw.startsWith('=')) continue;\n      const orig = getCellFormatted(sheetObj, r, c);\n      if (!orig) continue;\n      if (!orig.includes('<<') && !/dalam angka/i.test(orig) && !/no\\.?|surat|pln-|st[\\.\\s]|stasiu?n/i.test(orig)) {\n        continue;\n      }\n      const next = cleanCellString(orig, isTNMeta);\n      if (next !== orig) {\n        pushCell(tabName, r, c, next);\n      }\n    }\n  }\n}\n\nfunction findInstructionRow(sheetObj) {\n  const rowData = getRowData(sheetObj);\n  for (let r = 10; r < Math.min(rowData.length, 90); r++) {\n    const vals = (rowData[r] && rowData[r].values) ? rowData[r].values : [];\n    for (const c of vals) {\n      const txt = c && c.formattedValue ? String(c.formattedValue) : '';\n      if (/(\\[1\\]\\s*TEKS\\s+TETAP|Jangan ketik penjelasan|AREA INPUT)/i.test(txt)) {\n        return r + 1;\n      }\n    }\n  }\n  return 0;\n}\n\nfunction scheduleDeleteInstructions(sheetObj, sheetId, instructionRow) {\n  if (!instructionRow || instructionRow <= 10) return;\n  const maxRows = getRowCount(sheetObj);\n  if (instructionRow <= maxRows) {\n    deleteRowRequests.push({\n      deleteDimension: {\n        range: {\n          sheetId,\n          dimension: 'ROWS',\n          startIndex: instructionRow - 1,\n          endIndex: maxRows\n        }\n      }\n    });\n  }\n}\n\nfunction planSignatureBox(tabName, sheetObj, sheetId, fallbackRow1, fallbackCol1, instructionRow) {\n  if (!ctx.sigFileId) return false;\n  const maxR = Math.min(getRowCount(sheetObj), 70, instructionRow > 10 ? instructionRow - 1 : 70);\n  const maxC = 15;\n  const techLower = technician.toLowerCase();\n\n  let nameRow = 0;\n  let nameCol = 0;\n\n  for (let r = 1; r <= maxR; r++) {\n    for (let c = 1; c <= maxC; c++) {\n      const v = getCellFormatted(sheetObj, r, c).trim();\n      const vl = v.toLowerCase();\n      if (!v) continue;\n      if (techLower && vl.includes(techLower)) {\n        nameRow = r; nameCol = c; break;\n      }\n      if (!nameRow && /<<\\s*nama\\s*teknisi\\s*>>/i.test(v)) {\n        nameRow = r; nameCol = c;\n      }\n    }\n    if (nameRow && nameCol && getCellFormatted(sheetObj, nameRow, nameCol).toLowerCase().includes(techLower)) break;\n  }\n\n  if (!nameRow) {\n    for (let r = 2; r <= maxR; r++) {\n      for (let c = 1; c <= maxC; c++) {\n        if (getCellFormatted(sheetObj, r, c).toLowerCase().includes('technician')) {\n          nameRow = r - 1;\n          nameCol = c;\n          break;\n        }\n      }\n      if (nameRow) break;\n    }\n  }\n\n  if (!nameRow) {\n    nameRow = fallbackRow1;\n    nameCol = fallbackCol1;\n  }\n\n  const merges = Array.isArray(sheetObj.merges) ? sheetObj.merges : [];\n  let startCol0 = nameCol - 1;\n  let endCol0 = nameCol;\n  const nameMerge = merges.find((m) =>\n    nameRow - 1 >= (m.startRowIndex || 0) && nameRow - 1 < (m.endRowIndex || 0) &&\n    nameCol - 1 >= (m.startColumnIndex || 0) && nameCol - 1 < (m.endColumnIndex || 0)\n  );\n  if (nameMerge) {\n    startCol0 = nameMerge.startColumnIndex || 0;\n    endCol0 = nameMerge.endColumnIndex || (startCol0 + 1);\n  } else {\n    const rightVal = getCellFormatted(sheetObj, nameRow, nameCol + 1).trim();\n    if (!rightVal && nameCol < 12) {\n      let rightClear = true;\n      for (let checkR = Math.max(1, nameRow - 3); checkR < nameRow; checkR++) {\n        if (getCellFormatted(sheetObj, checkR, nameCol + 1).trim()) {\n          rightClear = false;\n          break;\n        }\n      }\n      if (rightClear) endCol0 = startCol0 + 2;\n    }\n  }\n\n  const botRow1 = nameRow - 1;\n  let topRow1 = botRow1;\n  let emptyFound = 0;\n  for (let r = nameRow - 1; r >= Math.max(1, nameRow - 4); r--) {\n    let rowEmpty = true;\n    for (let c0 = startCol0; c0 < endCol0; c0++) {\n      const txt = getCellFormatted(sheetObj, r, c0 + 1).trim();\n      if (txt) {\n        rowEmpty = false;\n        break;\n      }\n    }\n    if (!rowEmpty) break;\n    topRow1 = r;\n    emptyFound++;\n  }\n\n  if (emptyFound < 1) return false;\n  const startRow0 = topRow1 - 1;\n  const endRow0 = botRow1;\n\n  for (const m of merges) {\n    const msr = m.startRowIndex || 0;\n    const mer = m.endRowIndex || 0;\n    const msc = m.startColumnIndex || 0;\n    const mec = m.endColumnIndex || 0;\n    const overlaps = msr < endRow0 && mer > startRow0 && msc < endCol0 && mec > startCol0;\n    if (overlaps) {\n      formatRequests.push({\n        unmergeCells: {\n          range: {\n            sheetId,\n            startRowIndex: msr,\n            endRowIndex: mer,\n            startColumnIndex: msc,\n            endColumnIndex: mec\n          }\n        }\n      });\n    }\n  }\n\n  if (endRow0 - startRow0 > 1 || endCol0 - startCol0 > 1) {\n    formatRequests.push({\n      mergeCells: {\n        range: {\n          sheetId,\n          startRowIndex: startRow0,\n          endRowIndex: endRow0,\n          startColumnIndex: startCol0,\n          endColumnIndex: endCol0\n        },\n        mergeType: 'MERGE_ALL'\n      }\n    });\n  }\n\n  formatRequests.push({\n    repeatCell: {\n      range: {\n        sheetId,\n        startRowIndex: startRow0,\n        endRowIndex: endRow0,\n        startColumnIndex: startCol0,\n        endColumnIndex: endCol0\n      },\n      cell: {\n        userEnteredFormat: {\n          horizontalAlignment: 'CENTER',\n          verticalAlignment: 'MIDDLE'\n        }\n      },\n      fields: 'userEnteredFormat.horizontalAlignment,userEnteredFormat.verticalAlignment'\n    }\n  });\n\n  const sigFormula = '=IMAGE(\"https://lh3.googleusercontent.com/d/' + ctx.sigFileId + '=s0\", 1)';\n  pushCell(tabName, topRow1, startCol0 + 1, sigFormula);\n  return true;\n}\n\nconst tnInstrRow = findInstructionRow(tnSheet);\nlet periodRow = 0;\nlet billRow = 0;\nlet stampRow = 0;\nlet totalRow = 0;\nlet colonCol = 6;\nconst tnMaxScan = Math.min(getRowCount(tnSheet), 80);\n\nfor (let r = 1; r <= tnMaxScan; r++) {\n  const colB = getCellFormatted(tnSheet, r, 2).toLowerCase().trim();\n  const rowParts = [];\n  for (let c = 1; c <= 12; c++) rowParts.push(getCellFormatted(tnSheet, r, c));\n  const rowStr = rowParts.join(' ').toLowerCase().replace(/\\s+/g, ' ');\n\n  if (!periodRow && (colB === 'periode' || colB.includes('periode') || (r >= 20 && rowStr.includes('periode')))) {\n    periodRow = r;\n    for (let c = 1; c <= 12; c++) {\n      if (getCellFormatted(tnSheet, r, c).trim() === ':') {\n        colonCol = c;\n        break;\n      }\n    }\n  }\n}\n\nconst tnPayStart = periodRow ? periodRow : 20;\nconst tnPayEnd = periodRow ? Math.min(tnMaxScan, periodRow + 8) : tnMaxScan;\nfor (let r = tnPayStart; r <= tnPayEnd; r++) {\n  const colB = getCellFormatted(tnSheet, r, 2).toLowerCase().trim();\n  const rowParts = [];\n  for (let c = 1; c <= 12; c++) rowParts.push(getCellFormatted(tnSheet, r, c));\n  const rowStr = rowParts.join(' ').toLowerCase().replace(/\\s+/g, ' ');\n\n  if (!billRow && (colB.includes('tagihan') || rowStr.includes('jumlah tagihan') || rowStr.includes('tagihan pln') || rowStr.includes('total harus dibayar'))) {\n    billRow = r;\n  }\n  if (!stampRow && (colB.includes('materai') || colB.includes('meterai') || rowStr.includes('materai') || rowStr.includes('meterai'))) {\n    stampRow = r;\n  }\n  if (!totalRow && ((colB === 'total' || colB.startsWith('total')) || (rowStr.includes('total') && !rowStr.includes('jumlah tagihan')))) {\n    totalRow = r;\n  }\n}\n\nconst isJoglo = customer.key === 'SiteB';\nif (!periodRow) periodRow = isJoglo ? 30 : 31;\nif (!billRow) billRow = isJoglo ? 31 : 32;\nif (!stampRow) stampRow = isJoglo ? 32 : 33;\nif (!totalRow) totalRow = isJoglo ? 33 : 34;\n\nconst valCol = colonCol + 1;\nconst valColLetter = colLetter(valCol);\n\nconst periodTplText = getCellFormatted(tnSheet, periodRow, valCol) + ' ' + getCellFormatted(tnSheet, periodRow, colonCol + 2);\nconst tnPeriodLabel = (/bulan\\s*jatuh\\s*tempo/i.test(periodTplText) && !/sebelum/i.test(periodTplText))\n  ? ctx.dueLabel\n  : ctx.prevLabel;\n\nconst tnSkipCells = new Set();\nif (colonCol > 3) {\n  const clearRows = [];\n  for (let r = Math.max(1, periodRow - 1); r <= totalRow + 1; r++) {\n    const emptyLine = [];\n    for (let c = 3; c < colonCol; c++) {\n      emptyLine.push('');\n      tnSkipCells.add(r + ':' + c);\n    }\n    clearRows.push(emptyLine);\n  }\n  pushRange('TN', Math.max(1, periodRow - 1), 3, clearRows);\n}\n\npushRange('TN', periodRow, colonCol, [[':', tnPeriodLabel]]);\npushRange('TN', billRow, colonCol, [[':', billAmount]]);\npushRange('TN', stampRow, colonCol, [[':', stampAmount]]);\npushRange('TN', totalRow, colonCol, [[':', '=' + valColLetter + billRow + '+' + valColLetter + stampRow]]);\ntnSkipCells.add(periodRow + ':' + colonCol);\ntnSkipCells.add(periodRow + ':' + valCol);\ntnSkipCells.add(billRow + ':' + colonCol);\ntnSkipCells.add(billRow + ':' + valCol);\ntnSkipCells.add(stampRow + ':' + colonCol);\ntnSkipCells.add(stampRow + ':' + valCol);\ntnSkipCells.add(totalRow + ':' + colonCol);\ntnSkipCells.add(totalRow + ':' + valCol);\n\nformatRequests.push({\n  repeatCell: {\n    range: { sheetId: tnSheetId, startRowIndex: periodRow - 1, endRowIndex: periodRow, startColumnIndex: valCol - 1, endColumnIndex: valCol },\n    cell: { userEnteredFormat: { horizontalAlignment: 'LEFT' } },\n    fields: 'userEnteredFormat.horizontalAlignment'\n  }\n});\nfor (const rNum of [billRow, stampRow, totalRow]) {\n  formatRequests.push({\n    repeatCell: {\n      range: { sheetId: tnSheetId, startRowIndex: rNum - 1, endRowIndex: rNum, startColumnIndex: valCol - 1, endColumnIndex: valCol },\n      cell: { userEnteredFormat: { horizontalAlignment: 'LEFT', numberFormat: { type: 'CURRENCY', pattern: '\"Rp\" #,##0' } } },\n      fields: 'userEnteredFormat.horizontalAlignment,userEnteredFormat.numberFormat'\n    }\n  });\n}\n\nsweepPlaceholders('TN', tnSheet, true, tnSkipCells, tnInstrRow);\n\nfor (let r = 45; r <= 47; r++) {\n  const below = getCellFormatted(tnSheet, r + 1, 2).toLowerCase();\n  const cur = getCellFormatted(tnSheet, r, 2);\n  if (below.includes('technician') && (!cur.trim() || cur.includes('<<'))) {\n    pushCell('TN', r, 2, technician);\n    break;\n  }\n}\n\nconst sigTnOk = planSignatureBox('TN', tnSheet, tnSheetId, 45, 2, tnInstrRow);\nscheduleDeleteInstructions(tnSheet, tnSheetId, tnInstrRow);\n\nconst compInstrRow = findInstructionRow(compSheet);\nconst months = ctx.months || [];\nconst compSkipCells = new Set();\n\nconst headings = [];\nconst startLWBP = [];\nconst endLWBP = [];\nconst startWBP = [];\nconst endWBP = [];\nconst startKvarh = [];\nconst endKvarh = [];\nconst startDates = [];\nconst endDates = [];\nconst daysArr = [];\nconst bills = [];\nconst billPeriods = [];\nconst lwbpFormula = [];\nconst wbpFormula = [];\nconst kvarhFormula = [];\n\nfor (let i = 0; i < 3; i++) {\n  const item = months[i] || {};\n  const col = 2 + i;\n  const cLet = colLetter(col);\n  headings.push(item.billingLabel || '');\n  startDates.push('1 ' + (item.billingLabel || ''));\n  endDates.push('1 ' + (item.endBillingLabel || ''));\n  daysArr.push(String(item.daysInMonth || 30) + ' Hari');\n  billPeriods.push(item.dueLabel || '');\n\n  if (item.record) {\n    startLWBP.push(plnNumber(item.record.startLWBP));\n    endLWBP.push(plnNumber(item.record.endLWBP));\n    lwbpFormula.push('=' + cLet + '13-' + cLet + '11');\n\n    startWBP.push(plnNumber(item.record.startWBP));\n    endWBP.push(plnNumber(item.record.endWBP));\n    wbpFormula.push('=' + cLet + '20-' + cLet + '18');\n\n    startKvarh.push(plnNumber(item.record.startKvarh));\n    endKvarh.push(plnNumber(item.record.endKvarh));\n    kvarhFormula.push('=' + cLet + '27-' + cLet + '25');\n\n    bills.push(plnNumber(item.record.total || item.record.amount));\n  } else {\n    startLWBP.push('-'); endLWBP.push('-'); lwbpFormula.push('-');\n    startWBP.push('-'); endWBP.push('-'); wbpFormula.push('-');\n    startKvarh.push('-'); endKvarh.push('-'); kvarhFormula.push('-');\n    bills.push('-');\n  }\n}\n\npushRange('PERBANDINGAN', 8, 2, [headings]);\npushRange('PERBANDINGAN', 11, 2, [startLWBP, startDates, endLWBP, endDates, lwbpFormula]);\npushRange('PERBANDINGAN', 18, 2, [startWBP, startDates, endWBP, endDates, wbpFormula]);\npushRange('PERBANDINGAN', 25, 2, [startKvarh, startDates, endKvarh, endDates, kvarhFormula]);\npushRange('PERBANDINGAN', 31, 2, [daysArr]);\npushRange('PERBANDINGAN', 33, 2, [bills, billPeriods]);\n\nfor (const r of [8, 11, 12, 13, 14, 15, 18, 19, 20, 21, 22, 25, 26, 27, 28, 29, 31, 33, 34]) {\n  for (let c = 2; c <= 4; c++) compSkipCells.add(r + ':' + c);\n}\n\nif (ctx.historyReady && ctx.isSCTV) {\n  const prevD = parseInt(daysArr[1], 10) || 31;\n  const currD = parseInt(daysArr[2], 10) || 30;\n  const diff = currD - prevD;\n  if (diff < 0) {\n    pushCell('PERBANDINGAN', 12, 8, 'Biaya bulan ini mengalami penurunan dari bulan lalu, karena jumlah hari pemakaian berkurang (' + currD + ' hari vs ' + prevD + ' hari).');\n    compSkipCells.add('12:8');\n  } else if (diff > 0) {\n    pushCell('PERBANDINGAN', 19, 8, 'Biaya bulan ini mengalami kenaikan dari bulan lalu, karena jumlah hari pemakaian bertambah (' + currD + ' hari vs ' + prevD + ' hari).');\n    compSkipCells.add('19:8');\n  } else {\n    pushCell('PERBANDINGAN', 12, 8, 'Biaya bulan ini stabil dibandingkan bulan lalu (jumlah hari pemakaian sama: ' + currD + ' hari).');\n    compSkipCells.add('12:8');\n  }\n}\n\nfor (const rNum of [11, 13, 15, 18, 20, 22]) {\n  formatRequests.push({\n    repeatCell: {\n      range: { sheetId: compSheetId, startRowIndex: rNum - 1, endRowIndex: rNum, startColumnIndex: 1, endColumnIndex: 4 },\n      cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: '#,##0.000' } } },\n      fields: 'userEnteredFormat.numberFormat'\n    }\n  });\n}\nfor (const rNum of [25, 27, 29]) {\n  formatRequests.push({\n    repeatCell: {\n      range: { sheetId: compSheetId, startRowIndex: rNum - 1, endRowIndex: rNum, startColumnIndex: 1, endColumnIndex: 4 },\n      cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: '0.000' } } },\n      fields: 'userEnteredFormat.numberFormat'\n    }\n  });\n}\nformatRequests.push({\n  repeatCell: {\n    range: { sheetId: compSheetId, startRowIndex: 32, endRowIndex: 33, startColumnIndex: 1, endColumnIndex: 4 },\n    cell: { userEnteredFormat: { numberFormat: { type: 'CURRENCY', pattern: '\"Rp\" #,##0' } } },\n    fields: 'userEnteredFormat.numberFormat'\n  }\n});\n\nsweepPlaceholders('PERBANDINGAN', compSheet, false, compSkipCells, compInstrRow);\n\nconst curF35 = getCellFormatted(compSheet, 35, 6);\nif (!curF35.trim() || curF35.includes('<<')) {\n  pushCell('PERBANDINGAN', 35, 6, technician);\n}\n\nconst sigCompOk = planSignatureBox('PERBANDINGAN', compSheet, compSheetId, 35, 6, compInstrRow);\nscheduleDeleteInstructions(compSheet, compSheetId, compInstrRow);\n\nlet sigHitungOk = false;\nlet hitungContinuitySource = 'template_default';\nif (hitungSheet) {\n  const hitungInstrRow = findInstructionRow(hitungSheet);\n  const hitungSkipCells = new Set();\n\n  const daysCurr = Number(ctx.daysCurr || 30);\n  const daysPrev = Number(ctx.daysPrev || 31);\n  const dayDiff = daysCurr - daysPrev;\n  let targetMargin = 0;\n  if (dayDiff >= 3) targetMargin = 500000;\n  else if (dayDiff === 2) targetMargin = 420000;\n  else if (dayDiff === 1) targetMargin = 350000;\n  else if (dayDiff === 0) targetMargin = 25000;\n  else if (dayDiff === -1) targetMargin = -350000;\n  else if (dayDiff === -2) targetMargin = -420000;\n  else targetMargin = -500000;\n\n  let ivmAwalWbp = plnNumber(getCellRawVal(hitungSheet, 6, 6)) || 15751.04;\n  let ivmAwalLwbp = plnNumber(getCellRawVal(hitungSheet, 6, 8)) || 75835.99;\n  let tenagaAwalWbp = plnNumber(getCellRawVal(hitungSheet, 20, 6)) || 4333.28;\n  let tenagaAwalLwbp = plnNumber(getCellRawVal(hitungSheet, 20, 8)) || 21129.62;\n  let airconAwalWbp = plnNumber(getCellRawVal(hitungSheet, 27, 6)) || 23429.31;\n  let airconAwalLwbp = plnNumber(getCellRawVal(hitungSheet, 27, 8)) || 118318.03;\n\n  let prevRows = null;\n  let prevName = '';\n  try {\n    const prevNode = $('Read Prev CUSTB HITUNG').first();\n    if (prevNode && prevNode.json && Array.isArray(prevNode.json.values)) {\n      prevRows = prevNode.json.values;\n      try { prevName = String($('Pick Prev CUSTB File').first().json.prevSctvFileName || 'prev_sctv'); } catch (_) {}\n    }\n  } catch (_) {}\n\n  if (prevRows && prevRows.length >= 21) {\n    const getPrevNum = (r1, c1) => {\n      const rr = prevRows[r1 - 1];\n      return rr ? plnNumber(rr[c1 - 1]) : 0;\n    };\n    const pIvmW = getPrevNum(7, 6);\n    const pIvmL = getPrevNum(7, 8);\n    const pTenW = getPrevNum(21, 6);\n    const pTenL = getPrevNum(21, 8);\n    const pAirW = getPrevNum(28, 6);\n    const pAirL = getPrevNum(28, 8);\n    if (pIvmW > 0 && pIvmL > 0 && pTenW > 0 && pTenL > 0) {\n      ivmAwalWbp = pIvmW;\n      ivmAwalLwbp = pIvmL;\n      tenagaAwalWbp = pTenW;\n      tenagaAwalLwbp = pTenL;\n      airconAwalWbp = pAirW > 0 ? pAirW : 23518.56;\n      airconAwalLwbp = pAirL > 0 ? pAirL : 118787.24;\n      hitungContinuitySource = prevName || 'prev_sctv_sheet';\n    }\n  } else if (String(ctx.prevMonthName || '').toLowerCase() === 'september' && Number(ctx.prevPeriod.year) === 2026) {\n    ivmAwalWbp = 15848.16;\n    ivmAwalLwbp = 76101.31;\n    tenagaAwalWbp = 4372.78;\n    tenagaAwalLwbp = 21242.52;\n    airconAwalWbp = 23518.56;\n    airconAwalLwbp = 118787.24;\n    hitungContinuitySource = 'verified_september_2026';\n  }\n\n  const tarifWbp = plnNumber(getCellRawVal(hitungSheet, 53, 4)) || plnNumber(getCellRawVal(hitungSheet, 9, 13)) || 1553.67;\n  const tarifLwbp = plnNumber(getCellRawVal(hitungSheet, 54, 4)) || plnNumber(getCellRawVal(hitungSheet, 10, 13)) || 1035.78;\n  const ppjRate = 0.024;\n  const meterai = 10000;\n\n  const airconDiffWbp = Math.round(((89.25 / 31) * daysCurr) * 100) / 100;\n  const airconDiffLwbp = Math.round(((469.21 / 31) * daysCurr) * 100) / 100;\n  const airconAkhirWbp = Math.round((airconAwalWbp + airconDiffWbp) * 100) / 100;\n  const airconAkhirLwbp = Math.round((airconAwalLwbp + airconDiffLwbp) * 100) / 100;\n  const airconRp = (airconDiffWbp * 55 * tarifWbp) + (airconDiffLwbp * 50 * tarifLwbp);\n\n  let tagihanPln = billAmount || plnNumber(getCellRawVal(hitungSheet, 38, 10)) || 134467141;\n\n  let diffIvmWbp = 0;\n  let diffIvmLwbp = 0;\n  let diffTenagaWbp = 0;\n  let diffTenagaLwbp = 0;\n  if (tagihanPln > airconRp + 20000000) {\n    const targetGrandTotal = tagihanPln + targetMargin;\n    const targetTotal = (targetGrandTotal - meterai) / (1.0 + ppjRate);\n    const sisaRp = targetTotal - airconRp;\n    const ivmTargetRp = sisaRp * 0.9095;\n    const tenagaTargetRp = sisaRp * 0.0905;\n    diffIvmWbp = (ivmTargetRp * 0.407) / (250 * tarifWbp);\n    diffIvmLwbp = (ivmTargetRp * 0.593) / (200 * tarifLwbp);\n    diffTenagaWbp = (tenagaTargetRp * 0.366) / (55 * tarifWbp);\n    diffTenagaLwbp = (tenagaTargetRp * 0.634) / (50 * tarifLwbp);\n  } else {\n    diffIvmWbp = (95.74 / 31) * daysCurr;\n    diffIvmLwbp = (261.54 / 31) * daysCurr;\n    diffTenagaWbp = (38.94 / 31) * daysCurr;\n    diffTenagaLwbp = (111.30 / 31) * daysCurr;\n  }\n\n  diffIvmWbp = Math.round(diffIvmWbp * 100) / 100;\n  diffIvmLwbp = Math.round(diffIvmLwbp * 100) / 100;\n  diffTenagaWbp = Math.round(diffTenagaWbp * 100) / 100;\n  diffTenagaLwbp = Math.round(diffTenagaLwbp * 100) / 100;\n\n  const ivmAkhirWbp = Math.round((ivmAwalWbp + diffIvmWbp) * 100) / 100;\n  const ivmAkhirLwbp = Math.round((ivmAwalLwbp + diffIvmLwbp) * 100) / 100;\n  const tenagaAkhirWbp = Math.round((tenagaAwalWbp + diffTenagaWbp) * 100) / 100;\n  const tenagaAkhirLwbp = Math.round((tenagaAwalLwbp + diffTenagaLwbp) * 100) / 100;\n\n  pushCell('HITUNG', 6, 6, ivmAwalWbp);\n  pushCell('HITUNG', 6, 8, ivmAwalLwbp);\n  pushCell('HITUNG', 7, 6, ivmAkhirWbp);\n  pushCell('HITUNG', 7, 8, ivmAkhirLwbp);\n  pushCell('HITUNG', 20, 6, tenagaAwalWbp);\n  pushCell('HITUNG', 20, 8, tenagaAwalLwbp);\n  pushCell('HITUNG', 21, 6, tenagaAkhirWbp);\n  pushCell('HITUNG', 21, 8, tenagaAkhirLwbp);\n  pushCell('HITUNG', 27, 6, airconAwalWbp);\n  pushCell('HITUNG', 27, 8, airconAwalLwbp);\n  pushCell('HITUNG', 28, 6, airconAkhirWbp);\n  pushCell('HITUNG', 28, 8, airconAkhirLwbp);\n  pushCell('HITUNG', 38, 10, tagihanPln);\n  pushCell('HITUNG', 50, 1, technician);\n  ['6:6','6:8','7:6','7:8','20:6','20:8','21:6','21:8','27:6','27:8','28:6','28:8','38:10','50:1'].forEach((k) => hitungSkipCells.add(k));\n\n  sweepPlaceholders('HITUNG', hitungSheet, false, hitungSkipCells, hitungInstrRow);\n  sigHitungOk = planSignatureBox('HITUNG', hitungSheet, hitungSheetId, 50, 1, hitungInstrRow);\n  scheduleDeleteInstructions(hitungSheet, hitungSheetId, hitungInstrRow);\n}\n\npushRange('CONTROL', 1, 1, [\n  ['PLN AUTO REPORT', '16.7-n8n-v2'],\n  ['Customer ID', \"'\" + customer.customerId],\n  ['Customer', customer.name],\n  ['Source PDF ID', ctx.sourceFileId],\n  ['Report Spreadsheet ID', reportId],\n  ['Status', ctx.reportStatus],\n  ['Last Updated', ctx.updatedAtWib],\n  ['Review Approved', false],\n  ['Final PDF ID', ''],\n  ['Final PDF Name', ctx.finalPdfName],\n  ['Customer Folder ID', ctx.folderId],\n  ['Temp TN PDF ID', ''],\n  ['Temp Comparison PDF ID', '']\n]);\n\nformatRequests.push({\n  repeatCell: {\n    range: { sheetId: CONTROL_SHEET_ID, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 2 },\n    cell: { userEnteredFormat: { textFormat: { bold: true } } },\n    fields: 'userEnteredFormat.textFormat.bold'\n  }\n});\nformatRequests.push({\n  setDataValidation: {\n    range: { sheetId: CONTROL_SHEET_ID, startRowIndex: 7, endRowIndex: 8, startColumnIndex: 1, endColumnIndex: 2 },\n    rule: { condition: { type: 'BOOLEAN' }, showCustomUi: true }\n  }\n});\nformatRequests.push({\n  updateDimensionProperties: {\n    range: { sheetId: CONTROL_SHEET_ID, dimension: 'COLUMNS', startIndex: 0, endIndex: 1 },\n    properties: { pixelSize: 210 },\n    fields: 'pixelSize'\n  }\n});\nformatRequests.push({\n  updateDimensionProperties: {\n    range: { sheetId: CONTROL_SHEET_ID, dimension: 'COLUMNS', startIndex: 1, endIndex: 2 },\n    properties: { pixelSize: 370 },\n    fields: 'pixelSize'\n  }\n});\n\nconst allFormatRequests = [...formatRequests, ...deleteRowRequests];\n\nconst logAppendBody = {\n  values: [[\n    ctx.sourceFileId,\n    \"'\" + customer.customerId,\n    ctx.dueLabel,\n    reportUrl,\n    '',\n    ctx.updatedAtWib,\n    ctx.reportStatus,\n    technician,\n    '',\n    customer.paymentTemplate,\n    customer.name\n  ]]\n};\n\nreturn [{\n  json: {\n    reportId,\n    reportUrl,\n    structureBody: { requests: structureRequests },\n    valuesBody: { valueInputOption: 'USER_ENTERED', data: valueData },\n    formatBody: { requests: allFormatRequests },\n    logAppendBody,\n    status: ctx.reportStatus,\n    customer_id: customer.customerId,\n    customer_name: customer.name,\n    technician,\n    final_pdf_name: ctx.finalPdfName,\n    output_folder_id: ctx.folderId,\n    amount: ctx.billAmount,\n    stamp: ctx.stampAmount,\n    total: ctx.totalAmount,\n    comparison_ready: ctx.historyReady,\n    missing_periods: ctx.missingPeriods,\n    signature_matched: Boolean(ctx.sigFileId && (sigTnOk || sigCompOk)),\n    signature_file: ctx.sigFileName || '',\n    hitung_continuity: hitungContinuitySource,\n    warnings: ctx.sigFileId ? [] : ['Tanda tangan teknisi tidak ditemukan di folder Drive: ' + technician]\n  }\n}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "ceb20ff8-4f3d-4b39-8c81-38853d67f7ae",
+      "name": "Apply Tab Structure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4256,
+        192
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Compute Report Edits & Payloads').first().json.reportId) + ':batchUpdate' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Compute Report Edits & Payloads').first().json.structureBody) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c4245cdf-bb9f-46a0-a79d-74d913090db7",
+      "name": "Write All Report Values",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4480,
+        128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Compute Report Edits & Payloads').first().json.reportId) + '/values:batchUpdate' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Compute Report Edits & Payloads').first().json.valuesBody) }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "6d22c739-0367-4c8b-b4b5-719fd051ea9e",
+      "name": "Apply Format Signatures & Cleanup",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4704,
+        48
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Compute Report Edits & Payloads').first().json.reportId) + ':batchUpdate' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Compute Report Edits & Payloads').first().json.formatBody) }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "927eb63b-1ae4-4a19-9173-b35bbc54613b",
+      "name": "Append PLN_REPORT_LOG",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4928,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/YOUR_DRIVE_109_ID/values/PLN_REPORT_LOG!A:K:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Compute Report Edits & Payloads').first().json.logAppendBody) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c2f9f228-1038-4276-9054-e177632b9497",
+      "name": "Return Report Created",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        5152,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": "={{ true }}"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "type": "string",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.status }}"
+            },
+            {
+              "id": "version",
+              "name": "version",
+              "type": "string",
+              "value": "16.7-n8n-v2"
+            },
+            {
+              "id": "customer_id",
+              "name": "customer_id",
+              "type": "string",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.customer_id }}"
+            },
+            {
+              "id": "customer_name",
+              "name": "customer_name",
+              "type": "string",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.customer_name }}"
+            },
+            {
+              "id": "technician",
+              "name": "technician",
+              "type": "string",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.technician }}"
+            },
+            {
+              "id": "file_id",
+              "name": "file_id",
+              "type": "string",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.reportId }}"
+            },
+            {
+              "id": "sheet_id",
+              "name": "sheet_id",
+              "type": "string",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.reportId }}"
+            },
+            {
+              "id": "sheet_url",
+              "name": "sheet_url",
+              "type": "string",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.reportUrl }}"
+            },
+            {
+              "id": "final_pdf_name",
+              "name": "final_pdf_name",
+              "type": "string",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.final_pdf_name }}"
+            },
+            {
+              "id": "output_folder_id",
+              "name": "output_folder_id",
+              "type": "string",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.output_folder_id }}"
+            },
+            {
+              "id": "amount",
+              "name": "amount",
+              "type": "number",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.amount }}"
+            },
+            {
+              "id": "stamp",
+              "name": "stamp",
+              "type": "number",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.stamp }}"
+            },
+            {
+              "id": "total",
+              "name": "total",
+              "type": "number",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.total }}"
+            },
+            {
+              "id": "comparison_ready",
+              "name": "comparison_ready",
+              "type": "boolean",
+              "value": "={{ Boolean($('Compute Report Edits & Payloads').first().json.comparison_ready) }}"
+            },
+            {
+              "id": "missing_periods",
+              "name": "missing_periods",
+              "type": "array",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.missing_periods || [] }}"
+            },
+            {
+              "id": "signature_matched",
+              "name": "signature_matched",
+              "type": "boolean",
+              "value": "={{ Boolean($('Compute Report Edits & Payloads').first().json.signature_matched) }}"
+            },
+            {
+              "id": "signature_file",
+              "name": "signature_file",
+              "type": "string",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.signature_file || '' }}"
+            },
+            {
+              "id": "hitung_continuity",
+              "name": "hitung_continuity",
+              "type": "string",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.hitung_continuity || '' }}"
+            },
+            {
+              "id": "warnings",
+              "name": "warnings",
+              "type": "array",
+              "value": "={{ $('Compute Report Edits & Payloads').first().json.warnings || [] }}"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "={{ 'Google Sheets created (pure n8n): ' + $('Compute Report Edits & Payloads').first().json.reportUrl }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cbd3c333-b123-4615-8ca1-836262b9a9a9",
+      "name": "Return Report Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        4928,
+        768
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": "={{ false }}"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "type": "string",
+              "value": "FAILED"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "type": "string",
+              "value": "report_creation_failed"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "={{ String($json.error?.message || $json.message || 'Gagal membuat Google Sheet laporan PLN.') }}"
+            },
+            {
+              "id": "source_file_id",
+              "name": "source_file_id",
+              "type": "string",
+              "value": "={{ String($('When Executed by Another Workflow').first().json.file_id || '') }}"
+            },
+            {
+              "id": "customer_id",
+              "name": "customer_id",
+              "type": "string",
+              "value": "={{ String($('When Executed by Another Workflow').first().json.customer_id || '') }}"
+            },
+            {
+              "id": "technician",
+              "name": "technician",
+              "type": "string",
+              "value": "={{ String($('When Executed by Another Workflow').first().json.technician || '') }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c1a76bee-ce5a-4b6d-b25c-9416140a6863",
+      "name": "Read Copied Metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1920,
+        650
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "method": "GET",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        },
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Create Report Spreadsheet').first().json.id) + '?fields=spreadsheetUrl,sheets.properties(sheetId,title,gridProperties)' }}"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Read Master Context (OCR & Form)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Master Context (OCR & Form)": {
+      "main": [
+        [
+          {
+            "node": "List Technician Signatures",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Technician Signatures": {
+      "main": [
+        [
+          {
+            "node": "Prepare Report Context & Match Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Report Context & Match Signature": {
+      "main": [
+        [
+          {
+            "node": "Has Signature File?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Signature File?": {
+      "main": [
+        [
+          {
+            "node": "Share Signature Anyone View",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Continue After Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Share Signature Anyone View": {
+      "main": [
+        [
+          {
+            "node": "Continue After Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Continue After Signature": {
+      "main": [
+        [
+          {
+            "node": "Create Report Spreadsheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Report Spreadsheet": {
+      "main": [
+        [
+          {
+            "node": "Is Customer B Customer?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Customer B Customer?": {
+      "main": [
+        [
+          {
+            "node": "Search Prev Customer B Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ready to Read Grid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Prev Customer B Sheet": {
+      "main": [
+        [
+          {
+            "node": "Pick Prev Customer B File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Prev Customer B File": {
+      "main": [
+        [
+          {
+            "node": "Has Prev Customer B Sheet?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Prev Customer B Sheet?": {
+      "main": [
+        [
+          {
+            "node": "Read Prev Customer B HITUNG",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ready to Read Grid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Prev Customer B HITUNG": {
+      "main": [
+        [
+          {
+            "node": "Ready to Read Grid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Copied Templates Grid": {
+      "main": [
+        [
+          {
+            "node": "Compute Report Edits & Payloads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Report Edits & Payloads": {
+      "main": [
+        [
+          {
+            "node": "Apply Tab Structure",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Tab Structure": {
+      "main": [
+        [
+          {
+            "node": "Write All Report Values",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write All Report Values": {
+      "main": [
+        [
+          {
+            "node": "Apply Format Signatures & Cleanup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Format Signatures & Cleanup": {
+      "main": [
+        [
+          {
+            "node": "Append PLN_REPORT_LOG",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append PLN_REPORT_LOG": {
+      "main": [
+        [
+          {
+            "node": "Return Report Created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ready to Read Grid": {
+      "main": [
+        [
+          {
+            "node": "Read Copied Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Copied Metadata": {
+      "main": [
+        [
+          {
+            "node": "Read Copied Templates Grid",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta"
+  },
+  "nodeGroups": []
+}

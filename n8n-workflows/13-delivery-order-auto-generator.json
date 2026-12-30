@@ -3,6 +3,14 @@
   "active": false,
   "nodes": [
     {
+      "id": "07452159-8ea6-45a4-aae9-644c755fc3b7",
+      "name": "Trigger Tgl 16 (06.00 WIB) - Periode 1",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
       "parameters": {
         "rule": {
           "interval": [
@@ -12,17 +20,83 @@
             }
           ]
         }
-      },
-      "id": "6a9c8f3f-4600-5b78-9a64-86af96b11fa6",
-      "name": "Trigger Tgl 16 (06.00 WIB) - Periode 1",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.2,
-      "position": [
-        0,
-        0
-      ]
+      }
     },
     {
+      "id": "bca72852-5da4-47ff-8cbd-ed51fb4df2f5",
+      "name": "Set Periode 1 (Otomatis)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "profile",
+              "name": "profile",
+              "type": "string",
+              "value": "Customer A"
+            },
+            {
+              "id": "period",
+              "name": "period",
+              "type": "string",
+              "value": "FIRST"
+            },
+            {
+              "id": "year",
+              "name": "year",
+              "type": "number",
+              "value": "={{ 0 }}"
+            },
+            {
+              "id": "month",
+              "name": "month",
+              "type": "number",
+              "value": "={{ 0 }}"
+            },
+            {
+              "id": "force_explicit_date",
+              "name": "force_explicit_date",
+              "type": "boolean",
+              "value": "={{ false }}"
+            },
+            {
+              "id": "force_recreate",
+              "name": "force_recreate",
+              "type": "boolean",
+              "value": "={{ false }}"
+            },
+            {
+              "id": "template_id",
+              "name": "template_id",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "output_folder_id",
+              "name": "output_folder_id",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "709eda6c-da45-48e9-9cd0-c4785be9b232",
+      "name": "Trigger Tgl 28 (06.00 WIB) - Periode 2",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        192
+      ],
       "parameters": {
         "rule": {
           "interval": [
@@ -32,227 +106,331 @@
             }
           ]
         }
-      },
-      "id": "fd535686-31c4-53b2-b8cf-32444c89cd34",
-      "name": "Trigger Tgl 28 (06.00 WIB) - Periode 2",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.2,
-      "position": [
-        0,
-        240
-      ]
+      }
     },
     {
-      "parameters": {},
-      "id": "YOUR_DRIVE_68_ID",
+      "id": "7910fd01-131f-43fb-94f1-c48d05086de9",
+      "name": "Set Periode 2 (Otomatis)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "profile",
+              "name": "profile",
+              "type": "string",
+              "value": "Customer A"
+            },
+            {
+              "id": "period",
+              "name": "period",
+              "type": "string",
+              "value": "SECOND"
+            },
+            {
+              "id": "year",
+              "name": "year",
+              "type": "number",
+              "value": "={{ 0 }}"
+            },
+            {
+              "id": "month",
+              "name": "month",
+              "type": "number",
+              "value": "={{ 0 }}"
+            },
+            {
+              "id": "force_explicit_date",
+              "name": "force_explicit_date",
+              "type": "boolean",
+              "value": "={{ false }}"
+            },
+            {
+              "id": "force_recreate",
+              "name": "force_recreate",
+              "type": "boolean",
+              "value": "={{ false }}"
+            },
+            {
+              "id": "template_id",
+              "name": "template_id",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "output_folder_id",
+              "name": "output_folder_id",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "be8dff7e-115b-4c89-b24a-f450beadf712",
       "name": "Tombol Tarik Manual",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
         0,
-        480
-      ]
+        384
+      ],
+      "parameters": {}
     },
     {
-      "parameters": {
-        "jsCode": "// ========================================================\n// 🛠️ ATUR BULAN & PERIODE YANG INGIN DITARIK MANUAL:\n// ========================================================\nconst TAHUN   = 2026;       // Contoh: 2026, 2027\nconst BULAN   = 3;         // 1=Jan, 2=Feb, ..., 11=Nov, 12=Des\nconst PERIODE = 'SECOND';   // 'FIRST' (1-15) atau 'SECOND' (16-Akhir Bulan)\n// ========================================================\n\nreturn [{\n  json: {\n    action: 'create_absensi_file',\n    year: TAHUN,\n    month: BULAN,\n    period: PERIODE,\n    mode: 'MANUAL_PILIHAN'\n  }\n}];"
-      },
+      "id": "61b14a1d-a556-4dee-935d-b9473ab735af",
+      "name": "Pilih Bulan & Periode (Manual)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        272,
-        480
+        224,
+        384
       ],
-      "id": "433338ac-b673-5542-8cca-ffcae2d67986",
-      "name": "Pilih Bulan & Periode (Manual)"
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// ========================================================\n// PENGATURAN TARIK MANUAL — DO AUTO CUSTA V2 (Pure n8n, 0 Apps Script)\n// ========================================================\nconst PERIODE = 'SECOND';             // 'FIRST' (1-15) atau 'SECOND' (16-akhir bulan)\nconst PAKSA_TANGGAL_MANUAL = false;   // false = otomatis ikuti bulan aktif di Master Template\nconst TAHUN = 2026;                   // dipakai jika PAKSA_TANGGAL_MANUAL = true\nconst BULAN = 12;                     // 1=Jan ... 12=Des (jika PAKSA_TANGGAL_MANUAL = true)\nconst TIMPA_FILE_LAMA = false;        // false = aman (skip jika sudah ada); true = trash & buat ulang\n// ========================================================\n\nreturn [{\n  json: {\n    profile: 'CUSTA',\n    period: PERIODE,\n    year: PAKSA_TANGGAL_MANUAL ? TAHUN : 0,\n    month: PAKSA_TANGGAL_MANUAL ? BULAN : 0,\n    force_explicit_date: PAKSA_TANGGAL_MANUAL,\n    force_recreate: TIMPA_FILE_LAMA,\n    template_id: '',\n    output_folder_id: ''\n  }\n}];"
+      }
     },
     {
+      "id": "9ca89dbe-260f-44a6-aed7-feb1193185ee",
+      "name": "Generate DO (Pure n8n)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        448,
+        192
+      ],
       "parameters": {
-        "assignments": {
-          "assignments": [
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WORKFLOW_35_ID",
+          "cachedResultName": "Generate DO Absensi & Jadwal (Customer A & Customer B)"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "profile": "={{ $json.profile }}",
+            "period": "={{ $json.period }}",
+            "year": "={{ $json.year }}",
+            "month": "={{ $json.month }}",
+            "force_explicit_date": "={{ $json.force_explicit_date }}",
+            "force_recreate": "={{ $json.force_recreate }}",
+            "template_id": "={{ $json.template_id }}",
+            "output_folder_id": "={{ $json.output_folder_id }}"
+          },
+          "schema": [
             {
-              "id": "assign-url",
-              "name": "web_app_url",
+              "id": "profile",
+              "displayName": "profile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
               "type": "string",
-              "value": "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID_13/exec"
+              "canBeUsedToMatch": true
             },
             {
-              "id": "assign-action",
-              "name": "action",
-              "value": "={{ $json.action }}",
-              "type": "string"
+              "id": "period",
+              "displayName": "period",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
             },
             {
-              "id": "assign-period",
-              "name": "period",
-              "value": "={{ $json.period }}",
-              "type": "string"
+              "id": "year",
+              "displayName": "year",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
             },
             {
-              "id": "assign-year",
-              "name": "year",
-              "value": "={{ $json.year }}",
-              "type": "number"
+              "id": "month",
+              "displayName": "month",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
             },
             {
-              "id": "assign-month",
-              "name": "month",
-              "value": "={{ $json.month }}",
-              "type": "number"
+              "id": "force_explicit_date",
+              "displayName": "force_explicit_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "force_recreate",
+              "displayName": "force_recreate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "template_id",
+              "displayName": "template_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "output_folder_id",
+              "displayName": "output_folder_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
             }
           ]
-        },
-        "options": {}
-      },
-      "id": "49f1da33-8a49-5c15-a197-71f86622054d",
-      "name": "KONFIG - URL Web App",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        608,
-        400
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "const d = $input.first().json;\nif (typeof d.web_app_url !== 'string' || !d.web_app_url.trim() || d.web_app_url.includes('MASUKKAN_URL')) {\n  throw new Error('Masukkan URL Web App Google Apps Script pada node KONFIG.');\n}\nreturn $input.all();"
-      },
-      "id": "e364e84a-012e-5da9-90ab-b780572a2d75",
-      "name": "Validasi URL Web App",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        880,
-        400
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $json.web_app_url }}",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({action: $json.action, token: 'YOUR_SHARED_SECRET', period: $json.period, year: $json.year, month: $json.month}) }}",
-        "options": {
-          "redirect": {
-            "redirect": {
-              "maxRedirects": 10
-            }
-          },
-          "response": {
-            "response": {
-              "responseFormat": "json"
-            }
-          },
-          "timeout": 60000
         }
       },
-      "id": "82c35524-e45c-589f-8501-8fffd86fd962",
-      "name": "POST Apps Script - Buat File Baru",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1168,
-        400
-      ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
+      "onError": "continueRegularOutput"
     },
     {
-      "parameters": {
-        "jsCode": "const d = $input.first().json;\nif (d.ok !== true) {\n  throw new Error('Apps Script gagal: ' + (d.error || d.status || 'unknown'));\n}\nif (d.status === 'skipped') {\n  return [{ json: { status: 'skipped', message: d.note || 'Bukan jadwal pembuatan laporan.' } }];\n}\nreturn [{\n  json: {\n    status: d.status,\n    file_name: d.file_name,\n    file_id: d.file_id,\n    file_url: d.file_url,\n    sheet_url: d.sheet_url || d.file_url,\n    periode: d.periode || null,\n    employees_processed: d.employees_processed ?? null,\n    rows_processed: d.rows_processed ?? null,\n    message: d.status === 'created' ? 'File laporan baru berhasil dibuat otomatis!' : 'File sudah ada; tidak diubah.'\n  }\n}];"
-      },
-      "id": "9d5efbe9-104b-5e03-b929-238544b7c7cc",
-      "name": "Validasi Hasil dan Link File",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "fcd21ac0-db00-4e60-81d5-1b41e59c32e6",
+      "name": "DO Berhasil?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
       "position": [
-        1440,
-        400
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "// ========================================================\n// TEST MANUAL - OTOMATIS IKUT BULAN DI MASTER SPREADSHEET\n// ========================================================\n// Cukup tentukan periode:\n// 'FIRST'  = Periode 1 (1 s/d 15)\n// 'SECOND' = Periode 2 (16 s/d akhir bulan)\nconst PERIODE = 'FIRST';\n// ========================================================\n\nreturn [{\n  json: {\n    action: 'create_absensi_file',\n    period: PERIODE,\n    mode: 'MANUAL_TEST',\n    force_recreate: true  // Selalu buat file baru segar saat test\n  }\n}];"
-      },
-      "id": "32fd4537-acdd-5408-8658-bc52898767de",
-      "name": "1 - 15",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        272,
-        0
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "// ========================================================\n// TEST MANUAL - OTOMATIS IKUT BULAN DI MASTER SPREADSHEET\n// ========================================================\n// Cukup tentukan periode:\n// 'FIRST'  = Periode 1 (1 s/d 15)\n// 'SECOND' = Periode 2 (16 s/d akhir bulan)\nconst PERIODE = 'SECOND';\n// ========================================================\n\nreturn [{\n  json: {\n    action: 'create_absensi_file',\n    period: PERIODE,\n    mode: 'MANUAL_TEST',\n    force_recreate: true  // Selalu buat file baru segar saat test\n  }\n}];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        272,
-        240
-      ],
-      "id": "973b8414-aae6-5cb4-8d39-25e4ee6e9fd8",
-      "name": "16 - 28/29/30/31"
-    },
-    {
-      "id": "549ead89-2548-5e49-8c04-a4824523401c",
-      "name": "Panduan teknisi",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        -64,
-        -432
+        672,
+        192
       ],
       "parameters": {
-        "width": 464,
-        "height": 320,
-        "color": 5,
-        "content": "## DO AUTO CUSTOMER_A\n\nTanggal 16 dan 28 pukul 06.00 WIB atau manual → Apps Script → file DO.\n\n**Pemeriksaan hasil**\n\nPastikan periode benar dan tautan dari Validasi Hasil dan Link File bisa dibuka."
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.ok === true) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
       }
     },
     {
-      "id": "00e35e10-1d60-5746-a3a5-187e9c102016",
-      "name": "Lokasi konfigurasi akses",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        432,
-        -432
-      ],
-      "parameters": {
-        "width": 688,
-        "height": 320,
-        "color": 3,
-        "content": "## Token, secret dan credential\n\n- `POST Apps Script - Buat File Baru` → JSON Body → `token`. Samakan dengan token di Apps Script.\n- `KONFIG - URL Web App` → Fields to Set → `web_app_url` untuk deployment yang sesuai.\n\n**Handover** · Berikan akses melalui pengelola sandi. Jangan tulis nilai rahasia di catatan ini."
-      }
-    },
-    {
-      "id": "b1fdd31f-8ce8-5228-acd3-69afa7812bd8",
+      "id": "6cfa68ad-2640-431f-8ba7-7e21c14be006",
       "name": "Telegram — Monitoring Sukses",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1680,
-        400
+        896,
+        96
       ],
       "parameters": {
         "resource": "message",
         "operation": "sendMessage",
         "chatId": "YOUR_CHAT_01_ID",
-        "text": "={{ [\"✅ BERHASIL\" + ' · ' + $workflow.name, 'Hasil · ' + (\"File DO CUSTOMER_A tersedia\"), 'Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB', 'Eksekusi · #' + $execution.id].join('\\n') }}",
+        "text": "={{ (() => { const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const nl = String.fromCharCode(10); const d = $json || {}; const j = d.jadwal_kerja || {}; const ms = d.master_sync || {}; const lines = ['✅ BERHASIL · DO AUTO Customer A V2', 'Status · ' + esc(d.status || '-'), 'Periode · ' + esc(d.periode || '-'), 'Sync Master · ' + esc((ms.month_name || '-') + ' ' + (ms.year || '') + ' (' + (ms.detected_from || '-') + ')'), 'Absensi · ' + esc(d.file_name || '-'), 'Link Absensi · ' + esc(d.sheet_url || d.file_url || '-')]; if (j.file_name || j.sheet_url) { lines.push('Jadwal · ' + esc(j.file_name || '-') + ' [' + esc(j.status || '-') + ']'); if (j.sheet_url || j.file_url) lines.push('Link Jadwal · ' + esc(j.sheet_url || j.file_url)); } else if (j.error) { lines.push('Jadwal ⚠️ · ' + esc(j.error)); } lines.push('Pegawai/Baris · ' + esc(d.employees_processed ?? '-') + ' / ' + esc(d.rows_processed ?? '-')); lines.push('Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB'); lines.push('Eksekusi · #' + $execution.id); return lines.join(nl); })() }}",
         "additionalFields": {
-          "appendAttribution": false
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
         }
-      },
-      "onError": "continueRegularOutput",
-      "executeOnce": true
+      }
+    },
+    {
+      "id": "f7b837e0-6172-467e-bc61-c97f90cf1a8b",
+      "name": "Telegram — Monitoring Error",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        288
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ (() => { const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const nl = String.fromCharCode(10); const d = $json || {}; const lines = ['❌ ERROR · DO AUTO Customer A V2', 'Pesan · ' + esc(d.error || d.message || 'Gagal membuat file DO Customer A.')]; if (Array.isArray(d.error_cells) && d.error_cells.length) lines.push('Sel Error · ' + esc(d.error_cells.join(', '))); lines.push('Waktu · ' + $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB'); lines.push('Eksekusi · #' + $execution.id); return lines.join(nl); })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      }
     }
   ],
   "connections": {
+    "Trigger Tgl 16 (06.00 WIB) - Periode 1": {
+      "main": [
+        [
+          {
+            "node": "Set Periode 1 (Otomatis)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Periode 1 (Otomatis)": {
+      "main": [
+        [
+          {
+            "node": "Generate DO (Pure n8n)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger Tgl 28 (06.00 WIB) - Periode 2": {
+      "main": [
+        [
+          {
+            "node": "Set Periode 2 (Otomatis)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Periode 2 (Otomatis)": {
+      "main": [
+        [
+          {
+            "node": "Generate DO (Pure n8n)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Tombol Tarik Manual": {
       "main": [
         [
@@ -268,95 +446,36 @@
       "main": [
         [
           {
-            "node": "KONFIG - URL Web App",
+            "node": "Generate DO (Pure n8n)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "KONFIG - URL Web App": {
+    "Generate DO (Pure n8n)": {
       "main": [
         [
           {
-            "node": "Validasi URL Web App",
+            "node": "DO Berhasil?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Validasi URL Web App": {
-      "main": [
-        [
-          {
-            "node": "POST Apps Script - Buat File Baru",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "POST Apps Script - Buat File Baru": {
-      "main": [
-        [
-          {
-            "node": "Validasi Hasil dan Link File",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "1 - 15": {
-      "main": [
-        [
-          {
-            "node": "KONFIG - URL Web App",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "16 - 28/29/30/31": {
-      "main": [
-        [
-          {
-            "node": "KONFIG - URL Web App",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Trigger Tgl 16 (06.00 WIB) - Periode 1": {
-      "main": [
-        [
-          {
-            "node": "1 - 15",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Trigger Tgl 28 (06.00 WIB) - Periode 2": {
-      "main": [
-        [
-          {
-            "node": "16 - 28/29/30/31",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Validasi Hasil dan Link File": {
+    "DO Berhasil?": {
       "main": [
         [
           {
             "node": "Telegram — Monitoring Sukses",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram — Monitoring Error",
             "type": "main",
             "index": 0
           }
@@ -366,20 +485,8 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate",
     "errorWorkflow": "YOUR_WORKFLOW_20_ID",
     "timezone": "Asia/Jakarta"
   },
-  "nodeGroups": [
-    {
-      "id": "e20fcdf2-453d-555c-84fb-f72ec084641b",
-      "name": "Buat & Validasi File DO",
-      "nodeIds": [
-        "49f1da33-8a49-5c15-a197-71f86622054d",
-        "e364e84a-012e-5da9-90ab-b780572a2d75",
-        "82c35524-e45c-589f-8501-8fffd86fd962",
-        "9d5efbe9-104b-5e03-b929-238544b7c7cc"
-      ]
-    }
-  ]
+  "nodeGroups": []
 }

@@ -1,0 +1,1317 @@
+{
+  "name": "Delivery Order Generator Core (Customers A-B)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "69a40377-9fc5-4ebb-9584-930f49ca4ba7",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "profile",
+              "type": "string"
+            },
+            {
+              "name": "period",
+              "type": "string"
+            },
+            {
+              "name": "year",
+              "type": "number"
+            },
+            {
+              "name": "month",
+              "type": "number"
+            },
+            {
+              "name": "force_explicit_date",
+              "type": "boolean"
+            },
+            {
+              "name": "force_recreate",
+              "type": "boolean"
+            },
+            {
+              "name": "template_id",
+              "type": "string"
+            },
+            {
+              "name": "output_folder_id",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "665d6796-bcdc-4653-81bf-c02d4b306e60",
+      "name": "Resolve DO Profile & Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];\nconst PROFILES = {\n  CUSTA: {\n    profile: 'CUSTA',\n    templateId: 'YOUR_DRIVE_101_ID',\n    outputFolderId: 'YOUR_DRIVE_95_ID',\n    reportLabel: 'CUSTA SITE-MAIN',\n    gidP1: 1811891430,\n    gidP2: 89720944,\n    gidJadwal: 1975171563,\n    jadwalMonthAsNumber: false,\n    detectSheets: ['Rumus Warna'],\n    requireNik: true\n  },\n  CUSTB: {\n    profile: 'CUSTB',\n    templateId: 'YOUR_DRIVE_89_ID',\n    outputFolderId: 'YOUR_DRIVE_116_ID',\n    reportLabel: 'CUSTB SITE-MAIN',\n    gidP1: 744681770,\n    gidP2: 1338864726,\n    gidJadwal: 416508237,\n    jadwalMonthAsNumber: true,\n    detectSheets: ['CUSTB', 'Rumus Warna'],\n    requireNik: false\n  }\n};\n\nconst inp = $input.first()?.json || {};\nconst profileKey = String(inp.profile || '').trim().toUpperCase();\nconst base = PROFILES[profileKey];\nif (!base) {\n  throw new Error('PROFILE_NOT_SUPPORTED: ' + profileKey + ' (wajib CUSTA atau CUSTB)');\n}\n\nconst period = String(inp.period || 'FIRST').trim().toUpperCase();\nif (period !== 'FIRST' && period !== 'SECOND') {\n  throw new Error('INVALID_PERIOD: ' + period + ' (wajib FIRST atau SECOND)');\n}\n\nconst templateOverride = String(inp.template_id || '').trim();\nconst folderOverride = String(inp.output_folder_id || '').trim();\nconst templateId = /^[A-Za-z0-9_-]{20,}$/.test(templateOverride) ? templateOverride : base.templateId;\nconst outputFolderId = /^[A-Za-z0-9_-]{20,}$/.test(folderOverride) ? folderOverride : base.outputFolderId;\n\nreturn [{\n  json: {\n    ...base,\n    period,\n    templateId,\n    outputFolderId,\n    inputYear: Number(inp.year || 0),\n    inputMonth: Number(inp.month || 0),\n    forceExplicitDate: Boolean(inp.force_explicit_date === true),\n    forceRecreate: Boolean(inp.force_recreate === true),\n    months: MONTHS\n  }\n}];"
+      }
+    },
+    {
+      "id": "91829706-67f1-444c-9048-4040a5471f72",
+      "name": "Read Template Metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        192
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($json.templateId) + '?fields=properties(title,timeZone),sheets(properties(sheetId,title,index,hidden,gridProperties))' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "c70c9b32-9941-493f-87a6-7af3c9079ad2",
+      "name": "Build Template Read Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Resolve DO Profile & Config').first().json;\nconst meta = $input.first().json || {};\nconst sheets = Array.isArray(meta.sheets) ? meta.sheets : [];\n\nfunction qTab(title) {\n  return \"'\" + String(title).replace(/'/g, \"''\") + \"'\";\n}\n\nconst targetGid = cfg.period === 'FIRST' ? cfg.gidP1 : cfg.gidP2;\nconst otherGid = cfg.period === 'FIRST' ? cfg.gidP2 : cfg.gidP1;\n\nconst targetSheet = sheets.find((s) => Number(s.properties?.sheetId) === Number(targetGid));\nif (!targetSheet) {\n  throw new Error('TARGET_TAB_NOT_FOUND: GID ' + targetGid + ' untuk periode ' + cfg.period + ' tidak ditemukan pada template ' + cfg.templateId);\n}\nconst otherSheet = sheets.find((s) => Number(s.properties?.sheetId) === Number(otherGid)) || null;\nconst jadwalSheet = sheets.find((s) => Number(s.properties?.sheetId) === Number(cfg.gidJadwal)) || null;\nconst p1Sheet = sheets.find((s) => Number(s.properties?.sheetId) === Number(cfg.gidP1)) || null;\n\nlet detectSheet = null;\nfor (const name of (cfg.detectSheets || [])) {\n  const found = sheets.find((s) => String(s.properties?.title || '').trim().toLowerCase() === String(name).trim().toLowerCase());\n  if (found) { detectSheet = found; break; }\n}\n\nconst targetTitle = String(targetSheet.properties.title);\nconst targetRows = Math.min(350, Number(targetSheet.properties?.gridProperties?.rowCount || 250));\nconst ranges = [];\nconst rangeMap = {};\n\nif (detectSheet) {\n  const dTitle = String(detectSheet.properties.title);\n  rangeMap.detectB1D3 = qTab(dTitle) + '!B1:D3';\n  ranges.push(rangeMap.detectB1D3);\n}\nif (jadwalSheet) {\n  const jTitle = String(jadwalSheet.properties.title);\n  rangeMap.jadwalC2C3 = qTab(jTitle) + '!C2:C3';\n  ranges.push(rangeMap.jadwalC2C3);\n}\nif (p1Sheet) {\n  const pTitle = String(p1Sheet.properties.title);\n  rangeMap.p1C1C2 = qTab(pTitle) + '!C1:C2';\n  ranges.push(rangeMap.p1C1C2);\n}\nrangeMap.blocksA5C = qTab(targetTitle) + '!A5:C' + targetRows;\nranges.push(rangeMap.blocksA5C);\n\nconst formulaRange = qTab(targetTitle) + '!A1:L' + targetRows;\nconst valuesQuery = ranges.map((r) => 'ranges=' + encodeURIComponent(r)).join('&');\n\nreturn [{\n  json: {\n    spreadsheetTitle: String(meta.properties?.title || ''),\n    allSheets: sheets.map((s) => ({\n      sheetId: Number(s.properties?.sheetId),\n      title: String(s.properties?.title || ''),\n      hidden: Boolean(s.properties?.hidden),\n      rowCount: Number(s.properties?.gridProperties?.rowCount || 100),\n      columnCount: Number(s.properties?.gridProperties?.columnCount || 26)\n    })),\n    targetSheet: {\n      sheetId: Number(targetSheet.properties.sheetId),\n      title: targetTitle,\n      rowCount: targetRows\n    },\n    otherGid: otherSheet ? Number(otherSheet.properties.sheetId) : null,\n    jadwalSheet: jadwalSheet ? {\n      sheetId: Number(jadwalSheet.properties.sheetId),\n      title: String(jadwalSheet.properties.title)\n    } : null,\n    detectTitle: detectSheet ? String(detectSheet.properties.title) : '',\n    p1Title: p1Sheet ? String(p1Sheet.properties.title) : '',\n    rangeMap,\n    formulaRange,\n    valuesQuery\n  }\n}];"
+      }
+    },
+    {
+      "id": "06ea884d-4f94-4359-9405-50070dc60f95",
+      "name": "Read Template Detection & Blocks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Resolve DO Profile & Config').first().json.templateId) + '/values:batchGet?' + $json.valuesQuery + '&valueRenderOption=FORMATTED_VALUE' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "05525384-6d28-4fb6-99dd-12f992991f2c",
+      "name": "Read Template Formulas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1120,
+        192
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Resolve DO Profile & Config').first().json.templateId) + '/values:batchGet?ranges=' + encodeURIComponent($('Build Template Read Plan').first().json.formulaRange) + '&valueRenderOption=FORMULA' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "cd8ceb57-adf3-45ba-9fae-b38aa2d93c6f",
+      "name": "Compute Period, Blocks & Isolation Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];\nconst cfg = $('Resolve DO Profile & Config').first().json;\nconst plan = $('Build Template Read Plan').first().json;\nconst valRes = $('Read Template Detection & Blocks').first().json || {};\nconst formRes = $('Read Template Formulas').first().json || {};\n\nfunction qTab(title) {\n  return \"'\" + String(title).replace(/'/g, \"''\") + \"'\";\n}\nfunction escapeRegex(s) {\n  return String(s).replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n}\nfunction getVR(resObj, sheetTitle) {\n  if (!sheetTitle) return [];\n  const list = Array.isArray(resObj.valueRanges) ? resObj.valueRanges : [];\n  const tUp = String(sheetTitle).toUpperCase();\n  const hit = list.find((vr) => {\n    const r = String(vr.range || '').toUpperCase();\n    return r.startsWith(tUp + '!') || r.startsWith(\"'\" + tUp.replace(/'/g, \"''\") + \"'!\");\n  });\n  return hit && Array.isArray(hit.values) ? hit.values : [];\n}\nfunction cellAt(rows, r0, c0) {\n  const row = rows[r0];\n  if (!row || row[c0] === undefined || row[c0] === null) return '';\n  return String(row[c0]).trim();\n}\nfunction wibNow() {\n  const shifted = new Date(Date.now() + 7 * 3600000);\n  return {\n    year: shifted.getUTCFullYear(),\n    month: shifted.getUTCMonth() + 1,\n    day: shifted.getUTCDate()\n  };\n}\nfunction daysInMonth(year, month) {\n  return new Date(Date.UTC(year, month, 0)).getUTCDate();\n}\nfunction sheetSerial(year, month, day) {\n  return Math.floor(Date.UTC(year, month - 1, day) / 86400000) + 25569;\n}\nfunction driveEscape(s) {\n  return String(s).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"\\\\'\");\n}\n\n// 1. 3-tier month/year auto-detection (mirrors V5.2 exactly)\nconst listVRs = Array.isArray(valRes.valueRanges) ? valRes.valueRanges : [];\nfunction findExactVR(prefixKey) {\n  if (!prefixKey) return [];\n  const idx = Object.keys(plan.rangeMap || {}).indexOf(prefixKey);\n  if (idx >= 0 && listVRs[idx] && Array.isArray(listVRs[idx].values)) return listVRs[idx].values;\n  return [];\n}\n\nlet detected = null;\nconst detectRows = findExactVR('detectB1D3');\nif (detectRows.length) {\n  // B1:D3 -> col 0 = B, col 1 = C, col 2 = D\n  const rawB1 = cellAt(detectRows, 0, 0);\n  const parts = rawB1.split(/\\s+/).filter(Boolean);\n  if (parts.length >= 1) {\n    const mIdx = MONTHS.findIndex((m) => m.toLowerCase() === parts[0].toLowerCase());\n    const yVal = parts.length > 1 ? parseInt(parts[1], 10) : wibNow().year;\n    if (mIdx !== -1) {\n      detected = {\n        month: mIdx + 1,\n        year: (!Number.isNaN(yVal) && yVal >= 2000 && yVal <= 2100) ? yVal : wibNow().year,\n        source: plan.detectTitle + ' (B1)'\n      };\n    }\n  }\n  if (!detected) {\n    const rawC2 = cellAt(detectRows, 1, 1).toLowerCase();\n    const mIdxC2 = MONTHS.findIndex((m) => m.toLowerCase() === rawC2);\n    if (mIdxC2 !== -1) {\n      const yVal = parseInt(cellAt(detectRows, 2, 2), 10) || wibNow().year;\n      detected = {\n        month: mIdxC2 + 1,\n        year: (!Number.isNaN(yVal) && yVal >= 2000 && yVal <= 2100) ? yVal : wibNow().year,\n        source: plan.detectTitle + ' (C2:D3)'\n      };\n    }\n  }\n}\n\nif (!detected && plan.jadwalSheet) {\n  const jRows = findExactVR('jadwalC2C3');\n  const rawC2 = cellAt(jRows, 0, 0);\n  const yVal = parseInt(cellAt(jRows, 1, 0), 10);\n  let mIdx = -1;\n  const numC2 = parseInt(rawC2, 10);\n  if (!Number.isNaN(numC2) && numC2 >= 1 && numC2 <= 12) {\n    mIdx = numC2 - 1;\n  } else {\n    mIdx = MONTHS.findIndex((m) => m.toLowerCase() === rawC2.toLowerCase());\n  }\n  if (mIdx !== -1) {\n    detected = {\n      month: mIdx + 1,\n      year: (!Number.isNaN(yVal) && yVal >= 2000 && yVal <= 2100) ? yVal : wibNow().year,\n      source: plan.jadwalSheet.title + ' (C2:C3)'\n    };\n  }\n}\n\nif (!detected && plan.p1Title) {\n  const pRows = findExactVR('p1C1C2');\n  const rawC1 = cellAt(pRows, 0, 0).toLowerCase();\n  const rawC2 = cellAt(pRows, 1, 0);\n  const yVal = parseInt(rawC2.replace(/[^0-9]/g, ''), 10) || wibNow().year;\n  for (let i = 0; i < MONTHS.length; i++) {\n    if (rawC1.includes(MONTHS[i].toLowerCase())) {\n      detected = {\n        month: i + 1,\n        year: (!Number.isNaN(yVal) && yVal >= 2000 && yVal <= 2100) ? yVal : wibNow().year,\n        source: plan.p1Title + ' (C1:C2)'\n      };\n      break;\n    }\n  }\n}\n\nconst now = wibNow();\nlet yearToRun, monthToRun, detectedFrom;\nif (cfg.forceExplicitDate && cfg.inputYear >= 2000 && cfg.inputYear <= 2100 && cfg.inputMonth >= 1 && cfg.inputMonth <= 12) {\n  yearToRun = Math.floor(cfg.inputYear);\n  monthToRun = Math.floor(cfg.inputMonth);\n  detectedFrom = 'Explicit Input Override';\n} else if (detected) {\n  yearToRun = detected.year;\n  monthToRun = detected.month;\n  detectedFrom = detected.source;\n} else {\n  yearToRun = (cfg.inputYear >= 2000 && cfg.inputYear <= 2100) ? Math.floor(cfg.inputYear) : now.year;\n  monthToRun = (cfg.inputMonth >= 1 && cfg.inputMonth <= 12) ? Math.floor(cfg.inputMonth) : now.month;\n  detectedFrom = 'Fallback System Clock';\n}\n\nconst start = cfg.period === 'FIRST' ? 1 : 16;\nconst end = cfg.period === 'FIRST' ? 15 : daysInMonth(yearToRun, monthToRun);\nconst days = end - start + 1;\nconst monthName = MONTHS[monthToRun - 1];\nconst absensiTitle = 'Absensi (' + start + ' - ' + end + ') ' + monthName + ' ' + yearToRun + ' ' + cfg.reportLabel;\nconst jadwalTitle = 'Template Jadwal Kerja SITE-MAIN ' + monthName + ' ' + yearToRun;\n\n// 2. Parse employee blocks from targetSheet!A5:C\nconst blockVals = findExactVR('blocksA5C');\nif (blockVals.length < 5) {\n  throw new Error('NO-GO: Template tidak memuat data pegawai pada tab ' + plan.targetSheet.title);\n}\n\nfunction isEmpRow(r) {\n  if (!r) return false;\n  const num = Number(String(r[0] == null ? '' : r[0]).trim());\n  const nik = String(r[1] == null ? '' : r[1]).trim();\n  const name = String(r[2] == null ? '' : r[2]).trim();\n  if (!Number.isInteger(num) || num <= 0 || !name) return false;\n  if (cfg.requireNik && !nik) return false;\n  return true;\n}\n\nconst blocks = [];\nconst registered = new Set();\nlet i = 0;\nif (cfg.requireNik && !isEmpRow(blockVals[0])) {\n  throw new Error('NO-GO: Data pegawai pertama harus dimulai di baris 5.');\n}\nwhile (i < blockVals.length) {\n  if (!isEmpRow(blockVals[i])) {\n    if (cfg.requireNik) break;\n    i++;\n    continue;\n  }\n  const row = blockVals[i];\n  const nik = String(row[1] == null ? '' : row[1]).trim();\n  const name = String(row[2] == null ? '' : row[2]).trim();\n  const key = (nik || 'NONIK') + '|' + name;\n  if (registered.has(key)) {\n    throw new Error('NO-GO: Pegawai muncul dalam blok terpisah: ' + name);\n  }\n  registered.add(key);\n  const blockStart = i;\n  const seqs = [];\n  while (\n    i < blockVals.length &&\n    isEmpRow(blockVals[i]) &&\n    String(blockVals[i][1] == null ? '' : blockVals[i][1]).trim() === nik &&\n    String(blockVals[i][2] == null ? '' : blockVals[i][2]).trim() === name\n  ) {\n    seqs.push(Number(String(blockVals[i][0]).trim()));\n    i++;\n  }\n  // CUSTB P2: allow 16th slot where sequence number continues and Name is empty\n  if (!cfg.requireNik && seqs.length === 15 && i < blockVals.length) {\n    const nextNum = Number(String((blockVals[i] && blockVals[i][0]) || '').trim());\n    const nextName = String((blockVals[i] && blockVals[i][2]) || '').trim();\n    if (Number.isInteger(nextNum) && nextNum === seqs[seqs.length - 1] + 1 && !nextName) {\n      seqs.push(nextNum);\n      i++;\n    }\n  }\n  if (seqs.length !== 15 && seqs.length !== 16) {\n    throw new Error('NO-GO: ' + name + ' (' + (nik || 'NO-NIK') + ') memiliki ' + seqs.length + ' baris. Wajib tepat 15 atau 16 baris per pegawai.');\n  }\n  for (let k = 1; k < seqs.length; k++) {\n    if (seqs[k] !== seqs[k - 1] + 1) {\n      throw new Error('NO-GO: Nomor urut dalam blok ' + name + ' tidak berurutan pada baris ' + (5 + blockStart + k));\n    }\n  }\n  blocks.push({ startRow: 5 + blockStart, nik, name, count: seqs.length });\n}\nif (!blocks.length) {\n  throw new Error('NO-GO: Tidak ditemukan blok pegawai pada tab ' + plan.targetSheet.title);\n}\n\n// 3. Scan formula grid for tab references (supporting tabs)\nconst formulaRows = getVR(formRes, plan.targetSheet.title);\nconst allFormulaStrings = [];\nfor (const r of formulaRows) {\n  if (!Array.isArray(r)) continue;\n  for (const cell of r) {\n    if (typeof cell === 'string' && cell.startsWith('=')) {\n      allFormulaStrings.push(cell);\n    }\n  }\n}\n\nfunction isTabReferenced(tabTitle) {\n  const re = new RegExp(\"['\\\"]?\" + escapeRegex(tabTitle) + \"['\\\"]?!\", 'i');\n  return allFormulaStrings.some((f) => re.test(f));\n}\n\n// 4. Build Absensi values (RAW serial dates + exact headers)\nconst expectedC1 = ': ' + start + ' s/d ' + end + ' ' + monthName;\nconst expectedC2 = ': ' + yearToRun;\nconst targetTabQ = qTab(plan.targetSheet.title);\nconst absensiData = [\n  { range: targetTabQ + '!C1', values: [[expectedC1]] },\n  { range: targetTabQ + '!C2', values: [[expectedC2]] }\n];\nfor (const b of blocks) {\n  const colD = [];\n  for (let slot = 0; slot < b.count; slot++) {\n    colD.push([slot < days ? sheetSerial(yearToRun, monthToRun, start + slot) : '']);\n  }\n  absensiData.push({\n    range: targetTabQ + '!D' + b.startRow + ':D' + (b.startRow + b.count - 1),\n    values: colD\n  });\n}\n\n// 5. Build Absensi batchUpdate (timezone, DATE format, show/hide rows, isolate tabs)\nconst absensiRequests = [\n  {\n    updateSpreadsheetProperties: {\n      properties: { timeZone: 'Asia/Jakarta' },\n      fields: 'timeZone'\n    }\n  }\n];\nfor (const b of blocks) {\n  absensiRequests.push({\n    repeatCell: {\n      range: {\n        sheetId: plan.targetSheet.sheetId,\n        startRowIndex: b.startRow - 1,\n        endRowIndex: b.startRow - 1 + b.count,\n        startColumnIndex: 3,\n        endColumnIndex: 4\n      },\n      cell: {\n        userEnteredFormat: {\n          numberFormat: { type: 'DATE', pattern: 'dd/MM/yyyy' }\n        }\n      },\n      fields: 'userEnteredFormat.numberFormat'\n    }\n  });\n  const activeCount = Math.min(days, b.count);\n  absensiRequests.push({\n    updateDimensionProperties: {\n      range: {\n        sheetId: plan.targetSheet.sheetId,\n        dimension: 'ROWS',\n        startIndex: b.startRow - 1,\n        endIndex: b.startRow - 1 + activeCount\n      },\n      properties: { hiddenByUser: false },\n      fields: 'hiddenByUser'\n    }\n  });\n  if (b.count > days) {\n    absensiRequests.push({\n      updateDimensionProperties: {\n        range: {\n          sheetId: plan.targetSheet.sheetId,\n          dimension: 'ROWS',\n          startIndex: b.startRow - 1 + days,\n          endIndex: b.startRow - 1 + b.count\n        },\n        properties: { hiddenByUser: true },\n        fields: 'hiddenByUser'\n      }\n    });\n  }\n}\n\nabsensiRequests.push({\n  updateSheetProperties: {\n    properties: { sheetId: plan.targetSheet.sheetId, hidden: false, index: 0 },\n    fields: 'hidden,index'\n  }\n});\n\nconst keptHiddenTabs = [];\nconst deletedTabs = [];\nfor (const s of plan.allSheets) {\n  if (s.sheetId === plan.targetSheet.sheetId) continue;\n  if (plan.otherGid !== null && s.sheetId === plan.otherGid) {\n    absensiRequests.push({ deleteSheet: { sheetId: s.sheetId } });\n    deletedTabs.push(s.title);\n  } else if (isTabReferenced(s.title)) {\n    absensiRequests.push({\n      updateSheetProperties: {\n        properties: { sheetId: s.sheetId, hidden: true },\n        fields: 'hidden'\n      }\n    });\n    keptHiddenTabs.push(s.title);\n  } else {\n    absensiRequests.push({ deleteSheet: { sheetId: s.sheetId } });\n    deletedTabs.push(s.title);\n  }\n}\n\n// 6. Build Jadwal Kerja payloads (NEVER deleteSheet on Jadwal copy!)\nlet jadwalValuesBody = null;\nlet jadwalBatchUpdateBody = null;\nif (plan.jadwalSheet) {\n  const jTabQ = qTab(plan.jadwalSheet.title);\n  jadwalValuesBody = {\n    valueInputOption: 'USER_ENTERED',\n    data: [\n      { range: jTabQ + '!C2', values: [[cfg.jadwalMonthAsNumber ? monthToRun : monthName]] },\n      { range: jTabQ + '!C3', values: [[yearToRun]] }\n    ]\n  };\n  const jReqs = [\n    {\n      updateSpreadsheetProperties: {\n        properties: { timeZone: 'Asia/Jakarta' },\n        fields: 'timeZone'\n      }\n    },\n    {\n      updateSheetProperties: {\n        properties: { sheetId: plan.jadwalSheet.sheetId, hidden: false, index: 0 },\n        fields: 'hidden,index'\n      }\n    }\n  ];\n  for (const s of plan.allSheets) {\n    if (s.sheetId === plan.jadwalSheet.sheetId) continue;\n    jReqs.push({\n      updateSheetProperties: {\n        properties: { sheetId: s.sheetId, hidden: true },\n        fields: 'hidden'\n      }\n    });\n  }\n  jadwalBatchUpdateBody = { requests: jReqs };\n}\n\nconst maxBlockEndRow = blocks.reduce((mx, b) => Math.max(mx, b.startRow + b.count - 1), 5);\nconst validateQuery = [\n  'ranges=' + encodeURIComponent(targetTabQ + '!C1:C2'),\n  'ranges=' + encodeURIComponent(targetTabQ + '!A5:L' + maxBlockEndRow),\n  'valueRenderOption=FORMATTED_VALUE'\n].join('&');\n\nconst driveSearchQuery = \"'\" + cfg.outputFolderId + \"' in parents and trashed = false and mimeType = 'application/vnd.google-apps.spreadsheet' and (name = '\" + driveEscape(absensiTitle) + \"' or name = '\" + driveEscape(jadwalTitle) + \"')\";\n\nreturn [{\n  json: {\n    profile: cfg.profile,\n    period: cfg.period,\n    templateId: cfg.templateId,\n    outputFolderId: cfg.outputFolderId,\n    forceRecreate: cfg.forceRecreate,\n    year: yearToRun,\n    month: monthToRun,\n    monthName,\n    start,\n    end,\n    days,\n    periodeLabel: start + ' s/d ' + end + ' ' + monthName + ' ' + yearToRun,\n    expectedC1,\n    expectedC2,\n    absensiTitle,\n    jadwalTitle,\n    targetSheet: plan.targetSheet,\n    jadwalSheet: plan.jadwalSheet,\n    hasJadwalTab: Boolean(plan.jadwalSheet),\n    blocks,\n    employeesProcessed: blocks.length,\n    rowsProcessed: blocks.length * days,\n    maxBlockEndRow,\n    keptHiddenTabs,\n    deletedTabs,\n    detectedFrom,\n    absensiValuesBody: { valueInputOption: 'RAW', data: absensiData },\n    absensiBatchUpdateBody: { requests: absensiRequests },\n    jadwalValuesBody,\n    jadwalBatchUpdateBody,\n    validateQuery,\n    driveSearchQuery\n  }\n}];"
+      }
+    },
+    {
+      "id": "a66fd066-7de8-4bf3-984d-a4fa12627ef3",
+      "name": "Search Existing Output Files",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1568,
+        192
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent($json.driveSearchQuery) + '&fields=files(id,name,webViewLink)&supportsAllDrives=true&includeItemsFromAllDrives=true' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "23d8fcd6-92cf-49ff-ae62-26ecc4eac782",
+      "name": "Plan Absensi & Jadwal Actions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const p = $('Compute Period, Blocks & Isolation Plan').first().json;\nconst res = $input.first().json || {};\nconst files = Array.isArray(res.files) ? res.files : [];\n\nconst absMatches = files.filter((f) => String(f.name || '') === p.absensiTitle);\nif (absMatches.length > 1) {\n  throw new Error('DUPLICATE_ACTIVE_ABSENSI: Ada ' + absMatches.length + ' file aktif berjudul \"' + p.absensiTitle + '\"; periksa manual.');\n}\nconst jadMatches = files.filter((f) => String(f.name || '') === p.jadwalTitle);\nif (jadMatches.length > 1) {\n  throw new Error('DUPLICATE_ACTIVE_JADWAL: Ada ' + jadMatches.length + ' file aktif berjudul \"' + p.jadwalTitle + '\"; periksa manual.');\n}\n\nconst existingAbsensi = absMatches[0] || null;\nconst existingJadwal = jadMatches[0] || null;\n\nreturn [{\n  json: {\n    needCreateAbsensi: !existingAbsensi || p.forceRecreate,\n    existingAbsensi,\n    trashExistingAbsensiId: (existingAbsensi && p.forceRecreate) ? String(existingAbsensi.id) : '',\n    needCreateJadwal: Boolean(p.hasJadwalTab) && (!existingJadwal || p.forceRecreate),\n    existingJadwal,\n    trashExistingJadwalId: (existingJadwal && p.forceRecreate) ? String(existingJadwal.id) : ''\n  }\n}];"
+      }
+    },
+    {
+      "id": "8ec18f37-e2c7-45c0-a394-df06beb6782d",
+      "name": "Need Create Absensi?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2016,
+        192
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.needCreateAbsensi === true) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "089457ed-6d6a-4eb7-a234-abe80db05fff",
+      "name": "Trash Existing Absensi?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2240,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.trashExistingAbsensiId) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "db24e693-eb35-49bf-a7d1-b0664f1af600",
+      "name": "Trash Existing Absensi",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2464,
+        32
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($('Plan Absensi & Jadwal Actions').first().json.trashExistingAbsensiId) + '?supportsAllDrives=true' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ trashed: true }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "fd6a5d3f-dd2b-423f-b69d-0509350e7c82",
+      "name": "Copy Template for Absensi",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2688,
+        96
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($('Compute Period, Blocks & Isolation Plan').first().json.templateId) + '/copy?supportsAllDrives=true' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: '__BUILDING_V5__ ' + $('Compute Period, Blocks & Isolation Plan').first().json.absensiTitle, parents: [$('Compute Period, Blocks & Isolation Plan').first().json.outputFolderId] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "77f7a885-9ce2-4cb7-9522-e74068362b02",
+      "name": "Prepare Existing Absensi Outcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4256,
+        384
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const p = $('Compute Period, Blocks & Isolation Plan').first().json;\nconst act = $('Plan Absensi & Jadwal Actions').first().json;\nconst ex = act.existingAbsensi || {};\nconst fileId = String(ex.id || '');\nconst url = String(ex.webViewLink || ('https://docs.google.com/spreadsheets/d/' + fileId + '/edit'));\nreturn [{\n  json: {\n    absensiOk: true,\n    status: 'already_exists',\n    file_name: p.absensiTitle,\n    file_id: fileId,\n    file_url: url,\n    sheet_url: url.split('#')[0] + '#gid=' + p.targetSheet.sheetId,\n    tab_laporan: p.targetSheet.title,\n    tab_gid: p.targetSheet.sheetId,\n    periode: p.periodeLabel,\n    employees_processed: p.employeesProcessed,\n    rows_processed: p.rowsProcessed,\n    note: 'File aktif sudah ada; tidak dimodifikasi.'\n  }\n}];"
+      }
+    },
+    {
+      "id": "82f3aad7-1d62-4c80-917a-f9350ef5dde2",
+      "name": "Write Absensi Dates & Headers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2912,
+        96
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Copy Template for Absensi').first().json.id) + '/values:batchUpdate' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Compute Period, Blocks & Isolation Plan').first().json.absensiValuesBody) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "dd90440f-7d1c-40df-8265-3033b72e151a",
+      "name": "Apply Absensi Format & Isolation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3136,
+        96
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Copy Template for Absensi').first().json.id) + ':batchUpdate' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Compute Period, Blocks & Isolation Plan').first().json.absensiBatchUpdateBody) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "a4c14877-f28d-4df6-8dc0-ad6d5edec477",
+      "name": "Validate Absensi Read Back",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3360,
+        96
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Copy Template for Absensi').first().json.id) + '/values:batchGet?' + $('Compute Period, Blocks & Isolation Plan').first().json.validateQuery }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "f1a6e678-c658-446d-95fe-220243e3a5ef",
+      "name": "Check Absensi Formulas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3584,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const p = $('Compute Period, Blocks & Isolation Plan').first().json;\nconst copyId = String($('Copy Template for Absensi').first().json.id || '');\nconst res = $input.first().json || {};\nconst vrs = Array.isArray(res.valueRanges) ? res.valueRanges : [];\n\nconst c1c2 = (vrs[0] && Array.isArray(vrs[0].values)) ? vrs[0].values : [];\nconst gotC1 = (c1c2[0] && c1c2[0][0] !== undefined) ? String(c1c2[0][0]).trim() : '';\nconst gotC2 = (c1c2[1] && c1c2[1][0] !== undefined) ? String(c1c2[1][0]).trim() : '';\n\nconst errors = [];\nconst errorExamples = [];\nif (gotC1 !== p.expectedC1 || gotC2 !== p.expectedC2) {\n  errors.push('Validasi C1/C2 gagal (got C1=\"' + gotC1 + '\", C2=\"' + gotC2 + '\", expected C1=\"' + p.expectedC1 + '\", C2=\"' + p.expectedC2 + '\")');\n}\n\nconst grid = (vrs[1] && Array.isArray(vrs[1].values)) ? vrs[1].values : [];\nconst errorRE = /^(#REF!|#N\\/A|#VALUE!|#DIV\\/0!|#ERROR!|#NAME\\?|#NUM!|#NULL!|#SPILL!)(?:\\s|$)/i;\nconst formulaErrCells = [];\n\nfor (const b of (p.blocks || [])) {\n  const daysToCheck = Math.min(p.days, b.count);\n  for (let rOff = 0; rOff < daysToCheck; rOff++) {\n    const absRow = b.startRow + rOff;\n    const rowArr = grid[absRow - 5] || [];\n    for (let c = 0; c < 12; c++) {\n      if (c === 3) continue; // col D checked via expected header/serial\n      const val = String(rowArr[c] == null ? '' : rowArr[c]).trim();\n      if (errorRE.test(val)) {\n        const ref = String.fromCharCode(65 + c) + absRow;\n        formulaErrCells.push(ref);\n        if (errorExamples.length < 12) {\n          errorExamples.push(ref + ' (' + b.name + ': ' + val + ')');\n        }\n      }\n    }\n  }\n}\n\nif (formulaErrCells.length > 0) {\n  errors.push('NO-GO: ' + formulaErrCells.length + ' sel formula pada baris AKTIF error: ' + errorExamples.join(', '));\n}\n\nreturn [{\n  json: {\n    valid: errors.length === 0,\n    copyId,\n    errorMessage: errors.join(' | '),\n    errorCells: formulaErrCells.slice(0, 20),\n    gotC1,\n    gotC2\n  }\n}];"
+      }
+    },
+    {
+      "id": "de99f5b9-aa81-4452-91b4-be01f07a19c6",
+      "name": "Absensi Validation Passed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3808,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.valid === true) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "3760cba8-330c-4a4b-a2e9-1c1e8fb2da04",
+      "name": "Rename Absensi Final",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4032,
+        0
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($('Copy Template for Absensi').first().json.id) + '?supportsAllDrives=true' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $('Compute Period, Blocks & Isolation Plan').first().json.absensiTitle }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "c8cf0f92-6e3c-456b-b858-13c7f540fc12",
+      "name": "Prepare Created Absensi Outcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4256,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const p = $('Compute Period, Blocks & Isolation Plan').first().json;\nconst copyId = String($('Copy Template for Absensi').first().json.id || '');\nconst url = 'https://docs.google.com/spreadsheets/d/' + copyId + '/edit';\nreturn [{\n  json: {\n    absensiOk: true,\n    status: 'created',\n    file_name: p.absensiTitle,\n    file_id: copyId,\n    file_url: url,\n    sheet_url: url + '#gid=' + p.targetSheet.sheetId,\n    tab_laporan: p.targetSheet.title,\n    tab_gid: p.targetSheet.sheetId,\n    periode: p.periodeLabel,\n    employees_processed: p.employeesProcessed,\n    rows_processed: p.rowsProcessed,\n    note: 'File laporan absensi berhasil dibuat otomatis (pure n8n, 0 Apps Script).'\n  }\n}];"
+      }
+    },
+    {
+      "id": "d343f675-38c7-44bd-bebf-b3eb38da43ce",
+      "name": "Rollback Trash Failed Absensi",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4032,
+        192
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($('Check Absensi Formulas').first().json.copyId) + '?supportsAllDrives=true' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ trashed: true }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "3e2ec1be-24ef-43a5-8639-af64e30587b2",
+      "name": "Return Absensi Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        4256,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": "={{ false }}"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "type": "string",
+              "value": "error"
+            },
+            {
+              "id": "profile",
+              "name": "profile",
+              "type": "string",
+              "value": "={{ $('Compute Period, Blocks & Isolation Plan').first().json.profile }}"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "type": "string",
+              "value": "={{ $('Check Absensi Formulas').first().json.errorMessage }}"
+            },
+            {
+              "id": "error_cells",
+              "name": "error_cells",
+              "type": "array",
+              "value": "={{ $('Check Absensi Formulas').first().json.errorCells || [] }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bfcf8f75-2896-4754-a9ec-5d73a25a6543",
+      "name": "Need Create Jadwal?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4480,
+        192
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Plan Absensi & Jadwal Actions').first().json.needCreateJadwal === true) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "8da3b6f8-20c7-4242-bbc9-45a127cd3048",
+      "name": "Trash Existing Jadwal?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4704,
+        128
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Plan Absensi & Jadwal Actions').first().json.trashExistingJadwalId) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "1081aa60-e35d-4205-bc0e-359fe45c79c8",
+      "name": "Trash Existing Jadwal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4928,
+        48
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($('Plan Absensi & Jadwal Actions').first().json.trashExistingJadwalId) + '?supportsAllDrives=true' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ trashed: true }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "39fc3fb0-854e-426b-b192-8b6be8527699",
+      "name": "Copy Template for Jadwal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5152,
+        128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($('Compute Period, Blocks & Isolation Plan').first().json.templateId) + '/copy?supportsAllDrives=true' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: '__BUILDING_JADWAL__ ' + $('Compute Period, Blocks & Isolation Plan').first().json.jadwalTitle, parents: [$('Compute Period, Blocks & Isolation Plan').first().json.outputFolderId] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b2c8131a-108e-4c0f-9139-0f1fb381027e",
+      "name": "Assemble Final DO Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6272,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const p = $('Compute Period, Blocks & Isolation Plan').first().json;\nconst act = $('Plan Absensi & Jadwal Actions').first().json;\n\nlet abs = null;\ntry {\n  if ($('Prepare Created Absensi Outcome').isExecuted) {\n    abs = $('Prepare Created Absensi Outcome').first()?.json || null;\n  }\n} catch (_) {}\nif (!abs) {\n  try {\n    if ($('Prepare Existing Absensi Outcome').isExecuted) {\n      abs = $('Prepare Existing Absensi Outcome').first()?.json || null;\n    }\n  } catch (_) {}\n}\nabs = abs || { absensiOk: false, status: 'error', file_name: p.absensiTitle };\n\nlet jadwal = null;\nif (!p.hasJadwalTab) {\n  jadwal = { ok: false, status: 'skipped', note: 'Tab Jadwal Kerja tidak ditemukan pada template.' };\n} else if (!act.needCreateJadwal && act.existingJadwal) {\n  const ex = act.existingJadwal;\n  const u = String(ex.webViewLink || ('https://docs.google.com/spreadsheets/d/' + ex.id + '/edit'));\n  jadwal = {\n    ok: true,\n    status: 'already_exists',\n    file_name: p.jadwalTitle,\n    file_id: String(ex.id || ''),\n    file_url: u,\n    sheet_url: u.split('#')[0] + '#gid=' + p.jadwalSheet.sheetId,\n    tab_laporan: p.jadwalSheet.title,\n    tab_gid: p.jadwalSheet.sheetId,\n    note: 'File jadwal kerja sudah ada; tidak dimodifikasi.'\n  };\n} else {\n  let jCopyId = '';\n  let jErr = '';\n  try {\n    if ($('Copy Template for Jadwal').isExecuted) {\n      const cRes = $('Copy Template for Jadwal').first()?.json || {};\n      if (cRes.id) jCopyId = String(cRes.id);\n      else jErr = String(cRes.error?.message || cRes.error || cRes.message || 'Copy template jadwal gagal.');\n    }\n  } catch (e) { jErr = String(e.message || e); }\n\n  if (jCopyId) {\n    let renamedOk = false;\n    try {\n      if ($('Rename Jadwal Final').isExecuted) {\n        const rRes = $('Rename Jadwal Final').first()?.json || {};\n        renamedOk = Boolean(rRes.id && !rRes.error);\n        if (!renamedOk && rRes.error) jErr = String(rRes.error?.message || rRes.error);\n      }\n    } catch (_) {}\n    const u = 'https://docs.google.com/spreadsheets/d/' + jCopyId + '/edit';\n    jadwal = {\n      ok: renamedOk,\n      status: renamedOk ? 'created' : 'created_with_warning',\n      file_name: p.jadwalTitle,\n      file_id: jCopyId,\n      file_url: u,\n      sheet_url: u + '#gid=' + p.jadwalSheet.sheetId,\n      tab_laporan: p.jadwalSheet.title,\n      tab_gid: p.jadwalSheet.sheetId,\n      note: renamedOk ? 'File Template Jadwal Kerja berhasil dibuat mandiri (pure n8n).' : ('Selesai dengan catatan: ' + jErr)\n    };\n  } else {\n    jadwal = {\n      ok: false,\n      status: 'error',\n      file_name: p.jadwalTitle,\n      error: jErr || 'Gagal membuat file Jadwal Kerja.'\n    };\n  }\n}\n\nreturn [{\n  json: {\n    ok: Boolean(abs.absensiOk === true),\n    status: abs.status,\n    profile: p.profile,\n    file_name: abs.file_name || p.absensiTitle,\n    file_id: abs.file_id || '',\n    file_url: abs.file_url || '',\n    sheet_url: abs.sheet_url || abs.file_url || '',\n    tab_laporan: abs.tab_laporan || p.targetSheet.title,\n    tab_gid: abs.tab_gid || p.targetSheet.sheetId,\n    periode: abs.periode || p.periodeLabel,\n    employees_processed: abs.employees_processed ?? p.employeesProcessed,\n    rows_processed: abs.rows_processed ?? p.rowsProcessed,\n    error_cells: [],\n    jadwal_kerja: jadwal,\n    master_sync: {\n      detected_from: p.detectedFrom,\n      month_name: p.monthName,\n      year: p.year\n    },\n    message: abs.status === 'created'\n      ? 'File laporan DO berhasil dibuat otomatis (pure n8n)!'\n      : 'File sudah ada; tidak diubah.'\n  }\n}];"
+      }
+    },
+    {
+      "id": "4bc63396-2448-4ebe-9bb9-bc485c96b18d",
+      "name": "Jadwal Copy OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        5376,
+        128
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.id) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "1e996339-271b-4f9b-9f93-3bd646e1c663",
+      "name": "Write Jadwal C2 & C3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5600,
+        48
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Copy Template for Jadwal').first().json.id) + '/values:batchUpdate' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Compute Period, Blocks & Isolation Plan').first().json.jadwalValuesBody) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "85ad0026-ee47-42e7-929a-51f18fd852f4",
+      "name": "Hide Non-Jadwal Tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5824,
+        48
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Copy Template for Jadwal').first().json.id) + ':batchUpdate' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Compute Period, Blocks & Isolation Plan').first().json.jadwalBatchUpdateBody) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "7226edd5-ca99-43e1-a4ff-9e90e786a330",
+      "name": "Rename Jadwal Final",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        6048,
+        48
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($('Copy Template for Jadwal').first().json.id) + '?supportsAllDrives=true' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $('Compute Period, Blocks & Isolation Plan').first().json.jadwalTitle }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "21be6848-1328-4bea-8ada-bb291f14b326",
+      "name": "Return DO Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        6496,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": "={{ Boolean($json.ok === true) }}"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "type": "string",
+              "value": "={{ $json.status }}"
+            },
+            {
+              "id": "profile",
+              "name": "profile",
+              "type": "string",
+              "value": "={{ $json.profile }}"
+            },
+            {
+              "id": "file_name",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $json.file_name }}"
+            },
+            {
+              "id": "file_id",
+              "name": "file_id",
+              "type": "string",
+              "value": "={{ $json.file_id }}"
+            },
+            {
+              "id": "file_url",
+              "name": "file_url",
+              "type": "string",
+              "value": "={{ $json.file_url }}"
+            },
+            {
+              "id": "sheet_url",
+              "name": "sheet_url",
+              "type": "string",
+              "value": "={{ $json.sheet_url }}"
+            },
+            {
+              "id": "tab_laporan",
+              "name": "tab_laporan",
+              "type": "string",
+              "value": "={{ $json.tab_laporan }}"
+            },
+            {
+              "id": "tab_gid",
+              "name": "tab_gid",
+              "type": "number",
+              "value": "={{ $json.tab_gid }}"
+            },
+            {
+              "id": "periode",
+              "name": "periode",
+              "type": "string",
+              "value": "={{ $json.periode }}"
+            },
+            {
+              "id": "employees_processed",
+              "name": "employees_processed",
+              "type": "number",
+              "value": "={{ $json.employees_processed }}"
+            },
+            {
+              "id": "rows_processed",
+              "name": "rows_processed",
+              "type": "number",
+              "value": "={{ $json.rows_processed }}"
+            },
+            {
+              "id": "error_cells",
+              "name": "error_cells",
+              "type": "array",
+              "value": "={{ $json.error_cells || [] }}"
+            },
+            {
+              "id": "jadwal_kerja",
+              "name": "jadwal_kerja",
+              "type": "object",
+              "value": "={{ $json.jadwal_kerja || {} }}"
+            },
+            {
+              "id": "master_sync",
+              "name": "master_sync",
+              "type": "object",
+              "value": "={{ $json.master_sync || {} }}"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.message }}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Resolve DO Profile & Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve DO Profile & Config": {
+      "main": [
+        [
+          {
+            "node": "Read Template Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Template Metadata": {
+      "main": [
+        [
+          {
+            "node": "Build Template Read Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Template Read Plan": {
+      "main": [
+        [
+          {
+            "node": "Read Template Detection & Blocks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Template Detection & Blocks": {
+      "main": [
+        [
+          {
+            "node": "Read Template Formulas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Template Formulas": {
+      "main": [
+        [
+          {
+            "node": "Compute Period, Blocks & Isolation Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Period, Blocks & Isolation Plan": {
+      "main": [
+        [
+          {
+            "node": "Search Existing Output Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Existing Output Files": {
+      "main": [
+        [
+          {
+            "node": "Plan Absensi & Jadwal Actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Absensi & Jadwal Actions": {
+      "main": [
+        [
+          {
+            "node": "Need Create Absensi?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Need Create Absensi?": {
+      "main": [
+        [
+          {
+            "node": "Trash Existing Absensi?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Existing Absensi Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trash Existing Absensi?": {
+      "main": [
+        [
+          {
+            "node": "Trash Existing Absensi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Copy Template for Absensi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trash Existing Absensi": {
+      "main": [
+        [
+          {
+            "node": "Copy Template for Absensi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Template for Absensi": {
+      "main": [
+        [
+          {
+            "node": "Write Absensi Dates & Headers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Existing Absensi Outcome": {
+      "main": [
+        [
+          {
+            "node": "Need Create Jadwal?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Absensi Dates & Headers": {
+      "main": [
+        [
+          {
+            "node": "Apply Absensi Format & Isolation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Absensi Format & Isolation": {
+      "main": [
+        [
+          {
+            "node": "Validate Absensi Read Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Absensi Read Back": {
+      "main": [
+        [
+          {
+            "node": "Check Absensi Formulas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Absensi Formulas": {
+      "main": [
+        [
+          {
+            "node": "Absensi Validation Passed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Absensi Validation Passed?": {
+      "main": [
+        [
+          {
+            "node": "Rename Absensi Final",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rollback Trash Failed Absensi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Absensi Final": {
+      "main": [
+        [
+          {
+            "node": "Prepare Created Absensi Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Created Absensi Outcome": {
+      "main": [
+        [
+          {
+            "node": "Need Create Jadwal?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rollback Trash Failed Absensi": {
+      "main": [
+        [
+          {
+            "node": "Return Absensi Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Need Create Jadwal?": {
+      "main": [
+        [
+          {
+            "node": "Trash Existing Jadwal?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Assemble Final DO Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trash Existing Jadwal?": {
+      "main": [
+        [
+          {
+            "node": "Trash Existing Jadwal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Copy Template for Jadwal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trash Existing Jadwal": {
+      "main": [
+        [
+          {
+            "node": "Copy Template for Jadwal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Template for Jadwal": {
+      "main": [
+        [
+          {
+            "node": "Jadwal Copy OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble Final DO Result": {
+      "main": [
+        [
+          {
+            "node": "Return DO Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Jadwal Copy OK?": {
+      "main": [
+        [
+          {
+            "node": "Write Jadwal C2 & C3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Assemble Final DO Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Jadwal C2 & C3": {
+      "main": [
+        [
+          {
+            "node": "Hide Non-Jadwal Tabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hide Non-Jadwal Tabs": {
+      "main": [
+        [
+          {
+            "node": "Rename Jadwal Final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Jadwal Final": {
+      "main": [
+        [
+          {
+            "node": "Assemble Final DO Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta"
+  },
+  "nodeGroups": []
+}

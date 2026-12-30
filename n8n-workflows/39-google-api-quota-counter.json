@@ -1,0 +1,244 @@
+{
+  "name": "Google API Quota Counter",
+  "active": false,
+  "nodes": [
+    {
+      "id": "c2582693-d1ee-4f6b-af54-3dedf5f85636",
+      "name": "Google API Counter — Input",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        304
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "YOUR_WEBHOOK_PATH_39",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "66470193-5c9f-485d-bc80-27838025422d",
+      "name": "Update Google API Counters",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        304
+      ],
+      "parameters": {
+        "jsCode": "const input = $json.body ?? $json ?? {};\nconst knownKeys = [\n  'PLN RDO SiteA SiteB',\n  'OCR SiteB',\n  'Audit SiteB',\n  'API AUDIT SiteA'\n];\nconst defaultLimit = Math.max(1, Number(input.dailyLimit || 500));\nconst action = String(input.action || 'status').toLowerCase();\nconst requestedKey = String(input.apiKeyName || '').trim();\nconst increment = Math.max(0, Number(input.count ?? 1) || 0);\nconst sourceWorkflow = String(input.workflowName || input.workflow || 'Tidak disebutkan').trim();\nconst sourceWorkflowId = String(input.workflowId || '').trim();\nconst day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());\nconst now = new Date().toISOString();\nconst state = $getWorkflowStaticData('global');\n\nif (state.counterDay !== day || !state.googleApiCounters) {\n  state.counterDay = day;\n  state.googleApiCounters = {};\n}\n\nfor (const key of knownKeys) {\n  if (!state.googleApiCounters[key]) {\n    state.googleApiCounters[key] = { used: 0, dailyLimit: defaultLimit, lastUpdated: null };\n  }\n  if (!Number.isFinite(Number(state.googleApiCounters[key].dailyLimit))) {\n    state.googleApiCounters[key].dailyLimit = defaultLimit;\n  }\n}\n\nif (action === 'reset') {\n  for (const key of knownKeys) {\n    state.googleApiCounters[key].used = 0;\n    state.googleApiCounters[key].lastUpdated = now;\n  }\n} else if (action === 'increment') {\n  const targets = requestedKey === 'all'\n    ? knownKeys\n    : knownKeys.filter(key => key === requestedKey);\n  for (const key of targets) {\n    state.googleApiCounters[key].used += increment;\n    state.googleApiCounters[key].lastUpdated = now;\n  }\n}\n\nconst counters = knownKeys.map(key => {\n  const row = state.googleApiCounters[key];\n  const used = Number(row.used || 0);\n  const limit = Number(row.dailyLimit || defaultLimit);\n  return {\n    apiKeyName: key,\n    usedToday: used,\n    dailyLimit: limit,\n    remainingToday: Math.max(0, limit - used),\n    exhausted: used >= limit,\n    lastUpdated: row.lastUpdated\n  };\n});\n\nconst esc = (value) => String(value ?? '-')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;');\n\nconst lines = [\n  '📊 <b>GOOGLE API COUNTER</b>',\n  'Workflow: <b>' + esc(sourceWorkflow) + '</b>' + (sourceWorkflowId ? ' · <code>' + esc(sourceWorkflowId) + '</code>' : ''),\n  'Tanggal: ' + day + ' WIB',\n  'Aksi: ' + action + (requestedKey ? ' · ' + esc(requestedKey) : ''),\n  action === 'increment' ? 'Ditambahkan: ' + increment + ' request' : 'Status kuota diperbarui',\n  ''\n];\nfor (const row of counters) {\n  lines.push(\n    '• <b>' + esc(row.apiKeyName) + '</b>',\n    '  Terpakai: ' + row.usedToday + '/' + row.dailyLimit,\n    '  Sisa: <b>' + row.remainingToday + '</b>' + (row.exhausted ? ' ⚠️ HABIS' : ''),\n    ''\n  );\n}\nconst notificationText = lines.join('\\n').trim();\n\nreturn [{\n  json: {\n    ok: true,\n    day,\n    action,\n    sourceWorkflow,\n    sourceWorkflowId: sourceWorkflowId || null,\n    countedKey: requestedKey || null,\n    countedRequests: action === 'increment' ? increment : 0,\n    counters,\n    notificationText,\n    note: 'Counter internal n8n. Angka ini akurat hanya untuk panggilan yang mengirim action=increment ke workflow ini.'\n  }\n}];",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "5e431b90-56cb-46f3-a47f-406e46fba2d2",
+      "name": "Return Google API Quota Status",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1136,
+        320
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $('Update Google API Counters').first().json }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "b3946969-06de-45c5-832e-9c85a32eccfe",
+      "name": "Kirim Notifikasi Counter ke MonitorN8N All",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        912,
+        288
+      ],
+      "parameters": {
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ $json.notificationText }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "754fe48d-adf4-44bd-a5f4-10e5199d5b3d",
+      "name": "Kirim Notifikasi Setelah Increment?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        688,
+        304
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "increment",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d469c538-2248-4b4c-bb7f-08c1bc3ff6f6",
+      "name": "Google API Counter — Internal Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        500
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "action",
+              "type": "string"
+            },
+            {
+              "name": "apiKeyName",
+              "type": "string"
+            },
+            {
+              "name": "count",
+              "type": "number"
+            },
+            {
+              "name": "workflowName",
+              "type": "string"
+            },
+            {
+              "name": "workflowId",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e592b734-2a11-462b-86c9-a82db2c19c53",
+      "name": "Panduan teknisi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        176,
+        -64
+      ],
+      "parameters": {
+        "color": 5,
+        "content": "## Google API Quota Counter\n\nDipanggil sub-workflow atau webhook → tambah hitungan harian per API key → kirim ringkasan ke Monitoring N8N.\n\n**Pemeriksaan hasil**\n\nPastikan sisa kuota harian tidak mendekati 0. Counter reset otomatis setiap pergantian tanggal WIB.",
+        "height": 304,
+        "width": 464
+      }
+    },
+    {
+      "id": "b784b042-0f40-4705-b7c6-d5fda5ca33cb",
+      "name": "Lokasi konfigurasi akses",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        672,
+        -64
+      ],
+      "parameters": {
+        "color": 3,
+        "content": "## Token, secret dan credential\n\n- `Kirim Notifikasi Counter ke MonitorN8N All` → Credential Telegram API (`Monitoring`) dan `Chat ID` grup Monitoring N8N.\n- Daftar nama API key dan `dailyLimit` diatur di node `Update Google API Counters`.\n\n**Handover** · Berikan akses melalui pengelola sandi. Jangan tulis nilai rahasia di catatan ini.",
+        "height": 304,
+        "width": 624
+      }
+    }
+  ],
+  "connections": {
+    "Google API Counter — Input": {
+      "main": [
+        [
+          {
+            "node": "Update Google API Counters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kirim Notifikasi Counter ke MonitorN8N All": {
+      "main": [
+        [
+          {
+            "node": "Return Google API Quota Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Google API Counters": {
+      "main": [
+        [
+          {
+            "node": "Kirim Notifikasi Setelah Increment?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kirim Notifikasi Setelah Increment?": {
+      "main": [
+        [
+          {
+            "node": "Kirim Notifikasi Counter ke MonitorN8N All",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Google API Quota Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google API Counter — Internal Trigger": {
+      "main": [
+        [
+          {
+            "node": "Update Google API Counters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta"
+  },
+  "nodeGroups": []
+}

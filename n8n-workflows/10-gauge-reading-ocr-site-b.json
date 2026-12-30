@@ -3,65 +3,73 @@
   "active": false,
   "nodes": [
     {
+      "id": "5ae73c5b-0b20-4919-a9ec-4c0527b9ea0d",
+      "name": "Webhook: Upload Foto PA",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -48,
+        -48
+      ],
       "parameters": {
         "httpMethod": "POST",
         "path": "YOUR_WEBHOOK_PATH_10",
         "responseMode": "responseNode",
         "options": {}
-      },
-      "id": "84821319-a1f7-5e4d-9efe-2ad07fa7fb0a",
-      "name": "Webhook: Upload Foto PA",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
-      "position": [
-        0,
-        -16
-      ]
+      }
     },
     {
+      "id": "7a25f223-0af7-4ae0-9e23-92589e2ce8ec",
+      "name": "Respond to Webhook (Instant 200 OK)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        176,
+        -128
+      ],
       "parameters": {
         "respondWith": "json",
         "responseBody": "={\n  \"status\": \"success\",\n  \"message\": \"Batch upload diterima, pemrosesan Gemini Vision dimulai\",\n  \"total_files\": {{ ($json.body?.files || $json.files || []).length }},\n  \"batch_id\": \"{{ $json.body?.batch_id || $json.batch_id || '' }}\"\n}",
         "options": {
           "responseCode": 200
         }
-      },
-      "id": "44612802-24a4-5860-a8f9-849528378163",
-      "name": "Respond to Webhook (Instant 200 OK)",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
-      "position": [
-        224,
-        -16
-      ]
+      }
     },
     {
-      "parameters": {
-        "jsCode": "const incoming = $json.body ?? $json;\n\nif (!incoming.files || !Array.isArray(incoming.files) || incoming.files.length === 0) {\n  throw new Error('Payload files kosong. Data yang diterima: ' + JSON.stringify($json));\n}\n\nfunction extractDriveFileId(file) {\n  const direct = String(file.drive_file_id || file.id || file.file_id || '').trim();\n  if (direct) return direct;\n\n  const url = String(file.drive_url || file.url || file.webViewLink || '').trim();\n  if (!url) return '';\n\n  let m = url.match(/\\/d\\/([a-zA-Z0-9_-]{20,})/);\n  if (m) return m[1];\n  m = url.match(/[?&]id=([a-zA-Z0-9_-]{20,})/);\n  if (m) return m[1];\n  return '';\n}\n\nreturn incoming.files.map((file, idx) => {\n  const driveFileId = extractDriveFileId(file);\n  if (!driveFileId) {\n    throw new Error(`File ID kosong pada image_index ${idx + 1}. Payload file: ${JSON.stringify(file)}`);\n  }\n\n  return {\n    json: {\n      submitted_at: incoming.submitted_at || '',\n      tanggal_submit: incoming.tanggal_submit || '',\n      jam_submit: incoming.jam_submit || '',\n      jam_laporan: incoming.jam_laporan || '',\n      response_id: incoming.response_id || '',\n      batch_id: incoming.batch_id || ('BATCH-' + Date.now()),\n      respondent_email: incoming.respondent_email || '',\n      form_title: incoming.form_title || '',\n      tx: file.tx || incoming.tx || '',\n      image_index: file.image_index || (idx + 1),\n      image_name: file.image_name || ('image_' + (idx + 1)),\n      drive_file_id: driveFileId,\n      drive_url: file.drive_url || '',\n      mime_type: file.mime_type || ''\n    }\n  };\n});"
-      },
-      "id": "a23711c8-a310-54eb-9fa4-3de8c77634d7",
+      "id": "ee60767e-1b9d-449d-9cc4-a8412ef5db6f",
       "name": "Code - Normalize Payload",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        496,
-        448
-      ]
+        448,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const incoming = $json.body ?? $json;\n\nif (!incoming.files || !Array.isArray(incoming.files) || incoming.files.length === 0) {\n  throw new Error('Payload files kosong. Data yang diterima: ' + JSON.stringify($json));\n}\n\nfunction extractDriveFileId(file) {\n  const direct = String(file.drive_file_id || file.id || file.file_id || '').trim();\n  if (direct) return direct;\n\n  const url = String(file.drive_url || file.url || file.webViewLink || '').trim();\n  if (!url) return '';\n\n  let m = url.match(/\\/d\\/([a-zA-Z0-9_-]{20,})/);\n  if (m) return m[1];\n  m = url.match(/[?&]id=([a-zA-Z0-9_-]{20,})/);\n  if (m) return m[1];\n  return '';\n}\n\nreturn incoming.files.map((file, idx) => {\n  const driveFileId = extractDriveFileId(file);\n  if (!driveFileId) {\n    throw new Error(`File ID kosong pada image_index ${idx + 1}. Payload file: ${JSON.stringify(file)}`);\n  }\n\n  return {\n    json: {\n      submitted_at: incoming.submitted_at || '',\n      tanggal_submit: incoming.tanggal_submit || '',\n      jam_submit: incoming.jam_submit || '',\n      jam_laporan: incoming.jam_laporan || '',\n      response_id: incoming.response_id || '',\n      batch_id: incoming.batch_id || ('BATCH-' + Date.now()),\n      respondent_email: incoming.respondent_email || '',\n      form_title: incoming.form_title || '',\n      tx: file.tx || incoming.tx || '',\n      image_index: file.image_index || (idx + 1),\n      image_name: file.image_name || ('image_' + (idx + 1)),\n      drive_file_id: driveFileId,\n      drive_url: file.drive_url || '',\n      mime_type: file.mime_type || ''\n    }\n  };\n});"
+      }
     },
     {
-      "parameters": {
-        "options": {}
-      },
-      "id": "d6e1cd56-1b65-54d7-aa97-348a65edcb43",
+      "id": "d7c23c15-eba7-41a6-9373-c75c445e93b5",
       "name": "Loop Over Images (Batch 1)",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        768,
-        448
-      ]
+        752,
+        0
+      ],
+      "parameters": {
+        "options": {}
+      }
     },
     {
+      "id": "08ea88ef-7dde-43ac-92bd-9308083dd37b",
+      "name": "Google Drive - Download File",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1040,
+        0
+      ],
       "parameters": {
         "operation": "download",
         "fileId": {
@@ -71,74 +79,76 @@
         },
         "options": {}
       },
-      "id": "786ec909-5ea2-5285-9c81-565b433966cb",
-      "name": "Google Drive - Download File",
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
-      "position": [
-        1056,
-        336
-      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 3000,
       "onError": "continueErrorOutput"
     },
     {
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "await new Promise(resolve => setTimeout(resolve, 4000));\n\nconst source = $('Loop Over Images (Batch 1)').item.json;\nlet base64Image = '';\n\ntry {\n  const binaryObj = $input.item.binary || $binary || {};\n  const binKey = Object.keys(binaryObj)[0] || 'data';\n  if (this.helpers && typeof this.helpers.getBinaryDataBuffer === 'function') {\n    const buffer = await this.helpers.getBinaryDataBuffer(0, binKey);\n    if (buffer && buffer.length > 0) base64Image = buffer.toString('base64');\n  }\n  if (!base64Image && binaryObj[binKey]?.data) base64Image = binaryObj[binKey].data;\n} catch (err) {\n  const binaryObj = $input.item.binary || $binary || {};\n  const binKey = Object.keys(binaryObj)[0] || 'data';\n  if (binaryObj[binKey]?.data) base64Image = binaryObj[binKey].data;\n}\n\nif (!base64Image) throw new Error('Data biner gambar tidak ditemukan untuk file: ' + (source.image_name || source.drive_file_id));\n\nconst prompt = `Analisis foto layar panel status Power Amplifier (PA) transmitter pemancar ST Site B ini.\\nEkstrak seluruh parameter metrik teknis ke dalam format JSON murni.\\n\\nFormat JSON yang wajib dihasilkan (hanya key berikut):\\n{\\n  \"monitor_status\": \"MON / RUN / STS / ALM / OFF\",\\n  \"db_value\": \"nilai dB desimal (misal 49.57)\",\\n  \"pa_id\": \"identitas PA (misal PA-01, PA-02, sampai PA-10)\",\\n  \"op_w\": \"daya output Watt (angka bulat, range normal 500-1200, misal 1016)\",\\n  \"rp_w\": \"daya reflected Watt (angka. Jika 0 atau mendekati 0, tulis 0)\",\\n  \"temp_c\": \"temperatur Celsius (angka bulat/desimal, misal 38)\",\\n  \"dg_v\": \"tegangan DC Volt (angka desimal, misal 40.2)\",\\n  \"dpa1_a\": \"arus Driver PA 1 Ampere (angka desimal, misal 0.6)\",\\n  \"dpa2_a\": \"arus Driver PA 2 Ampere (angka desimal, misal 4.2)\",\\n  \"fpa1_a\": \"arus Final PA 1 Ampere (angka desimal, misal 8.5)\",\\n  \"fpa2_a\": \"arus Final PA 2 Ampere (angka desimal, misal 8.6)\",\\n  \"fpa3_a\": \"arus Final PA 3 Ampere (angka desimal, misal 8.5)\",\\n  \"fpa4_a\": \"arus Final PA 4 Ampere (angka desimal, misal 8.7)\",\\n  \"fpa5_a\": \"arus Final PA 5 Ampere (angka desimal, misal 8.4)\",\\n  \"fpa6_a\": \"arus Final PA 6 Ampere (angka desimal, misal 8.5)\",\\n  \"fpa7_a\": \"arus Final PA 7 Ampere (angka desimal, misal 8.6)\",\\n  \"fpa8_a\": \"arus Final PA 8 Ampere (angka desimal, misal 8.5)\"\\n}\\n\\nAturan Penting:\\n1. Kembalikan HANYA angka untuk nilai numerik, tanpa menyertakan unit (W, V, A, C, dB). Contoh: \"1016\", bukan \"1016 W\".\\n2. Khusus rp_w jika bernilai nol, tulis \"0\".\\n3. Jika ada angka/field yang tidak terbaca, tertutup, atau rusak, isi dengan string \"tidak terbaca\".\\n4. Kembalikan HANYA JSON murni tanpa markdown, kutipan backtick, atau teks tambahan apapun.`;\n\nreturn {\n  json: {\n    source_meta: source,\n    gemini_body: {\n      contents: [{ role: \"user\", parts: [{ text: prompt }, { inline_data: { mime_type: source.mime_type || \"image/jpeg\", data: base64Image } }] }],\n      generationConfig: { responseMimeType: \"application/json\", temperature: 0.1 }\n    }\n  }\n};"
-      },
-      "id": "998e96db-53ef-5b94-a4f2-62a1ee8225a0",
+      "id": "5f9b10ef-1ad4-4e69-b564-af434b67126a",
       "name": "Code - Prepare Gemini Payload",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1328,
-        336
-      ]
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "await new Promise(resolve => setTimeout(resolve, 4000));\n\nconst source = $('Loop Over Images (Batch 1)').item.json;\nlet base64Image = '';\n\ntry {\n  const binaryObj = $input.item.binary || $binary || {};\n  const binKey = Object.keys(binaryObj)[0] || 'data';\n  if (this.helpers && typeof this.helpers.getBinaryDataBuffer === 'function') {\n    const buffer = await this.helpers.getBinaryDataBuffer(0, binKey);\n    if (buffer && buffer.length > 0) base64Image = buffer.toString('base64');\n  }\n  if (!base64Image && binaryObj[binKey]?.data) base64Image = binaryObj[binKey].data;\n} catch (err) {\n  const binaryObj = $input.item.binary || $binary || {};\n  const binKey = Object.keys(binaryObj)[0] || 'data';\n  if (binaryObj[binKey]?.data) base64Image = binaryObj[binKey].data;\n}\n\nif (!base64Image) throw new Error('Data biner gambar tidak ditemukan untuk file: ' + (source.image_name || source.drive_file_id));\n\nconst prompt = `Analisis foto layar panel status Power Amplifier (PA) transmitter pemancar ST SiteB ini.\\nEkstrak seluruh parameter metrik teknis ke dalam format JSON murni.\\n\\nFormat JSON yang wajib dihasilkan (hanya key berikut):\\n{\\n  \"monitor_status\": \"MON / RUN / STS / ALM / OFF\",\\n  \"db_value\": \"nilai dB desimal (misal 49.57)\",\\n  \"pa_id\": \"identitas PA (misal PA-01, PA-02, sampai PA-10)\",\\n  \"op_w\": \"daya output Watt (angka bulat, range normal 500-1200, misal 1016)\",\\n  \"rp_w\": \"daya reflected Watt (angka. Jika 0 atau mendekati 0, tulis 0)\",\\n  \"temp_c\": \"temperatur Celsius (angka bulat/desimal, misal 38)\",\\n  \"dg_v\": \"tegangan DC Volt (angka desimal, misal 40.2)\",\\n  \"dpa1_a\": \"arus Driver PA 1 Ampere (angka desimal, misal 0.6)\",\\n  \"dpa2_a\": \"arus Driver PA 2 Ampere (angka desimal, misal 4.2)\",\\n  \"fpa1_a\": \"arus Final PA 1 Ampere (angka desimal, misal 8.5)\",\\n  \"fpa2_a\": \"arus Final PA 2 Ampere (angka desimal, misal 8.6)\",\\n  \"fpa3_a\": \"arus Final PA 3 Ampere (angka desimal, misal 8.5)\",\\n  \"fpa4_a\": \"arus Final PA 4 Ampere (angka desimal, misal 8.7)\",\\n  \"fpa5_a\": \"arus Final PA 5 Ampere (angka desimal, misal 8.4)\",\\n  \"fpa6_a\": \"arus Final PA 6 Ampere (angka desimal, misal 8.5)\",\\n  \"fpa7_a\": \"arus Final PA 7 Ampere (angka desimal, misal 8.6)\",\\n  \"fpa8_a\": \"arus Final PA 8 Ampere (angka desimal, misal 8.5)\"\\n}\\n\\nAturan Penting:\\n1. Kembalikan HANYA angka untuk nilai numerik, tanpa menyertakan unit (W, V, A, C, dB). Contoh: \"1016\", bukan \"1016 W\".\\n2. Khusus rp_w jika bernilai nol, tulis \"0\".\\n3. Jika ada angka/field yang tidak terbaca, tertutup, atau rusak, isi dengan string \"tidak terbaca\".\\n4. Kembalikan HANYA JSON murni tanpa markdown, kutipan backtick, atau teks tambahan apapun.`;\n\nreturn {\n  json: {\n    source_meta: source,\n    gemini_body: {\n      contents: [{ role: \"user\", parts: [{ text: prompt }, { inline_data: { mime_type: source.mime_type || \"image/jpeg\", data: base64Image } }] }],\n      generationConfig: { responseMimeType: \"application/json\", temperature: 0.1 }\n    }\n  }\n};"
+      }
     },
     {
+      "id": "be8fe9e1-4bfb-48bc-8f7f-008edba3ad45",
+      "name": "HTTP Request - Gemini Vision API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1648,
+        0
+      ],
       "parameters": {
         "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=YOUR_API_KEY",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
         "body": "={{ JSON.stringify($json.gemini_body) }}",
         "options": {
           "timeout": 30000
-        }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi"
       },
-      "id": "9f525bcb-e486-55bd-aaa3-cf95a66acac1",
-      "name": "HTTP Request - Gemini Vision API",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1600,
-        336
-      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 4000,
-      "continueOnFail": true,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "continueOnFail": true
     },
     {
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "const prep = $('Code - Prepare Gemini Payload').item.json;\nconst source = prep.source_meta || {};\nconst apiResponse = $json || {};\n\nfunction cleanNumber(val) {\n  if (val === null || val === undefined || val === '') return 'tidak terbaca';\n  let s = String(val).trim().replace(/,/g, '.').replace(/[^0-9.-]/g, '');\n  return s !== '' ? s : 'tidak terbaca';\n}\n\nlet parsedData = {}, rawText = '', parseStatus = 'ok';\ntry {\n  const textCandidate = apiResponse.candidates?.[0]?.content?.parts?.[0]?.text;\n  if (textCandidate) {\n    rawText = textCandidate;\n    parsedData = JSON.parse(textCandidate.replace(/```json/gi, '').replace(/```/g, '').trim());\n  } else if (apiResponse.error) {\n    parseStatus = 'error: ' + (apiResponse.error.message || JSON.stringify(apiResponse.error));\n    rawText = JSON.stringify(apiResponse);\n  } else {\n    parseStatus = 'empty_response';\n    rawText = JSON.stringify(apiResponse);\n  }\n} catch (err) {\n  parseStatus = 'json_parse_error: ' + err.message;\n  rawText = JSON.stringify(apiResponse);\n}\n\nlet paId = String(parsedData.pa_id || '').trim().toUpperCase();\nif (!paId || paId === 'TIDAK TERBACA') paId = source.image_index ? 'PA-' + String(source.image_index).padStart(2, '0') : 'PA-01';\nconst unique_id = `${source.response_id || ''}_${source.tx || ''}_${paId}_${source.drive_file_id || ''}`;\n\nreturn {\n  json: {\n    submitted_at: source.submitted_at || '', response_id: source.response_id || '', batch_id: source.batch_id || '',\n    respondent_email: source.respondent_email || '', form_title: source.form_title || '', image_index: source.image_index || '',\n    image_name: source.image_name || '', drive_file_id: source.drive_file_id || '', drive_url: source.drive_url || '',\n    unique_id, monitor_status: String(parsedData.monitor_status || 'MON').trim().toUpperCase(),\n    db_value: cleanNumber(parsedData.db_value), pa_id: paId, op_w: cleanNumber(parsedData.op_w),\n    rp_w: parsedData.rp_w !== undefined && parsedData.rp_w !== null ? cleanNumber(parsedData.rp_w) : '0',\n    temp_c: cleanNumber(parsedData.temp_c), dg_v: cleanNumber(parsedData.dg_v),\n    dpa1_a: cleanNumber(parsedData.dpa1_a), dpa2_a: cleanNumber(parsedData.dpa2_a),\n    fpa1_a: cleanNumber(parsedData.fpa1_a), fpa2_a: cleanNumber(parsedData.fpa2_a),\n    fpa3_a: cleanNumber(parsedData.fpa3_a), fpa4_a: cleanNumber(parsedData.fpa4_a),\n    fpa5_a: cleanNumber(parsedData.fpa5_a), fpa6_a: cleanNumber(parsedData.fpa6_a),\n    fpa7_a: cleanNumber(parsedData.fpa7_a), fpa8_a: cleanNumber(parsedData.fpa8_a),\n    raw_text: rawText, parse_status: parseStatus, tx: source.tx || '',\n    jam_laporan: source.jam_laporan || '', jam_submit: source.jam_submit || ''\n  }\n};"
-      },
-      "id": "5c8d6c2b-ed34-5e7b-a2b9-1660035d1195",
+      "id": "bb5b86ac-167a-4cbd-a472-9529c8cf7317",
       "name": "Code - Parse Gemini Output",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         1952,
-        528
-      ]
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const prep = $('Code - Prepare Gemini Payload').item.json;\nconst source = prep.source_meta || {};\nconst apiResponse = $json || {};\n\nfunction cleanNumber(val) {\n  if (val === null || val === undefined || val === '') return 'tidak terbaca';\n  let s = String(val).trim().replace(/,/g, '.').replace(/[^0-9.-]/g, '');\n  return s !== '' ? s : 'tidak terbaca';\n}\n\nlet parsedData = {}, rawText = '', parseStatus = 'ok';\ntry {\n  const textCandidate = apiResponse.candidates?.[0]?.content?.parts?.[0]?.text;\n  if (textCandidate) {\n    rawText = textCandidate;\n    parsedData = JSON.parse(textCandidate.replace(/```json/gi, '').replace(/```/g, '').trim());\n  } else if (apiResponse.error) {\n    parseStatus = 'error: ' + (apiResponse.error.message || JSON.stringify(apiResponse.error));\n    rawText = JSON.stringify(apiResponse);\n  } else {\n    parseStatus = 'empty_response';\n    rawText = JSON.stringify(apiResponse);\n  }\n} catch (err) {\n  parseStatus = 'json_parse_error: ' + err.message;\n  rawText = JSON.stringify(apiResponse);\n}\n\nlet paId = String(parsedData.pa_id || '').trim().toUpperCase();\nif (!paId || paId === 'TIDAK TERBACA') paId = source.image_index ? 'PA-' + String(source.image_index).padStart(2, '0') : 'PA-01';\nconst unique_id = `${source.response_id || ''}_${source.tx || ''}_${paId}_${source.drive_file_id || ''}`;\n\nreturn {\n  json: {\n    submitted_at: source.submitted_at || '', response_id: source.response_id || '', batch_id: source.batch_id || '',\n    respondent_email: source.respondent_email || '', form_title: source.form_title || '', image_index: source.image_index || '',\n    image_name: source.image_name || '', drive_file_id: source.drive_file_id || '', drive_url: source.drive_url || '',\n    unique_id, monitor_status: String(parsedData.monitor_status || 'MON').trim().toUpperCase(),\n    db_value: cleanNumber(parsedData.db_value), pa_id: paId, op_w: cleanNumber(parsedData.op_w),\n    rp_w: parsedData.rp_w !== undefined && parsedData.rp_w !== null ? cleanNumber(parsedData.rp_w) : '0',\n    temp_c: cleanNumber(parsedData.temp_c), dg_v: cleanNumber(parsedData.dg_v),\n    dpa1_a: cleanNumber(parsedData.dpa1_a), dpa2_a: cleanNumber(parsedData.dpa2_a),\n    fpa1_a: cleanNumber(parsedData.fpa1_a), fpa2_a: cleanNumber(parsedData.fpa2_a),\n    fpa3_a: cleanNumber(parsedData.fpa3_a), fpa4_a: cleanNumber(parsedData.fpa4_a),\n    fpa5_a: cleanNumber(parsedData.fpa5_a), fpa6_a: cleanNumber(parsedData.fpa6_a),\n    fpa7_a: cleanNumber(parsedData.fpa7_a), fpa8_a: cleanNumber(parsedData.fpa8_a),\n    raw_text: rawText, parse_status: parseStatus, tx: source.tx || '',\n    jam_laporan: source.jam_laporan || '', jam_submit: source.jam_submit || ''\n  }\n};"
+      }
     },
     {
+      "id": "e68681da-f0e1-4f6f-b061-fec0289f733e",
+      "name": "If - TX A or TX B",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2240,
+        0
+      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -161,22 +171,22 @@
           "combinator": "and"
         },
         "options": {}
-      },
-      "id": "defd6bfd-4a37-56a1-b9bb-3e46e4478a2d",
-      "name": "If - TX A or TX B",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.3,
-      "position": [
-        2304,
-        336
-      ]
+      }
     },
     {
+      "id": "a4320a66-cc34-4d49-abbd-594c5e02461f",
+      "name": "TX A",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2544,
+        0
+      ],
       "parameters": {
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "YOUR_DRIVE_48_ID",
+          "value": "YOUR_DRIVE_92_ID",
           "mode": "id"
         },
         "sheetName": {
@@ -548,24 +558,24 @@
         },
         "options": {}
       },
-      "id": "a22214b5-a12b-5d46-853f-11b3df578f11",
-      "name": "TX A",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
-      "position": [
-        2592,
-        160
-      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000
     },
     {
+      "id": "a3c2054e-3637-465d-81ec-63f18645a4ba",
+      "name": "TX B",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2848,
+        0
+      ],
       "parameters": {
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "YOUR_DRIVE_48_ID",
+          "value": "YOUR_DRIVE_92_ID",
           "mode": "id"
         },
         "sheetName": {
@@ -937,19 +947,19 @@
         },
         "options": {}
       },
-      "id": "49952ed3-86e7-5890-a92f-4b97a9e0bb64",
-      "name": "TX B",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
-      "position": [
-        2592,
-        784
-      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000
     },
     {
+      "id": "d2709d49-7926-4ce5-a04d-6967bb1628c6",
+      "name": "Delete Permanent Final",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3152,
+        0
+      ],
       "parameters": {
         "operation": "deleteFile",
         "fileId": {
@@ -961,67 +971,45 @@
           "deletePermanently": true
         }
       },
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
-      "position": [
-        2864,
-        624
-      ],
-      "id": "ee9decc5-59f1-5180-96a5-bc9d520d6588",
-      "name": "Delete Permanent Final",
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000,
-      "continueOnFail": true,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "continueOnFail": true
     },
     {
-      "parameters": {},
-      "id": "4ccd8272-767a-5c9d-a4e5-0fe750f49959",
+      "id": "3f6be1d7-4b92-452f-8bd4-320007ebc6e2",
       "name": "🧪 Test Manual: Audit PA Saja",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        976,
-        176
-      ]
-    },
-    {
-      "parameters": {
-        "url": "=https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID_10/exec?action=pa_batch_snapshot&tanggal={{ (() => { try { return $('Code - Normalize Payload').first().json.tanggal_submit || ''; } catch (e) { return ''; } })() }}&jam_laporan={{ (() => { try { return $('Code - Normalize Payload').first().json.jam_laporan || ''; } catch (e) { return ''; } })() }}",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpQueryAuth",
-        "options": {
-          "timeout": 45000
-        }
-      },
-      "id": "b3eb1606-22c4-5da5-82f6-62a315b8ac43",
-      "name": "Fetch PA Batch & Baseline (Apps Script)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1248,
-        432
+        928,
+        256
       ],
-      "executeOnce": true,
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
+      "parameters": {}
     },
     {
-      "parameters": {
-        "jsCode": "// Pre-Process PA Math Engine (0 token AI) — Audit OCR_TX_A & OCR_TX_B\nconst snap = $input.first().json || {};\nconst rowsA = Array.isArray(snap.tx_a_rows) ? snap.tx_a_rows : [];\nconst rowsB = Array.isArray(snap.tx_b_rows) ? snap.tx_b_rows : [];\nconst validPas = [\"PA-01\",\"PA-02\",\"PA-03\",\"PA-04\",\"PA-05\",\"PA-06\",\"PA-07\",\"PA-08\",\"PA-09\",\"PA-10\"];\nconst numFields = [\"db_value\",\"op_w\",\"rp_w\",\"temp_c\",\"dg_v\",\"dpa1_a\",\"dpa2_a\",\"fpa1_a\",\"fpa2_a\",\"fpa3_a\",\"fpa4_a\",\"fpa5_a\",\"fpa6_a\",\"fpa7_a\",\"fpa8_a\"];\n\nfunction toNum(v) {\n  if (v === null || v === undefined || v === '') return null;\n  if (typeof v === 'number') return Number.isNaN(v) ? null : v;\n  const s = String(v).trim().replace(',', '.');\n  if (!/^-?\\d+(\\.\\d+)?$/.test(s)) return null;\n  const n = Number(s);\n  return Number.isNaN(n) ? null : n;\n}\n\nfunction isValidPA(fn, val, txLabel) {\n  if (fn === 'db_value') return val >= 48.5 && val <= 50.5;\n  if (fn === 'op_w') return txLabel === 'TX A' ? (val >= 940 && val <= 1070) : (val >= 820 && val <= 950);\n  if (fn === 'rp_w') return val >= 0 && val <= 50;\n  if (fn === 'temp_c') return val >= 25 && val <= 55;\n  if (fn === 'dg_v') return val >= 37.0 && val <= 41.0;\n  if (fn === 'dpa1_a') return val >= 0.3 && val <= 1.2;\n  if (fn === 'dpa2_a') return val >= 3.5 && val <= 6.0;\n  if (fn.startsWith('fpa')) return val >= 7.5 && val <= 12.0;\n  return true;\n}\n\nconst findings = [];\nconst physicalWarnings = [];\n\nfunction auditSheet(rows, sheetName, txLabel) {\n  const seen = {};\n  for (const r of rows) {\n    const pa = r.pa_id || '';\n    if (seen[pa]) findings.push({ sheet: sheetName, row: r.row, pa_id: pa, type: 'DUPLICATE_PA', detail: `Duplikat ${pa} di slot yang sama` });\n    seen[pa] = true;\n\n    const op = toNum(r.op_w);\n    if (txLabel === 'TX A' && op !== null && op < 940) {\n      findings.push({ sheet: sheetName, row: r.row, pa_id: pa, field: 'op_w', value: op, type: 'TX_SWAP_SUSPECT', detail: `OP TX A=${op}W (<940W, mirip TX B)` });\n    }\n    if (txLabel === 'TX B' && op !== null && op > 950) {\n      findings.push({ sheet: sheetName, row: r.row, pa_id: pa, field: 'op_w', value: op, type: 'TX_SWAP_SUSPECT', detail: `OP TX B=${op}W (>950W, mirip TX A)` });\n    }\n\n    const temp = toNum(r.temp_c);\n    const rp = toNum(r.rp_w);\n    if (temp !== null && temp >= 50 && temp <= 80) {\n      physicalWarnings.push(`${sheetName} ${pa}: Suhu tinggi ${temp}°C`);\n    }\n    if (rp !== null && rp >= 30 && rp <= 200) {\n      physicalWarnings.push(`${sheetName} ${pa}: Reflected Power tinggi ${rp}W`);\n    }\n\n    for (const fn of numFields) {\n      const raw = r[fn];\n      const v = toNum(raw);\n      if (v === null) {\n        findings.push({ sheet: sheetName, row: r.row, pa_id: pa, field: fn, value: raw, type: 'UNREADABLE_OR_EMPTY' });\n      } else if (!isValidPA(fn, v, txLabel)) {\n        findings.push({ sheet: sheetName, row: r.row, pa_id: pa, field: fn, value: v, type: 'OUT_OF_RANGE' });\n      }\n    }\n  }\n  const missing = validPas.filter(p => !seen[p]);\n  if (missing.length > 0 && rows.length > 0) {\n    findings.push({ sheet: sheetName, type: 'MISSING_PA_SLOT', missing_pas: missing, detail: `Kurang ${missing.length} PA: ${missing.join(', ')}` });\n  }\n}\n\nauditSheet(rowsA, 'OCR_TX_A', 'TX A');\nauditSheet(rowsB, 'OCR_TX_B', 'TX B');\n\nreturn [{\n  json: {\n    tanggal: snap.tanggal || '',\n    jam_laporan: snap.jam_laporan || '',\n    tx_a_count: rowsA.length,\n    tx_b_count: rowsB.length,\n    total_findings: findings.length,\n    findings,\n    physical_warnings: physicalWarnings,\n    tx_a_rows: rowsA,\n    tx_b_rows: rowsB,\n    pa_baseline_a: snap.pa_baseline_a || {},\n    pa_baseline_b: snap.pa_baseline_b || {}\n  }\n}];"
-      },
-      "id": "4bf261cb-f656-5958-b2bb-3adcd19659c5",
+      "id": "0a473588-3dc4-44b6-bd30-ce310f1a41ff",
       "name": "Pre-Process PA Math Engine",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1520,
-        432
-      ]
+        4800,
+        128
+      ],
+      "parameters": {
+        "jsCode": "// Pre-Process PA Math Engine (0 token AI) — Audit OCR_TX_A & OCR_TX_B\nconst snap = $input.first().json || {};\nconst rowsA = Array.isArray(snap.tx_a_rows) ? snap.tx_a_rows : [];\nconst rowsB = Array.isArray(snap.tx_b_rows) ? snap.tx_b_rows : [];\nconst validPas = [\"PA-01\",\"PA-02\",\"PA-03\",\"PA-04\",\"PA-05\",\"PA-06\",\"PA-07\",\"PA-08\",\"PA-09\",\"PA-10\"];\nconst numFields = [\"db_value\",\"op_w\",\"rp_w\",\"temp_c\",\"dg_v\",\"dpa1_a\",\"dpa2_a\",\"fpa1_a\",\"fpa2_a\",\"fpa3_a\",\"fpa4_a\",\"fpa5_a\",\"fpa6_a\",\"fpa7_a\",\"fpa8_a\"];\n\nfunction toNum(v) {\n  if (v === null || v === undefined || v === '') return null;\n  if (typeof v === 'number') return Number.isNaN(v) ? null : v;\n  const s = String(v).trim().replace(',', '.');\n  if (!/^-?\\d+(\\.\\d+)?$/.test(s)) return null;\n  const n = Number(s);\n  return Number.isNaN(n) ? null : n;\n}\n\nfunction isValidPA(fn, val, txLabel) {\n  if (fn === 'db_value') return val >= 48.5 && val <= 50.5;\n  if (fn === 'op_w') return txLabel === 'TX A' ? (val >= 940 && val <= 1070) : (val >= 820 && val <= 950);\n  if (fn === 'rp_w') return val >= 0 && val <= 50;\n  if (fn === 'temp_c') return val >= 25 && val <= 55;\n  if (fn === 'dg_v') return val >= 37.0 && val <= 41.0;\n  if (fn === 'dpa1_a') return val >= 0.3 && val <= 1.2;\n  if (fn === 'dpa2_a') return val >= 3.5 && val <= 6.0;\n  if (fn.startsWith('fpa')) return val >= 7.5 && val <= 12.0;\n  return true;\n}\n\nconst findings = [];\nconst physicalWarnings = [];\n\nfunction auditSheet(rows, sheetName, txLabel) {\n  const seen = {};\n  for (const r of rows) {\n    const pa = r.pa_id || '';\n    if (seen[pa]) findings.push({ sheet: sheetName, row: r.row, pa_id: pa, type: 'DUPLICATE_PA', detail: `Duplikat ${pa} di slot yang sama` });\n    seen[pa] = true;\n\n    const op = toNum(r.op_w);\n    if (txLabel === 'TX A' && op !== null && op < 940) {\n      findings.push({ sheet: sheetName, row: r.row, pa_id: pa, field: 'op_w', value: op, type: 'TX_SWAP_SUSPECT', detail: `OP TX A=${op}W (<940W, mirip TX B)` });\n    }\n    if (txLabel === 'TX B' && op !== null && op > 950) {\n      findings.push({ sheet: sheetName, row: r.row, pa_id: pa, field: 'op_w', value: op, type: 'TX_SWAP_SUSPECT', detail: `OP TX B=${op}W (>950W, mirip TX A)` });\n    }\n\n    const temp = toNum(r.temp_c);\n    const rp = toNum(r.rp_w);\n    if (temp !== null && temp >= 50 && temp <= 80) {\n      physicalWarnings.push(`${sheetName} ${pa}: Suhu tinggi ${temp}°C`);\n    }\n    if (rp !== null && rp >= 30 && rp <= 200) {\n      physicalWarnings.push(`${sheetName} ${pa}: Reflected Power tinggi ${rp}W`);\n    }\n\n    for (const fn of numFields) {\n      const raw = r[fn];\n      const v = toNum(raw);\n      if (v === null) {\n        findings.push({ sheet: sheetName, row: r.row, pa_id: pa, field: fn, value: raw, type: 'UNREADABLE_OR_EMPTY' });\n      } else if (!isValidPA(fn, v, txLabel)) {\n        findings.push({ sheet: sheetName, row: r.row, pa_id: pa, field: fn, value: v, type: 'OUT_OF_RANGE' });\n      }\n    }\n  }\n  const missing = validPas.filter(p => !seen[p]);\n  if (missing.length > 0 && rows.length > 0) {\n    findings.push({ sheet: sheetName, type: 'MISSING_PA_SLOT', missing_pas: missing, detail: `Kurang ${missing.length} PA: ${missing.join(', ')}` });\n  }\n}\n\nauditSheet(rowsA, 'OCR_TX_A', 'TX A');\nauditSheet(rowsB, 'OCR_TX_B', 'TX B');\n\nreturn [{\n  json: {\n    tanggal: snap.tanggal || '',\n    jam_laporan: snap.jam_laporan || '',\n    tx_a_count: rowsA.length,\n    tx_b_count: rowsB.length,\n    total_findings: findings.length,\n    findings,\n    physical_warnings: physicalWarnings,\n    tx_a_rows: rowsA,\n    tx_b_rows: rowsB,\n    pa_baseline_a: snap.pa_baseline_a || {},\n    pa_baseline_b: snap.pa_baseline_b || {}\n  }\n}];"
+      }
     },
     {
+      "id": "79d31c11-caf0-438e-b768-b06f72f481f5",
+      "name": "IF Ada Anomali PA?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5104,
+        128
+      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -1044,167 +1032,113 @@
           "combinator": "and"
         },
         "options": {}
-      },
-      "id": "b6821bae-c604-5d5a-9a88-1eeaf64c2652",
-      "name": "IF Ada Anomali PA?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1792,
-        432
-      ]
+      }
     },
     {
-      "parameters": {
-        "promptType": "define",
-        "text": "=Audit batch OCR Power Amplifier (PA) Site Site B berikut:\nSlot: {{ $json.tanggal }} {{ $json.jam_laporan }}\nJumlah baris: TX A={{ $json.tx_a_count }}, TX B={{ $json.tx_b_count }}\n\nTemuan Pre-Processor:\n{{ JSON.stringify($json.findings) }}\n\nData OCR_TX_A:\n{{ JSON.stringify($json.tx_a_rows) }}\n\nData OCR_TX_B:\n{{ JSON.stringify($json.tx_b_rows) }}\n\nBaseline PA TX A:\n{{ JSON.stringify($json.pa_baseline_a) }}\n\nBaseline PA TX B:\n{{ JSON.stringify($json.pa_baseline_b) }}",
-        "options": {
-          "systemMessage": "=Waktu saat ini: {{ $now.setZone('Asia/Jakarta').toFormat('yyyy-MM-dd HH:mm') }} WIB.\n\nAnda adalah AI AGENT AUDITOR & FIXER khusus Power Amplifier (PA-01 s.d. PA-10) TX A & TX B Site Site B.\nAnda menerima hasil pra-audit satu slot batch OCR (`OCR_TX_A` dan `OCR_TX_B`), daftar `findings`, serta `pa_baseline_a` & `pa_baseline_b`.\n\nTUGAS ANDA:\n1. Evaluasi `findings` dan tentukan apakah engine 4-tahap Apps Script (`run_4stage: true`) perlu dijalankan (hapus double, tukar TX A<->B, benahi geser kolom/dpa2<->fpa4/typo desimal/sel kosong, lengkapi slot PA bolong).\n2. Jika ada sel outlier spesifik di dalam rentang fisik namun melenceng jauh dari `pa_baseline` PA tersebut (yang mungkin terlewat oleh batas fisik umum), buat objek `patches` tambahan.\n3. Rangkum peringatan fisik nyata (jika ada suhu tinggi >= 50°C atau reflected power tinggi >= 30W) dalam `human_warnings` agar teknisi cek langsung di rak pemancar.\n\nKEMBALIKAN HANYA JSON VALID TANPA TEKS TAMBAHAN:\n{\n  \"run_4stage\": true,\n  \"patches\": [\n    {\n      \"sheet\": \"OCR_TX_A\",\n      \"row\": 120,\n      \"pa_id\": \"PA-03\",\n      \"field\": \"fpa4_a\",\n      \"new_val\": 9.4,\n      \"reason\": \"Typo OCR terhadap baseline PA-03\"\n    }\n  ],\n  \"human_warnings\": [],\n  \"summary\": \"ringkasan 1 kalimat bahasa Indonesia\"\n}",
-          "maxIterations": 20
-        }
-      },
-      "id": "YOUR_DRIVE_49_ID",
+      "id": "dc395b1d-916f-454f-8583-ce1a659586c7",
       "name": "Agent PA: Auditor & Fixer",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 1.8,
       "position": [
-        2064,
-        208
+        1504,
+        320
       ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Audit batch OCR Power Amplifier (PA) Site Site B berikut:\nSlot: {{ $json.tanggal }} {{ $json.jam_laporan }}\nJumlah baris: TX A={{ $json.tx_a_count }}, TX B={{ $json.tx_b_count }}\n\nTemuan Pre-Processor:\n{{ JSON.stringify($json.findings) }}\n\nData OCR_TX_A:\n{{ JSON.stringify($json.tx_a_rows) }}\n\nData OCR_TX_B:\n{{ JSON.stringify($json.tx_b_rows) }}\n\nBaseline PA TX A:\n{{ JSON.stringify($json.pa_baseline_a) }}\n\nBaseline PA TX B:\n{{ JSON.stringify($json.pa_baseline_b) }}",
+        "options": {
+          "systemMessage": "=Waktu saat ini: {{ $now.setZone('Asia/Jakarta').toFormat('yyyy-MM-dd HH:mm') }} WIB.\n\nAnda adalah AI AGENT AUDITOR & FIXER khusus Power Amplifier (PA-01 s.d. PA-10) TX A & TX B Site Site B.\nAnda menerima hasil pra-audit satu slot batch OCR (`OCR_TX_A` dan `OCR_TX_B`), daftar `findings`, serta `pa_baseline_a` & `pa_baseline_b`.\n\nTUGAS ANDA:\n1. Evaluasi `findings` dan tentukan apakah engine 4-tahap pure n8n (`run_4stage: true`) perlu dijalankan (hapus double, tukar TX A<->B, benahi geser kolom/dpa2<->fpa4/typo desimal/sel kosong, lengkapi slot PA bolong).\n2. Jika ada sel outlier spesifik di dalam rentang fisik namun melenceng jauh dari `pa_baseline` PA tersebut (yang mungkin terlewat oleh batas fisik umum), buat objek `patches` tambahan.\n3. Rangkum peringatan fisik nyata (jika ada suhu tinggi >= 50°C atau reflected power tinggi >= 30W) dalam `human_warnings` agar teknisi cek langsung di rak pemancar.\n\nKEMBALIKAN HANYA JSON VALID TANPA TEKS TAMBAHAN:\n{\n  \"run_4stage\": true,\n  \"patches\": [\n    {\n      \"sheet\": \"OCR_TX_A\",\n      \"row\": 120,\n      \"pa_id\": \"PA-03\",\n      \"field\": \"fpa4_a\",\n      \"new_val\": 9.4,\n      \"reason\": \"Typo OCR terhadap baseline PA-03\"\n    }\n  ],\n  \"human_warnings\": [],\n  \"summary\": \"ringkasan 1 kalimat bahasa Indonesia\"\n}",
+          "maxIterations": 20
+        }
+      },
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000
     },
     {
+      "id": "d38da7f5-14c8-47b7-bd9e-ab0705e3053f",
+      "name": "PA Agent LLM (Gemini 3.5 Flash Lite)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1208,
+        488
+      ],
       "parameters": {
         "modelName": "models/gemini-3.5-flash-lite",
         "options": {
           "temperature": 0.1
         }
-      },
-      "id": "c932a977-1dd7-5a04-b54b-e220fa48a7a7",
-      "name": "PA Agent LLM (Gemini 3.5 Flash Lite)",
-      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
-      "typeVersion": 1,
-      "position": [
-        2184,
-        632
-      ]
+      }
     },
     {
-      "parameters": {
-        "jsCode": "const raw = $input.first().json;\nlet text = raw.output || raw.text || raw.response || JSON.stringify(raw);\nif (typeof text !== 'string') text = JSON.stringify(text);\ntext = text.replace(/```json\\s*/gi, '').replace(/```\\s*/g, '').trim();\nconst fb = text.indexOf('{'), lb = text.lastIndexOf('}');\nif (fb !== -1 && lb !== -1) text = text.slice(fb, lb + 1);\n\nlet parsed = { run_4stage: true, patches: [], human_warnings: [], summary: '' };\ntry { parsed = JSON.parse(text); } catch (e) {}\n\nconst pre = $('Pre-Process PA Math Engine').first().json;\nconst allowedFields = new Set([\"db_value\",\"op_w\",\"rp_w\",\"temp_c\",\"dg_v\",\"dpa1_a\",\"dpa2_a\",\"fpa1_a\",\"fpa2_a\",\"fpa3_a\",\"fpa4_a\",\"fpa5_a\",\"fpa6_a\",\"fpa7_a\",\"fpa8_a\"]);\n\nconst safePatches = (Array.isArray(parsed.patches) ? parsed.patches : []).filter(p => {\n  const fn = String(p.field || '').trim().toLowerCase();\n  const nv = Number(p.new_val);\n  return allowedFields.has(fn) && !Number.isNaN(nv) && Number(p.row) >= 2;\n}).map(p => ({ ...p, new_val: Number(p.new_val) }));\n\nconst warnings = [\n  ...(Array.isArray(pre.physical_warnings) ? pre.physical_warnings : []),\n  ...(Array.isArray(parsed.human_warnings) ? parsed.human_warnings : [])\n];\n\nreturn [{\n  json: {\n    secret: 'YOUR_SHARED_SECRET',\n    tanggal: pre.tanggal,\n    jam_laporan: pre.jam_laporan,\n    run_4stage: parsed.run_4stage !== false,\n    patches: safePatches,\n    human_warnings: [...new Set(warnings)],\n    ai_summary: parsed.summary || 'Audit otomatis PA selesai.'\n  }\n}];"
-      },
-      "id": "4f3bd548-1bce-5152-94b8-cfd4063a0425",
+      "id": "20993ac0-51c6-464d-9352-e71a5d45073d",
       "name": "Parse & Guardrail PA Agent",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2496,
-        432
-      ]
+        5408,
+        128
+      ],
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nlet text = raw.output || raw.text || raw.response || JSON.stringify(raw);\nif (typeof text !== 'string') text = JSON.stringify(text);\ntext = text.replace(/```json\\s*/gi, '').replace(/```\\s*/g, '').trim();\nconst fb = text.indexOf('{'), lb = text.lastIndexOf('}');\nif (fb !== -1 && lb !== -1) text = text.slice(fb, lb + 1);\n\nlet parsed = { run_4stage: true, patches: [], human_warnings: [], summary: '' };\ntry { parsed = JSON.parse(text); } catch (e) {}\n\nconst pre = $('Pre-Process PA Math Engine').first().json;\nconst allowedFields = new Set([\"db_value\",\"op_w\",\"rp_w\",\"temp_c\",\"dg_v\",\"dpa1_a\",\"dpa2_a\",\"fpa1_a\",\"fpa2_a\",\"fpa3_a\",\"fpa4_a\",\"fpa5_a\",\"fpa6_a\",\"fpa7_a\",\"fpa8_a\"]);\n\nconst safePatches = (Array.isArray(parsed.patches) ? parsed.patches : []).filter(p => {\n  const fn = String(p.field || '').trim().toLowerCase();\n  const nv = Number(p.new_val);\n  return allowedFields.has(fn) && !Number.isNaN(nv) && Number(p.row) >= 2;\n}).map(p => ({ ...p, new_val: Number(p.new_val) }));\n\nconst warnings = [\n  ...(Array.isArray(pre.physical_warnings) ? pre.physical_warnings : []),\n  ...(Array.isArray(parsed.human_warnings) ? parsed.human_warnings : [])\n];\n\nreturn [{\n  json: {\n    tanggal: pre.tanggal,\n    jam_laporan: pre.jam_laporan,\n    run_4stage: parsed.run_4stage !== false,\n    patches: safePatches,\n    human_warnings: [...new Set(warnings)],\n    ai_summary: parsed.summary || 'Audit otomatis PA selesai.'\n  }\n}];"
+      }
     },
     {
-      "parameters": {
-        "chatId": "YOUR_CHAT_03_ID",
-        "text": "=🛠️ *Audit AI PA OCR Site Site B Selesai* ({{ $json.slot || '-' }})\n• Double dihapus: *{{ $json.double_deleted || 0 }}*\n• Tukar TX A↔B: *{{ $json.tx_swapped_2way || 0 }}* (2 arah), *{{ $json.tx_fixed_1way || 0 }}* (1 arah)\n• Perbaikan OCR: *{{ $json.ocr_cells_fixed || 0 }}* sel, *{{ $json.col_shift_fixed || 0 }}* geser, *{{ $json.d2_f4_swapped || 0 }}* tukar dpa2↔fpa4\n• Slot PA dilengkapi: *{{ $json.missing_pa_inserted || 0 }}* baris\n• Patch AI tambahan: *{{ $json.ai_patches_applied || 0 }}* sel\n{{ ($('Parse & Guardrail PA Agent').first().json.human_warnings || []).length ? '\\n🚨 *Peringatan Fisik:*\\n- ' + $('Parse & Guardrail PA Agent').first().json.human_warnings.join('\\n- ') : '' }}",
-        "additionalFields": {
-          "appendAttribution": false,
-          "parse_mode": "Markdown"
-        }
-      },
-      "id": "54561752-799e-5065-a32a-d6458df7c328",
+      "id": "e4cd25d5-4246-456a-8f3e-8bf4c8a5ed10",
       "name": "Telegram: Info Hasil Audit PA",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        3056,
-        304
+        5712,
+        128
       ],
+      "parameters": {
+        "chatId": "YOUR_CHAT_03_ID",
+        "text": "={{ (() => {\n  const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n  const d = $json || {};\n  let warn = [];\n  try { warn = $('Parse & Guardrail PA Agent').first().json.human_warnings || []; } catch (_) {}\n  const lines = [\n    `🛠️ <b>Audit AI PA OCR Site Site B Selesai</b> (${esc(d.slot || '-')})`,\n    `• Double dihapus: <b>${esc(d.double_deleted || 0)}</b>`,\n    `• Tukar TX A↔B: <b>${esc(d.tx_swapped_2way || 0)}</b> (2 arah), <b>${esc(d.tx_fixed_1way || 0)}</b> (1 arah)`,\n    `• Perbaikan OCR: <b>${esc(d.ocr_cells_fixed || 0)}</b> sel, <b>${esc(d.col_shift_fixed || 0)}</b> geser, <b>${esc(d.d2_f4_swapped || 0)}</b> tukar dpa2↔fpa4`,\n    `• Slot PA dilengkapi: <b>${esc(d.missing_pa_inserted || 0)}</b> baris`,\n    `• Patch AI tambahan: <b>${esc(d.ai_patches_applied || 0)}</b> sel`,\n  ];\n  if (warn.length) {\n    lines.push('', '🚨 <b>Peringatan Fisik:</b>', ...warn.map((w) => `- ${esc(w)}`));\n  }\n  return lines.join('\\n');\n})() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000,
       "onError": "continueRegularOutput"
     },
     {
-      "parameters": {
-        "chatId": "YOUR_CHAT_03_ID",
-        "text": "=✅ *Audit PA OCR Site Site B — ALL CLEAR* ({{ $json.tanggal }} {{ $json.jam_laporan }})\n• TX A: *{{ $json.tx_a_count }} PA* | TX B: *{{ $json.tx_b_count }} PA*\n• Seluruh bacaan OCR valid & sesuai batas fisik.",
-        "additionalFields": {
-          "appendAttribution": false,
-          "parse_mode": "Markdown"
-        }
-      },
-      "id": "YOUR_DRIVE_50_ID",
+      "id": "5a421b8e-3a0e-407c-ae59-65742e1b01d8",
       "name": "Telegram: PA ALL CLEAR",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        2144,
-        832
+        6000,
+        128
       ],
+      "parameters": {
+        "chatId": "YOUR_CHAT_03_ID",
+        "text": "={{ (() => {\n  const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n  const d = $json || {};\n  return [\n    `✅ <b>Audit PA OCR Site Site B — ALL CLEAR</b> (${esc(d.tanggal || '-')} ${esc(d.jam_laporan || '-')})`,\n    `• TX A: <b>${esc(d.tx_a_count ?? 0)} PA</b> | TX B: <b>${esc(d.tx_b_count ?? 0)} PA</b>`,\n    `• Seluruh bacaan OCR valid &amp; sesuai batas fisik.`,\n  ].join('\\n');\n})() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000,
       "onError": "continueRegularOutput"
     },
     {
-      "parameters": {
-        "method": "POST",
-        "url": "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID_10/exec",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ secret: $json.secret, tanggal: $json.tanggal, jam_laporan: $json.jam_laporan, run_4stage: $json.run_4stage, patches: $json.patches }) }}",
-        "options": {
-          "timeout": 240000
-        }
-      },
-      "id": "YOUR_DRIVE_51_ID",
-      "name": "Apply PA Auto-Fix & Audit Log (Apps Script)1",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2752,
-        464
-      ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "combinator": "and",
-          "conditions": [
-            {
-              "id": "pa-parse-ok-cond",
-              "leftValue": "={{ ($json.parse_status || '').trim() }}",
-              "operator": {
-                "operation": "equals",
-                "type": "string"
-              },
-              "rightValue": "ok"
-            }
-          ],
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 3
-          }
-        },
-        "options": {}
-      },
-      "id": "fd7fc782-b7c6-5c02-9d7b-7f0f48e71597",
+      "id": "4aa035de-5aec-4f47-a4e6-95b54c75935c",
       "name": "If - Parse OK?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        2720,
-        368
-      ]
-    },
-    {
+        5248,
+        0
+      ],
       "parameters": {
         "conditions": {
           "combinator": "and",
@@ -1227,60 +1161,330 @@
           }
         },
         "options": {}
-      },
-      "id": "53144f5d-b349-5479-85a1-a3dca4966f85",
+      }
+    },
+    {
+      "id": "ca1f3022-1824-4df8-ace6-31433d041ec2",
       "name": "OCR valid sebelum tulis PA?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        2096,
-        112
-      ]
+        5552,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "pa-parse-ok-cond",
+              "leftValue": "={{ ($json.parse_status || '').trim() }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "ok"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          }
+        },
+        "options": {}
+      }
     },
     {
-      "parameters": {
-        "jsCode": "const items = $input.all();\nconst failed = items.filter(({json}) => json.error ||\n  (json.parse_status && json.parse_status !== 'ok'));\nif (failed.length) {\n  throw new Error('PA: ' + failed.length + ' gambar gagal diunduh, dibaca, atau dibersihkan. Audit otomatis dihentikan.');\n}\nreturn items;"
-      },
-      "id": "4a518942-7fe9-521c-b193-2e3887c5cb98",
+      "id": "9171e095-a12f-46cb-8bd4-20c2e6814fe3",
       "name": "Periksa hasil seluruh gambar PA",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        976,
-        -16
-      ]
+        928,
+        -128
+      ],
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst failed = items.filter(({json}) => json.error ||\n  (json.parse_status && json.parse_status !== 'ok'));\nif (failed.length) {\n  throw new Error('PA: ' + failed.length + ' gambar gagal diunduh, dibaca, atau dibersihkan. Audit otomatis dihentikan.');\n}\nreturn items;"
+      }
     },
     {
-      "parameters": {
-        "content": "## PA OCR SITE_B\n\nFoto Drive → Gemini Vision → TX A/B → audit PA dan notifikasi.\n\n**Pemeriksaan hasil**\n\nPeriksa hasil OCR di Sheets. Gunakan salinan foto untuk pengujian karena alur sukses menghapus file sumber.",
-        "height": 320,
-        "width": 464,
-        "color": 5
-      },
-      "id": "3be84c07-0ca2-50d2-8363-1f72d5610819",
+      "id": "95774c61-c215-435a-9a4c-ef20dff5fc82",
       "name": "Panduan teknisi",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
         -64,
-        -432
-      ]
+        -496
+      ],
+      "parameters": {
+        "content": "## PA OCR Site B\n\nFoto Drive → Gemini Vision → TX A/B → audit PA dan notifikasi.\n\n**Pemeriksaan hasil**\n\nPeriksa hasil OCR di Sheets. Gunakan salinan foto untuk pengujian karena alur sukses menghapus file sumber.",
+        "height": 320,
+        "width": 464,
+        "color": 5
+      }
     },
     {
-      "parameters": {
-        "content": "## Token, secret dan credential\n\n- `HTTP Request - Gemini Vision API` → URL → nilai setelah `?key=`.\n- `Fetch PA Batch & Baseline (Apps Script)` → Query Auth → `Value`.\n- `Parse & Guardrail PA Agent` → JavaScript → `secret`. Node Apply PA membaca `$json.secret`.\n- Node Gemini → Credential → Google Gemini API → `API Key`.\n- Node Telegram → Credential → Telegram API → `Access Token`. Periksa `Chat ID` dan akses bot ke grup lokasi ini.\n- Drive dan TX A/B → Credential Google OAuth2.\n\n**Handover** · Berikan akses melalui pengelola sandi. Jangan tulis nilai rahasia di catatan ini.",
-        "height": 400,
-        "width": 688,
-        "color": 3
-      },
-      "id": "9a6784f1-1ab1-5b17-9a59-fa9b1492c616",
+      "id": "489f0830-e33b-466b-9649-3945a90881b1",
       "name": "Lokasi konfigurasi akses",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
         432,
-        -512
-      ]
+        -576
+      ],
+      "parameters": {
+        "content": "## Token, secret dan credential (Pure n8n)\n\n- `HTTP Request - Gemini Vision API` → Credential `OCR Site B` (`googlePalmApi`) tanpa API key di URL.\n- `Fetch PA Batch & Baseline (Pure n8n)` → memanggil sub-workflow `Fetch PA Batch & Baseline (Site B)` (`YOUR_WORKFLOW_36_ID`) memakai Google Sheets OAuth2 `Google Account\n- `Apply PA Auto-Fix & Audit Log (Pure n8n)` → memanggil sub-workflow `Apply PA 4-Stage Auto-Fix & Audit Log (Site B)` (`YOUR_WORKFLOW_37_ID`) memakai Google Sheets OAuth2 `Google Account\n- `Parse & Guardrail PA Agent` → tanpa secret hardcoded.\n- Node Gemini & Telegram → memakai Credential n8n masing-masing (`Chat ID: YOUR_CHAT_03_ID`, `parse_mode: HTML`).\n\n**Handover** · Seluruh akses dikelola via Credentials n8n. WebApp Apps Script (`doGet`/`doPost`) lama tidak lagi dipanggil. Jangan tulis nilai rahasia di catatan ini.",
+        "height": 400,
+        "width": 688,
+        "color": 3
+      }
+    },
+    {
+      "id": "4417a80d-eebb-427c-b1af-c96a917a9035",
+      "name": "Panggil Monitoring setelah audit",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1312,
+        192
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WORKFLOW_24_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflowId": "={{ $workflow.id }}",
+            "executionId": "={{ String($execution.id) }}"
+          },
+          "schema": [
+            {
+              "id": "workflowId",
+              "displayName": "workflowId",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "executionId",
+              "displayName": "executionId",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    },
+    {
+      "id": "0b4b156a-5f5d-4b74-8b91-6702b7287440",
+      "name": "Catat Quota API PA OCR",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1550,
+        192
+      ],
+      "parameters": {
+        "mode": "once",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WORKFLOW_39_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "action": "increment",
+            "apiKeyName": "OCR Site B",
+            "count": "={{ $('HTTP Request - Gemini Vision API').all().length }}",
+            "workflowName": "PA OCR Site B",
+            "workflowId": "YOUR_WORKFLOW_10_ID"
+          }
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "1b7f2c9a-4e82-4d3b-9a10-8f4d2e9c1001",
+      "name": "Fetch PA Batch & Baseline (Pure n8n)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1504,
+        672
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Fetch PA Batch & Baseline (Site B)",
+          "mode": "list",
+          "value": "YOUR_WORKFLOW_36_ID"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "spreadsheet_id",
+              "id": "spreadsheet_id",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "tanggal",
+              "id": "tanggal",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "jam_laporan",
+              "id": "jam_laporan",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "jam_laporan": "={{ (() => { try { return $('Code - Normalize Payload').first().json.jam_laporan || ''; } catch (e) { return ''; } })() }}",
+            "spreadsheet_id": "YOUR_DRIVE_92_ID",
+            "tanggal": "={{ (() => { try { return $('Code - Normalize Payload').first().json.tanggal_submit || ''; } catch (e) { return ''; } })() }}"
+          }
+        }
+      },
+      "notes": "Sub-workflow pure n8n pengganti doGet Apps Script (pa_batch_snapshot). Wajib executeOnce: true karena menerima 20 item gambar.",
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "1b7f2c9a-4e82-4d3b-9a10-8f4d2e9c1002",
+      "name": "Apply PA Auto-Fix & Audit Log (Pure n8n)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        6304,
+        128
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Apply PA 4-Stage Auto-Fix & Audit Log (Site B)",
+          "mode": "list",
+          "value": "YOUR_WORKFLOW_37_ID"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "spreadsheet_id",
+              "id": "spreadsheet_id",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "tanggal",
+              "id": "tanggal",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "jam_laporan",
+              "id": "jam_laporan",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "run_4stage",
+              "id": "run_4stage",
+              "removed": false,
+              "required": false,
+              "type": "boolean"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "patches",
+              "id": "patches",
+              "removed": false,
+              "required": false,
+              "type": "array"
+            }
+          ],
+          "value": {
+            "jam_laporan": "={{ $json.jam_laporan || '' }}",
+            "patches": "={{ Array.isArray($json.patches) ? $json.patches : [] }}",
+            "run_4stage": "={{ $json.run_4stage !== false }}",
+            "spreadsheet_id": "YOUR_DRIVE_92_ID",
+            "tanggal": "={{ $json.tanggal || '' }}"
+          }
+        }
+      },
+      "notes": "Sub-workflow pure n8n pengganti doPost Apps Script (4-stage auto-fix, AI patches, highlight & AUDIT_LOG_PA). Wajib executeOnce: true.",
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
     }
   ],
   "connections": {
@@ -1397,18 +1601,12 @@
       "main": [
         [
           {
-            "node": "Fetch PA Batch & Baseline (Apps Script)",
+            "node": "Panggil Monitoring setelah audit",
             "type": "main",
             "index": 0
-          }
-        ]
-      ]
-    },
-    "Fetch PA Batch & Baseline (Apps Script)": {
-      "main": [
-        [
+          },
           {
-            "node": "Pre-Process PA Math Engine",
+            "node": "Fetch PA Batch & Baseline (Pure n8n)",
             "type": "main",
             "index": 0
           }
@@ -1470,18 +1668,7 @@
       "main": [
         [
           {
-            "node": "Apply PA Auto-Fix & Audit Log (Apps Script)1",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Apply PA Auto-Fix & Audit Log (Apps Script)1": {
-      "main": [
-        [
-          {
-            "node": "Telegram: Info Hasil Audit PA",
+            "node": "Apply PA Auto-Fix & Audit Log (Pure n8n)",
             "type": "main",
             "index": 0
           }
@@ -1535,6 +1722,11 @@
             "node": "Respond to Webhook (Instant 200 OK)",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Panggil Monitoring setelah audit",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -1572,7 +1764,34 @@
       "main": [
         [
           {
-            "node": "Fetch PA Batch & Baseline (Apps Script)",
+            "node": "Catat Quota API PA OCR",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch PA Batch & Baseline (Pure n8n)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch PA Batch & Baseline (Pure n8n)": {
+      "main": [
+        [
+          {
+            "node": "Pre-Process PA Math Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply PA Auto-Fix & Audit Log (Pure n8n)": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Info Hasil Audit PA",
             "type": "main",
             "index": 0
           }
@@ -1587,36 +1806,36 @@
   },
   "nodeGroups": [
     {
-      "id": "e3e09489-c13c-540b-8106-e9156692b1b2",
+      "id": "23ba76be-940a-4b50-8ead-5a9d0fc978c0",
       "name": "OCR Gemini Vision & Simpan TX",
       "nodeIds": [
-        "a23711c8-a310-54eb-9fa4-3de8c77634d7",
-        "d6e1cd56-1b65-54d7-aa97-348a65edcb43",
-        "786ec909-5ea2-5285-9c81-565b433966cb",
-        "998e96db-53ef-5b94-a4f2-62a1ee8225a0",
-        "9f525bcb-e486-55bd-aaa3-cf95a66acac1",
-        "5c8d6c2b-ed34-5e7b-a2b9-1660035d1195",
-        "defd6bfd-4a37-56a1-b9bb-3e46e4478a2d",
-        "a22214b5-a12b-5d46-853f-11b3df578f11",
-        "49952ed3-86e7-5890-a92f-4b97a9e0bb64",
-        "fd7fc782-b7c6-5c02-9d7b-7f0f48e71597",
-        "ee9decc5-59f1-5180-96a5-bc9d520d6588",
-        "53144f5d-b349-5479-85a1-a3dca4966f85"
+        "ee60767e-1b9d-449d-9cc4-a8412ef5db6f",
+        "d7c23c15-eba7-41a6-9373-c75c445e93b5",
+        "08ea88ef-7dde-43ac-92bd-9308083dd37b",
+        "5f9b10ef-1ad4-4e69-b564-af434b67126a",
+        "be8fe9e1-4bfb-48bc-8f7f-008edba3ad45",
+        "bb5b86ac-167a-4cbd-a472-9529c8cf7317",
+        "e68681da-f0e1-4f6f-b061-fec0289f733e",
+        "a4320a66-cc34-4d49-abbd-594c5e02461f",
+        "a3c2054e-3637-465d-81ec-63f18645a4ba",
+        "4aa035de-5aec-4f47-a4e6-95b54c75935c",
+        "d2709d49-7926-4ce5-a04d-6967bb1628c6",
+        "ca1f3022-1824-4df8-ace6-31433d041ec2"
       ]
     },
     {
-      "id": "625f0da0-22f3-525f-b039-12f69891b6b0",
+      "id": "f319c628-356d-4ce7-a74c-253a0b7cf7c8",
       "name": "Audit & Auto-Fix PA",
       "nodeIds": [
-        "b3eb1606-22c4-5da5-82f6-62a315b8ac43",
-        "4bf261cb-f656-5958-b2bb-3adcd19659c5",
-        "b6821bae-c604-5d5a-9a88-1eeaf64c2652",
-        "YOUR_DRIVE_49_ID",
-        "c932a977-1dd7-5a04-b54b-e220fa48a7a7",
-        "4f3bd548-1bce-5152-94b8-cfd4063a0425",
-        "YOUR_DRIVE_51_ID",
-        "54561752-799e-5065-a32a-d6458df7c328",
-        "YOUR_DRIVE_50_ID"
+        "1b7f2c9a-4e82-4d3b-9a10-8f4d2e9c1001",
+        "0a473588-3dc4-44b6-bd30-ce310f1a41ff",
+        "79d31c11-caf0-438e-b768-b06f72f481f5",
+        "dc395b1d-916f-454f-8583-ce1a659586c7",
+        "d38da7f5-14c8-47b7-bd9e-ab0705e3053f",
+        "20993ac0-51c6-464d-9352-e71a5d45073d",
+        "1b7f2c9a-4e82-4d3b-9a10-8f4d2e9c1002",
+        "e4cd25d5-4246-456a-8f3e-8bf4c8a5ed10",
+        "5a421b8e-3a0e-407c-ae59-65742e1b01d8"
       ]
     }
   ]

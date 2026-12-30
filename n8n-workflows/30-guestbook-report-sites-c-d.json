@@ -1,0 +1,909 @@
+{
+  "name": "Guestbook Report (Sites C-D)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "8dd3b4cf-c8a8-4b2c-8ca9-e2b1e2fd1e74",
+      "name": "Cek Buku Tamu Tiap 5 Menit",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "0b2c9327-82d7-4a9c-bb96-67a354adecac",
+      "name": "Get Pointer Buku Tamu",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_TABLE_05_ID",
+          "cachedResultName": "Site C Site D PDF Report Pointers"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "profileKey",
+              "keyValue": "buku_tamu_bks_hbl"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "fd4a64a6-d859-438c-8593-eefa7053c16f",
+      "name": "Read Data_Mentah Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        192
+      ],
+      "parameters": {
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/YOUR_DRIVE_88_ID/values/Data_Mentah!A:AY?valueRenderOption=FORMATTED_VALUE",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "f7dfc52a-7b0e-4eb9-84d3-d3495a2e0b66",
+      "name": "Evaluate Incremental Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        192
+      ],
+      "parameters": {
+        "jsCode": "const PROFILE_KEY = 'buku_tamu_bks_hbl';\nconst SPREADSHEET_ID = 'YOUR_DRIVE_88_ID';\nconst REPORT_START_ROW = 3;\n\nconst SITES = [\n  { key: 'SiteC', keywords: ['SiteC'], label: 'SiteC', reportSheetName: 'SiteC', sheetGid: 141571759, folderId: 'YOUR_DRIVE_113_ID' },\n  { key: 'SiteD', keywords: ['SiteD'], label: 'SiteD', reportSheetName: 'SiteD', sheetGid: 1860944631, folderId: 'YOUR_DRIVE_100_ID' },\n];\n\nconst pointerRow = $('Get Pointer Buku Tamu').first()?.json || {};\nconst lockStatus = String(pointerRow.lastStatus || '').trim().toUpperCase();\nconst updatedMs = pointerRow.updatedAt ? Date.parse(pointerRow.updatedAt) : NaN;\nif (lockStatus === 'PROCESSING' && !Number.isNaN(updatedMs) && (Date.now() - updatedMs) < 120000) {\n  return [];\n}\n\nconst allValues = $('Read Data_Mentah Rows').first()?.json?.values || [];\nconst lastRow = allValues.length;\n\nif (lastRow <= 1) return [];\n\n// First run: initialize pointer to current last row (do not backfill historical rows)\nconst rawPtr = pointerRow.lastProcessedRow;\nif (rawPtr === undefined || rawPtr === null || String(rawPtr).trim() === '' || Number.isNaN(Number(rawPtr))) {\n  return [{\n    json: {\n      action: 'INIT_POINTER',\n      profileKey: PROFILE_KEY,\n      spreadsheetId: SPREADSHEET_ID,\n      previousLastProcessedRow: 0,\n      newLastProcessedRow: lastRow,\n      lastSite: '',\n      lastPdfFileName: '',\n      lastPdfUrl: '',\n      lastStatus: 'INITIALIZED',\n      lastMessage: 'Baseline awal diinisialisasi otomatis ke Row ' + lastRow,\n    },\n  }];\n}\n\nconst lastProcessedRow = Math.max(1, parseInt(rawPtr, 10));\nif (lastRow <= lastProcessedRow) return [];\n\nconst jobsBySite = {};\nconst siteOrder = [];\nlet advancedRow = lastProcessedRow;\nlet skippedNonBukuTamu = 0;\nlet stoppedReason = '';\n\nfor (let currentRow = lastProcessedRow + 1; currentRow <= lastRow; currentRow++) {\n  const row = allValues[currentRow - 1] || [];\n  const siteRaw = String(row[1] ?? '').trim();\n  const siteLower = siteRaw.toLowerCase();\n  const tanggalKunjungan = String(row[10] ?? '').trim(); // Col K\n\n  const hasBukuTamuOther = [11, 12, 13].some((i) => String(row[i] ?? '').trim() !== '');\n  const hasCleaningMarker = [2, 3, 4, 5, 6, 7, 8, 9].some((i) => String(row[i] ?? '').trim() !== '');\n  const hasGensetMarker = String(row[50] ?? '').trim() !== ''; // Col AY\n\n  // Rule 1: completely empty row\n  if (!siteLower && !tanggalKunjungan) {\n    advancedRow = currentRow;\n    continue;\n  }\n\n  // Rule 2: Cleaning or Genset row (not Buku Tamu)\n  if (!tanggalKunjungan && !hasBukuTamuOther && (hasCleaningMarker || hasGensetMarker)) {\n    skippedNonBukuTamu++;\n    advancedRow = currentRow;\n    continue;\n  }\n\n  // Rule 3: Site filled, Tanggal Kunjungan (Col K) empty -> wait for complete entry\n  if (siteLower && !tanggalKunjungan) {\n    stoppedReason = 'Row ' + currentRow + ': Site terisi (' + siteRaw + '), Tanggal Kunjungan (Col K) kosong. Menunggu pengisian lengkap.';\n    break;\n  }\n\n  // Rule 4: Site empty\n  if (!siteLower) {\n    advancedRow = currentRow;\n    continue;\n  }\n\n  // Rule 5: Match configured site\n  const site = SITES.find((s) => s.keywords.some((k) => siteLower.includes(k)));\n  if (!site) {\n    advancedRow = currentRow;\n    continue;\n  }\n\n  // Rule 6: Valid Buku Tamu row -> deduplicate per site in this run\n  if (!jobsBySite[site.key]) {\n    jobsBySite[site.key] = { site, firstRow: currentRow, latestRow: currentRow, rowCount: 1 };\n    siteOrder.push(site.key);\n  } else {\n    jobsBySite[site.key].latestRow = currentRow;\n    jobsBySite[site.key].rowCount++;\n  }\n  advancedRow = currentRow;\n}\n\nconst nowJkt = $now.setZone('Asia/Jakarta');\nconst strTanggal = nowJkt.toFormat('dd-MM-yyyy');\nconst strJam = nowJkt.toFormat('HH.mm');\n\nif (siteOrder.length > 0) {\n  return siteOrder.map((key) => {\n    const j = jobsBySite[key];\n    return {\n      json: {\n        action: 'EXPORT_PDF',\n        profileKey: PROFILE_KEY,\n        spreadsheetId: SPREADSHEET_ID,\n        reportSheetName: j.site.reportSheetName,\n        sheetGid: j.site.sheetGid,\n        reportStartRow: REPORT_START_ROW,\n        folderId: j.site.folderId,\n        fileName: 'Laporan Buku Tamu ' + j.site.label + ' ' + strTanggal + ' ' + strJam + '.pdf',\n        siteLabel: j.site.label,\n        rowNumber: j.firstRow,\n        latestSiteRow: j.latestRow,\n        rowCount: j.rowCount,\n        previousLastProcessedRow: lastProcessedRow,\n        targetLastProcessedRow: advancedRow,\n        stoppedReason,\n        skippedNonBukuTamu,\n      },\n    };\n  });\n}\n\nif (advancedRow > lastProcessedRow) {\n  return [{\n    json: {\n      action: 'ADVANCE_ONLY',\n      profileKey: PROFILE_KEY,\n      spreadsheetId: SPREADSHEET_ID,\n      previousLastProcessedRow: lastProcessedRow,\n      newLastProcessedRow: advancedRow,\n      lastSite: String(pointerRow.lastSite || ''),\n      lastPdfFileName: String(pointerRow.lastPdfFileName || ''),\n      lastPdfUrl: String(pointerRow.lastPdfUrl || ''),\n      lastStatus: stoppedReason ? 'WAITING_INCOMPLETE_ROW' : 'OK',\n      lastMessage: stoppedReason || ('Lewati ' + (advancedRow - lastProcessedRow) + ' baris non-Buku Tamu / kosong hingga Row ' + advancedRow),\n    },\n  }];\n}\n\nif (stoppedReason) {\n  if (String(pointerRow.lastStatus || '') === 'WAITING_INCOMPLETE_ROW' && String(pointerRow.lastMessage || '') === stoppedReason) {\n    return [];\n  }\n  return [{\n    json: {\n      action: 'WAITING_ONLY',\n      profileKey: PROFILE_KEY,\n      spreadsheetId: SPREADSHEET_ID,\n      previousLastProcessedRow: lastProcessedRow,\n      newLastProcessedRow: lastProcessedRow,\n      lastSite: String(pointerRow.lastSite || ''),\n      lastPdfFileName: String(pointerRow.lastPdfFileName || ''),\n      lastPdfUrl: String(pointerRow.lastPdfUrl || ''),\n      lastStatus: 'WAITING_INCOMPLETE_ROW',\n      lastMessage: stoppedReason,\n    },\n  }];\n}\n\nreturn [];"
+      }
+    },
+    {
+      "id": "b0b96919-63c3-4cb4-92e2-694a8a5f3cac",
+      "name": "Is Export Job?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.action === 'EXPORT_PDF') }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "92aa5140-8b1c-4485-98a0-12ad766687b9",
+      "name": "Export Site Report PDF",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        96
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_WORKFLOW_32_ID",
+          "cachedResultName": "Export Sheet Tab to PDF Drive (Site C Site D)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "spreadsheetId": "={{ $json.spreadsheetId }}",
+            "reportSheetName": "={{ $json.reportSheetName }}",
+            "sheetGid": "={{ $json.sheetGid }}",
+            "reportStartRow": "={{ $json.reportStartRow }}",
+            "folderId": "={{ $json.folderId }}",
+            "fileName": "={{ $json.fileName }}",
+            "siteLabel": "={{ $json.siteLabel }}",
+            "rowNumber": "={{ $json.rowNumber }}"
+          },
+          "schema": [
+            {
+              "id": "spreadsheetId",
+              "displayName": "spreadsheetId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reportSheetName",
+              "displayName": "reportSheetName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sheetGid",
+              "displayName": "sheetGid",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reportStartRow",
+              "displayName": "reportStartRow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "folderId",
+              "displayName": "folderId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fileName",
+              "displayName": "fileName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "siteLabel",
+              "displayName": "siteLabel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "rowNumber",
+              "displayName": "rowNumber",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "761d7acc-b63b-4169-9845-ab18c1a3a085",
+      "name": "Upsert Pointer Only",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        288
+      ],
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_TABLE_05_ID",
+          "cachedResultName": "Site C Site D PDF Report Pointers"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "profileKey",
+              "keyValue": "={{ $('Evaluate Incremental Rows').item.json.profileKey }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "profileKey": "={{ $('Evaluate Incremental Rows').item.json.profileKey }}",
+            "spreadsheetId": "={{ $('Evaluate Incremental Rows').item.json.spreadsheetId }}",
+            "lastProcessedRow": "={{ $('Evaluate Incremental Rows').item.json.newLastProcessedRow }}",
+            "lastSite": "={{ $('Evaluate Incremental Rows').item.json.lastSite }}",
+            "lastPdfFileName": "={{ $('Evaluate Incremental Rows').item.json.lastPdfFileName }}",
+            "lastPdfUrl": "={{ $('Evaluate Incremental Rows').item.json.lastPdfUrl }}",
+            "lastStatus": "={{ $('Evaluate Incremental Rows').item.json.lastStatus }}",
+            "lastMessage": "={{ $('Evaluate Incremental Rows').item.json.lastMessage }}"
+          },
+          "schema": [
+            {
+              "id": "profileKey",
+              "displayName": "profileKey",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "spreadsheetId",
+              "displayName": "spreadsheetId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastProcessedRow",
+              "displayName": "lastProcessedRow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastSite",
+              "displayName": "lastSite",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastPdfFileName",
+              "displayName": "lastPdfFileName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastPdfUrl",
+              "displayName": "lastPdfUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastStatus",
+              "displayName": "lastStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastMessage",
+              "displayName": "lastMessage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e53736b3-c5e9-4f31-8e52-699d081d37a5",
+      "name": "Aggregate Export Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        96
+      ],
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;');\n\nconst results = $input.all().map((i) => i.json || {});\nconst jobs = $('Evaluate Incremental Rows').all().map((i) => i.json || {});\nconst firstJob = jobs[0] || {};\n\nconst succeeded = results.filter((r) => r.ok === true);\nconst failed = results.filter((r) => r.ok !== true);\nconst allOk = results.length > 0 && failed.length === 0;\n\nlet newLastProcessedRow = Number(firstJob.previousLastProcessedRow || 1);\nif (allOk) {\n  newLastProcessedRow = Number(firstJob.targetLastProcessedRow || newLastProcessedRow);\n} else if (failed.length > 0) {\n  const minFailedRow = Math.min(...failed.map((f) => Number(f.rowNumber || firstJob.targetLastProcessedRow || newLastProcessedRow + 1)));\n  newLastProcessedRow = Math.max(Number(firstJob.previousLastProcessedRow || 1), minFailedRow - 1);\n}\n\nconst lastSuccess = succeeded.length > 0 ? succeeded[succeeded.length - 1] : {};\nconst lastSite = succeeded.map((r) => r.siteLabel).filter(Boolean).join(', ');\nconst lastPdfFileName = lastSuccess.fileName || '';\nconst lastPdfUrl = lastSuccess.pdfUrl || '';\nconst lastStatus = allOk ? (firstJob.stoppedReason ? 'WAITING_INCOMPLETE_ROW' : 'OK') : 'ERROR';\n\nconst lastMessage = allOk\n  ? (firstJob.stoppedReason\n      ? ('Sukses ' + succeeded.length + ' PDF; ditahan di baris belum lengkap: ' + firstJob.stoppedReason)\n      : ('Sukses export ' + succeeded.length + ' PDF hingga Row ' + newLastProcessedRow))\n  : ('Gagal ' + failed.length + '/' + results.length + ': ' + failed.map((f) => f.siteLabel + ' (Row ' + f.rowNumber + '): ' + f.errorMessage).join(' | '));\n\nconst waktu = $now.setZone('Asia/Jakarta').toFormat('dd MMM yyyy HH:mm:ss') + ' WIB';\nconst successLines = [\n  '✅ BERHASIL · Buku Tamu SiteC SiteD',\n  ...succeeded.map((r) => '• ' + esc(r.siteLabel) + ' (s/d baris ' + r.lastDataRow + ') — ' + esc(r.fileName) + '\\n  ' + esc(r.pdfUrl)),\n  'Pointer · Row ' + newLastProcessedRow,\n  'Waktu · ' + waktu,\n  'Eksekusi · #' + $execution.id,\n];\nif (firstJob.stoppedReason) successLines.push('Catatan · ' + esc(firstJob.stoppedReason));\n\nconst errorLines = [\n  '❌ ERROR · Buku Tamu SiteC SiteD',\n  ...failed.map((f) => '• ' + esc(f.siteLabel) + ' (Row ' + f.rowNumber + '): ' + esc(f.errorMessage || 'Unknown error')),\n  'Pointer ditahan di · Row ' + newLastProcessedRow,\n  'Waktu · ' + waktu,\n  'Eksekusi · #' + $execution.id,\n];\n\nreturn [{\n  json: {\n    allOk,\n    profileKey: 'buku_tamu_bks_hbl',\n    spreadsheetId: firstJob.spreadsheetId || 'YOUR_DRIVE_88_ID',\n    newLastProcessedRow,\n    lastSite,\n    lastPdfFileName,\n    lastPdfUrl,\n    lastStatus,\n    lastMessage,\n    telegramSuccessText: successLines.join('\\n'),\n    telegramErrorText: errorLines.join('\\n'),\n  },\n}];"
+      }
+    },
+    {
+      "id": "8b70aff3-d832-466d-b310-798ef2b66e2b",
+      "name": "Upsert Pointer After Export",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        96
+      ],
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_TABLE_05_ID",
+          "cachedResultName": "Site C Site D PDF Report Pointers"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "profileKey",
+              "keyValue": "={{ $('Aggregate Export Results').item.json.profileKey }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "profileKey": "={{ $('Aggregate Export Results').item.json.profileKey }}",
+            "spreadsheetId": "={{ $('Aggregate Export Results').item.json.spreadsheetId }}",
+            "lastProcessedRow": "={{ $('Aggregate Export Results').item.json.newLastProcessedRow }}",
+            "lastSite": "={{ $('Aggregate Export Results').item.json.lastSite }}",
+            "lastPdfFileName": "={{ $('Aggregate Export Results').item.json.lastPdfFileName }}",
+            "lastPdfUrl": "={{ $('Aggregate Export Results').item.json.lastPdfUrl }}",
+            "lastStatus": "={{ $('Aggregate Export Results').item.json.lastStatus }}",
+            "lastMessage": "={{ $('Aggregate Export Results').item.json.lastMessage }}"
+          },
+          "schema": [
+            {
+              "id": "profileKey",
+              "displayName": "profileKey",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "spreadsheetId",
+              "displayName": "spreadsheetId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastProcessedRow",
+              "displayName": "lastProcessedRow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastSite",
+              "displayName": "lastSite",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastPdfFileName",
+              "displayName": "lastPdfFileName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastPdfUrl",
+              "displayName": "lastPdfUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastStatus",
+              "displayName": "lastStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastMessage",
+              "displayName": "lastMessage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "13cb3ea5-57c3-46d0-a7cb-fd58d0c77c49",
+      "name": "All Exports Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1792,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Aggregate Export Results').first().json.allOk === true) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "301bb3c7-0e3e-4082-a08c-1c475fb9eaab",
+      "name": "Telegram — Monitoring Sukses",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ $('Aggregate Export Results').first().json.telegramSuccessText }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "0876e180-f899-4af5-896e-5bc16c27bff6",
+      "name": "Telegram — Monitoring Error",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2016,
+        192
+      ],
+      "parameters": {
+        "chatId": "YOUR_CHAT_01_ID",
+        "text": "={{ $('Aggregate Export Results').first().json.telegramErrorText }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "523ffc34-d87b-46ec-9ffa-22e9bcd700fd",
+      "name": "Sticky Note 0cab402e",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -512,
+        -112
+      ],
+      "parameters": {
+        "content": "### Real-time Webhook (Form Submit) + Sweeper Pengaman 5 Menit\nWebhook balas 202 (<1 detik) → tunggu 12s sinkronisasi IMPORTRANGE → cek pointer Data Table & baris baru Data_Mentah.",
+        "height": 456,
+        "width": 1344,
+        "color": 5
+      }
+    },
+    {
+      "id": "08641fe0-4efd-4769-9195-99bda33f2d1f",
+      "name": "Sticky Note dea9bc39",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        864,
+        -128
+      ],
+      "parameters": {
+        "content": "### Export PDF & Notifikasi\nExport tab Site C/Site D via sub-workflow tanpa hideRows, simpan pointer aman, lalu kirim status Telegram.",
+        "height": 568,
+        "width": 1360,
+        "color": 4
+      }
+    },
+    {
+      "id": "56cd61a4-a187-4753-91e2-c720486db06c",
+      "name": "Webhook: Buku Tamu",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -448,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "YOUR_WEBHOOK_PATH_30",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "6d318842-8b9c-4c68-86e3-1f85a4020e2e",
+      "name": "Respond 202 Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -224,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, status: \"ACCEPTED\", message: \"Trigger Buku Tamu diterima; menunggu sinkronisasi IMPORTRANGE lalu export PDF.\" } }}",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "10cd3275-748d-4b79-a3e0-a5c71f8544ce",
+      "name": "Wait 12s (Sync IMPORTRANGE)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "amount": 12
+      }
+    },
+    {
+      "id": "046e2b17-6956-4a38-8fc4-5b89897ab6b6",
+      "name": "Mark Pointer Processing",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        -48
+      ],
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "cachedResultName": "Site C Site D PDF Report Pointers",
+          "mode": "list",
+          "value": "YOUR_TABLE_05_ID"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "profileKey",
+              "keyValue": "={{ $('Evaluate Incremental Rows').first().json.profileKey }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "profileKey",
+              "id": "profileKey",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "spreadsheetId",
+              "id": "spreadsheetId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "lastProcessedRow",
+              "id": "lastProcessedRow",
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "lastSite",
+              "id": "lastSite",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "lastPdfFileName",
+              "id": "lastPdfFileName",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "lastPdfUrl",
+              "id": "lastPdfUrl",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "lastStatus",
+              "id": "lastStatus",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "lastMessage",
+              "id": "lastMessage",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "lastMessage": "={{ 'Sedang export PDF (exec #' + $execution.id + ')' }}",
+            "lastPdfFileName": "",
+            "lastPdfUrl": "",
+            "lastProcessedRow": "={{ $('Evaluate Incremental Rows').first().json.previousLastProcessedRow }}",
+            "lastSite": "={{ $('Evaluate Incremental Rows').first().json.siteLabel }}",
+            "lastStatus": "PROCESSING",
+            "profileKey": "={{ $('Evaluate Incremental Rows').first().json.profileKey }}",
+            "spreadsheetId": "={{ $('Evaluate Incremental Rows').first().json.spreadsheetId }}"
+          }
+        },
+        "options": {}
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Cek Buku Tamu Tiap 5 Menit": {
+      "main": [
+        [
+          {
+            "node": "Get Pointer Buku Tamu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pointer Buku Tamu": {
+      "main": [
+        [
+          {
+            "node": "Read Data_Mentah Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Data_Mentah Rows": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Incremental Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Incremental Rows": {
+      "main": [
+        [
+          {
+            "node": "Is Export Job?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Export Job?": {
+      "main": [
+        [
+          {
+            "node": "Export Site Report PDF",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Mark Pointer Processing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert Pointer Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export Site Report PDF": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Export Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Export Results": {
+      "main": [
+        [
+          {
+            "node": "Upsert Pointer After Export",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Pointer After Export": {
+      "main": [
+        [
+          {
+            "node": "All Exports Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All Exports Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Monitoring Sukses",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram — Monitoring Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Buku Tamu": {
+      "main": [
+        [
+          {
+            "node": "Respond 202 Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond 202 Accepted": {
+      "main": [
+        [
+          {
+            "node": "Wait 12s (Sync IMPORTRANGE)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 12s (Sync IMPORTRANGE)": {
+      "main": [
+        [
+          {
+            "node": "Get Pointer Buku Tamu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta"
+  },
+  "nodeGroups": []
+}

@@ -1,0 +1,1300 @@
+{
+  "name": "Utility Bill PDF Finalizer (All Sites)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "94be4aa7-e43b-4b3a-822f-2bf672b386dd",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        720
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "file_id",
+              "type": "string"
+            },
+            {
+              "name": "source",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ba569db5-e0a3-48f2-a8e7-3890ce2fab04",
+      "name": "Read Report Metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        720
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('When Executed by Another Workflow').first().json.file_id) + '?fields=properties.title,spreadsheetUrl,sheets.properties(sheetId,title,gridProperties)' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "f9a7c43d-1ed7-4f9c-927b-e1e8bd5ceb2f",
+      "name": "Build BatchGet Ranges",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        656
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const fileId = String($('When Executed by Another Workflow').first().json.file_id || '').trim();\nif (!fileId) throw new Error('MISSING_FILE_ID');\nconst meta = $('Read Report Metadata').first().json || {};\nconst sheets = Array.isArray(meta.sheets) ? meta.sheets : [];\nconst sheetsByName = {};\nfor (const s of sheets) {\n  const p = s.properties || {};\n  if (p.title) {\n    sheetsByName[String(p.title)] = { sheetId: p.sheetId, rowCount: p.gridProperties?.rowCount || 100, columnCount: p.gridProperties?.columnCount || 16 };\n  }\n}\nif (!sheetsByName['TN'] || !sheetsByName['PERBANDINGAN'] || !sheetsByName['CONTROL']) {\n  throw new Error('INVALID_REPORT_STRUCTURE: tab TN, PERBANDINGAN, atau CONTROL tidak ditemukan.');\n}\nconst hasHitung = Boolean(sheetsByName['HITUNG']);\nconst ranges = ['CONTROL!A1:B15', 'TN!A1:P65', 'PERBANDINGAN!A1:P65'];\nif (hasHitung) ranges.push('HITUNG!A1:P70');\nconst batchGetUrl = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(fileId) + '/values:batchGet?' + ranges.map((r) => 'ranges=' + encodeURIComponent(r)).join('&') + '&valueRenderOption=FORMATTED_VALUE';\nreturn [{ json: { fileId, reportTitle: meta.properties?.title || 'PLN_FINAL_REPORT', reportUrl: meta.spreadsheetUrl || ('https://docs.google.com/spreadsheets/d/' + fileId + '/edit'), sheetsByName, hasHitung, batchGetUrl } }];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5a89c4f0-a5a7-4545-a797-5e9901fb9e07",
+      "name": "Read Report Tabs & Control",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        672,
+        576
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Build BatchGet Ranges').first().json.batchGetUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "f7691399-81e2-47eb-812c-ce9157247a6e",
+      "name": "Read Master OCR Fallback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        896,
+        512
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/YOUR_DRIVE_109_ID/values/PLN%20OCR%20Results!A:N?valueRenderOption=FORMATTED_VALUE",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "85712308-cd6e-434b-a858-3c05983ced00",
+      "name": "Build PDF Export Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        512
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const ALL_PDFS_FOLDER_ID = 'YOUR_DRIVE_85_ID';\nconst CUSTOMER_FOLDERS = {\n  'YOUR_CUSTOMER_ID_01': 'YOUR_DRIVE_97_ID',\n  'YOUR_CUSTOMER_ID_02': 'YOUR_DRIVE_102_ID',\n  'YOUR_CUSTOMER_ID_03': 'YOUR_DRIVE_108_ID',\n  'YOUR_CUSTOMER_ID_04': 'YOUR_DRIVE_94_ID',\n  'YOUR_CUSTOMER_ID_05': 'YOUR_DRIVE_94_ID',\n};\nconst rangeInfo = $('Build BatchGet Ranges').first().json;\nconst fileId = rangeInfo.fileId;\nconst reportTitle = rangeInfo.reportTitle;\nconst reportUrl = rangeInfo.reportUrl;\nconst sheetsByName = rangeInfo.sheetsByName || {};\nconst hasHitung = Boolean(rangeInfo.hasHitung);\nconst batchRes = $('Read Report Tabs & Control').first().json || {};\nconst valueRanges = Array.isArray(batchRes.valueRanges) ? batchRes.valueRanges : [];\nfunction getTabRows(tabName) {\n  const prefix = tabName.toUpperCase() + '!';\n  const qPrefix = \"'\" + tabName.toUpperCase() + \"'!\";\n  const vr = valueRanges.find((x) => { const r = String(x.range || '').toUpperCase(); return r.startsWith(prefix) || r.startsWith(qPrefix); });\n  return vr && Array.isArray(vr.values) ? vr.values : [];\n}\nconst controlRows = getTabRows('CONTROL');\nfunction ctrlCell(row1) { const r = controlRows[row1 - 1]; return r && r[1] !== undefined && r[1] !== null ? String(r[1]).trim() : ''; }\nconst customerId = ctrlCell(2);\nlet sourceFileId = ctrlCell(4);\nconst currentStatus = ctrlCell(6).toUpperCase();\nconst existingFinalPdfId = ctrlCell(9);\nlet finalPdfName = ctrlCell(10) || (reportTitle + '.pdf');\nlet folderId = ctrlCell(11) || CUSTOMER_FOLDERS[customerId] || ALL_PDFS_FOLDER_ID;\nfinalPdfName = String(finalPdfName).replace(/\\.pdf$/i, '').replace(/[\\\\/:*?\"<>|]/g, '_') + '.pdf';\nif (currentStatus === 'COMPLETED' && existingFinalPdfId) {\n  return [{ json: { alreadyFinalized: true, ok: true, status: 'ALREADY_FINALIZED', report_status: 'COMPLETED', converter: 'pdf-lib', file_id: fileId, final_pdf_id: existingFinalPdfId, pdf_url: 'https://drive.google.com/file/d/' + existingFinalPdfId + '/view', pdf_name: finalPdfName, total_pages: 0, size_bytes: 0, message: 'Laporan PLN sudah difinalisasi sebelumnya (idempotent).' } }];\n}\nif (!sourceFileId) {\n  const ocrJson = $('Read Master OCR Fallback').first().json || {};\n  const ocrRows = Array.isArray(ocrJson.values) ? ocrJson.values : [];\n  for (let i = ocrRows.length - 1; i >= 1; i--) {\n    const row = ocrRows[i] || [];\n    if (String(row[1] || '').trim() === customerId && String(row[12] || '').trim()) {\n      sourceFileId = String(row[12]).trim();\n      break;\n    }\n  }\n}\nfunction buildExportUrl(tabName, landscape) {\n  const info = sheetsByName[tabName];\n  const rows = getTabRows(tabName);\n  let footerRow = 0;\n  let instructionRow = 0;\n  for (let idx = 0; idx < rows.length; idx++) {\n    const joined = (Array.isArray(rows[idx]) ? rows[idx] : []).join(' ');\n    if (/\\bForm\\s*:\\s*FPP\\s*PLN/i.test(joined)) footerRow = idx + 1;\n    if (!instructionRow && idx >= 10 && /(\\[1\\]\\s*TEKS\\s+TETAP|Jangan ketik penjelasan|AREA INPUT)/i.test(joined)) instructionRow = idx + 1;\n  }\n  let endRow = 48;\n  if (footerRow >= 10) endRow = footerRow;\n  else if (landscape) endRow = 37;\n  else if (tabName.toUpperCase() === 'HITUNG') endRow = 56;\n  if (instructionRow > 10 && instructionRow <= endRow) endRow = instructionRow - 1;\n  const lastCol = Math.min(14, Number(info.columnCount || 14));\n  const params = {\n    format: 'pdf', size: 'A4', portrait: String(!landscape), scale: '4',\n    sheetnames: 'false', printtitle: 'false', pagenumbers: 'false', gridlines: 'false',\n    fzr: 'false', ir: 'false', ic: 'false',\n    top_margin: '0.15', bottom_margin: '0.15', left_margin: '0.20', right_margin: '0.20',\n    horizontal_alignment: 'CENTER', vertical_alignment: 'TOP',\n    gid: String(info.sheetId), r1: '0', c1: '0', r2: String(endRow), c2: String(lastCol),\n  };\n  return 'https://docs.google.com/spreadsheets/d/' + fileId + '/export?' + Object.entries(params).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');\n}\nconst baseMeta = { alreadyFinalized: false, report_file_id: fileId, report_url: reportUrl, customer_id: customerId, source_file_id: sourceFileId, final_pdf_name: finalPdfName, output_folder_id: folderId };\nconst items = [\n  { json: { ...baseMeta, order: 1, type: 'TN', sourceType: 'sheet_export', exportUrl: buildExportUrl('TN', false) } },\n  { json: { ...baseMeta, order: 2, type: 'COMPARISON', sourceType: 'sheet_export', exportUrl: buildExportUrl('PERBANDINGAN', true) } },\n];\nlet nextOrder = 3;\nif (hasHitung) {\n  items.push({ json: { ...baseMeta, order: nextOrder++, type: 'HITUNG', sourceType: 'sheet_export', exportUrl: buildExportUrl('HITUNG', false) } });\n}\nif (sourceFileId) {\n  items.push({ json: { ...baseMeta, order: nextOrder, type: 'INVOICE', sourceType: 'drive_download', sourceFileId } });\n}\nreturn items;"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "a23ebac8-17c7-4f91-89cf-d1908fd9ed12",
+      "name": "Already Finalized?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1344,
+        432
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.alreadyFinalized === true) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "f3a6052c-4abb-4914-bcc8-57f844e15784",
+      "name": "Return Already Finalized",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1568,
+        336
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": "={{ true }}"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "type": "string",
+              "value": "ALREADY_FINALIZED"
+            },
+            {
+              "id": "report_status",
+              "name": "report_status",
+              "type": "string",
+              "value": "COMPLETED"
+            },
+            {
+              "id": "converter",
+              "name": "converter",
+              "type": "string",
+              "value": "pdf-lib"
+            },
+            {
+              "id": "file_id",
+              "name": "file_id",
+              "type": "string",
+              "value": "={{ $json.file_id || '' }}"
+            },
+            {
+              "id": "final_pdf_id",
+              "name": "final_pdf_id",
+              "type": "string",
+              "value": "={{ $json.final_pdf_id || '' }}"
+            },
+            {
+              "id": "pdf_url",
+              "name": "pdf_url",
+              "type": "string",
+              "value": "={{ $json.pdf_url || '' }}"
+            },
+            {
+              "id": "pdf_name",
+              "name": "pdf_name",
+              "type": "string",
+              "value": "={{ $json.pdf_name || '' }}"
+            },
+            {
+              "id": "total_pages",
+              "name": "total_pages",
+              "type": "number",
+              "value": "={{ 0 }}"
+            },
+            {
+              "id": "size_bytes",
+              "name": "size_bytes",
+              "type": "number",
+              "value": "={{ 0 }}"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.message || 'Sudah difinalisasi sebelumnya.' }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "dbb5759e-f24d-4173-b7a0-dcd560e86c78",
+      "name": "Is Sheet Export?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1568,
+        528
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.sourceType === 'sheet_export') }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "9c585c48-e50f-4829-a62c-6965ece196cf",
+      "name": "Export Sheet PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1792,
+        432
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.exportUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "95dec76f-e4a4-4954-85e4-ef1ce5128c63",
+      "name": "Download Original Invoice PDF",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1792,
+        816
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.sourceFileId }}"
+        },
+        "options": {
+          "binaryPropertyName": "data"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c83a227b-061c-41b4-9d75-5ddf93e9bc7b",
+      "name": "Merge PDFs Stream",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2016,
+        368
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "664b0eef-4724-44de-aaf3-25635b9818d8",
+      "name": "Merge PDFs with pdf-lib",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        368
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const { PDFDocument } = require('pdf-lib');\nconst items = $input.all();\nconst plan = $('Build PDF Export Plan').all().map((i) => i.json || {});\nconst sheetJobs = plan.filter((p) => p.sourceType === 'sheet_export');\nconst driveJobs = plan.filter((p) => p.sourceType === 'drive_download');\nconst expectedJobs = [...sheetJobs, ...driveJobs];\nif (items.length < 2) throw new Error('MIN_TWO_PDF_ITEMS_REQUIRED: received ' + items.length);\nconst entries = [];\nfor (let i = 0; i < items.length; i++) {\n  const job = expectedJobs[i] || items[i].json || {};\n  const buffer = await this.helpers.getBinaryDataBuffer(i, 'data');\n  if (!buffer || buffer.length < 50 || buffer.subarray(0, 5).toString() !== '%PDF-') {\n    throw new Error('INVALID_PDF_BUFFER: ' + String(job.type || i) + ' bukan file PDF valid.');\n  }\n  entries.push({ order: Number(job.order || (i + 1)), type: String(job.type || '').toUpperCase(), buffer, job });\n}\nentries.sort((a, b) => a.order - b.order);\nconst mergedPdf = await PDFDocument.create();\nfor (const entry of entries) {\n  const sourcePdf = await PDFDocument.load(entry.buffer, { ignoreEncryption: true });\n  const indices = sourcePdf.getPageIndices();\n  if ((entry.type === 'TN' || entry.type === 'COMPARISON' || entry.type === 'HITUNG') && indices.length > 1) {\n    indices.length = 1;\n  }\n  const copiedPages = await mergedPdf.copyPages(sourcePdf, indices);\n  copiedPages.forEach((p) => mergedPdf.addPage(p));\n}\nconst mergedBytes = await mergedPdf.save();\nconst meta = entries[0].job || plan[0] || {};\nconst finalFilename = meta.final_pdf_name || 'PLN_FINAL_REPORT.pdf';\nconst binaryData = await this.helpers.prepareBinaryData(Buffer.from(mergedBytes), finalFilename, 'application/pdf');\nreturn [{ json: { file_id: meta.report_file_id, report_url: meta.report_url || '', customer_id: meta.customer_id || '', source_file_id: meta.source_file_id || '', final_pdf_name: finalFilename, output_folder_id: meta.output_folder_id, pdf_size_bytes: mergedBytes.length, total_pages: mergedPdf.getPageCount() }, binary: { data: binaryData } }];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "efe4407f-3216-4028-bbbf-0a5e8a9e49e4",
+      "name": "Upload Final Merged PDF",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2464,
+        288
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "inputDataFieldName": "data",
+        "name": "={{ $json.final_pdf_name }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.output_folder_id }}"
+        },
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "b8355405-8277-4ab6-a8bc-126568a2738e",
+      "name": "Need All-PDFs Copy?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Merge PDFs with pdf-lib').first().json.output_folder_id !== 'YOUR_DRIVE_85_ID') }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "8b781056-0f55-400c-97fb-c8962f4f0be8",
+      "name": "Copy PDF to All PDFs Folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2912,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $('Upload Final Merged PDF').first().json.id + '/copy?supportsAllDrives=true' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $('Merge PDFs with pdf-lib').first().json.final_pdf_name, parents: ['YOUR_DRIVE_85_ID'] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "335b7a1d-b727-4c82-96bc-771c816d43cb",
+      "name": "Update CONTROL Sheet Completed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2688,
+        240
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Merge PDFs with pdf-lib').first().json.file_id) + '/values/CONTROL!B6:B9?valueInputOption=USER_ENTERED' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [['COMPLETED'], [$now.setZone('Asia/Jakarta').toFormat('yyyy-MM-dd HH:mm:ss')], [true], [$('Upload Final Merged PDF').first().json.id]] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "bbc461f3-3d7a-4342-8f47-2ce77a870357",
+      "name": "Read PLN_REPORT_LOG",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2912,
+        192
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/YOUR_DRIVE_109_ID/values/PLN_REPORT_LOG!A:G?valueRenderOption=FORMATTED_VALUE",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "ea755101-788b-4743-b7e4-6e985b0433be",
+      "name": "Build Log Update Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3136,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const mergeMeta = $('Merge PDFs with pdf-lib').first().json;\nconst uploaded = $('Upload Final Merged PDF').first().json;\nconst finalPdfId = String(uploaded.id || '').trim();\nconst pdfUrl = String(uploaded.webViewLink || ('https://drive.google.com/file/d/' + finalPdfId + '/view'));\nconst reportId = String(mergeMeta.file_id || '').trim();\nconst sourceFileId = String(mergeMeta.source_file_id || '').trim();\nconst logJson = $('Read PLN_REPORT_LOG').first().json || {};\nconst rows = Array.isArray(logJson.values) ? logJson.values : [];\nlet foundRow = 0;\nfor (let i = rows.length - 1; i >= 1; i--) {\n  const row = rows[i] || [];\n  const colA = String(row[0] || '').trim();\n  const colD = String(row[3] || '');\n  if (colD.includes(reportId) && (!sourceFileId || colA === sourceFileId)) {\n    foundRow = i + 1;\n    break;\n  }\n}\nif (!foundRow) {\n  for (let i = rows.length - 1; i >= 1; i--) {\n    if (String((rows[i] || [])[3] || '').includes(reportId)) { foundRow = i + 1; break; }\n  }\n}\nconst batchUpdateBody = foundRow > 1 ? { valueInputOption: 'USER_ENTERED', data: [{ range: 'PLN_REPORT_LOG!E' + foundRow, values: [[pdfUrl]] }, { range: 'PLN_REPORT_LOG!G' + foundRow, values: [['COMPLETED']] }] } : {};\nreturn [{ json: { foundRow, batchUpdateBody, ok: true, status: 'COMPLETED', report_status: 'COMPLETED', converter: 'pdf-lib', file_id: reportId, final_pdf_id: finalPdfId, pdf_url: pdfUrl, pdf_name: mergeMeta.final_pdf_name, total_pages: mergeMeta.total_pages, size_bytes: mergeMeta.pdf_size_bytes, message: 'PLN report merged via pdf-lib and finalized directly in n8n.' } }];"
+      }
+    },
+    {
+      "id": "163e8e3d-3d57-4ffb-b6c3-3e9a512aaa7c",
+      "name": "Found Log Row?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3360,
+        192
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.foundRow > 1) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "8fdf7441-3110-4be9-82d7-10666d60f993",
+      "name": "Update PLN_REPORT_LOG",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3584,
+        128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/YOUR_DRIVE_109_ID/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Build Log Update Payload').first().json.batchUpdateBody) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "3c79ad99-bd1c-46fc-b86b-12f76f9285f8",
+      "name": "Return Finalize Success",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        4928,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": "={{ true }}"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "type": "string",
+              "value": "COMPLETED"
+            },
+            {
+              "id": "report_status",
+              "name": "report_status",
+              "type": "string",
+              "value": "COMPLETED"
+            },
+            {
+              "id": "converter",
+              "name": "converter",
+              "type": "string",
+              "value": "pdf-lib"
+            },
+            {
+              "id": "file_id",
+              "name": "file_id",
+              "type": "string",
+              "value": "={{ $('Build Log Update Payload').first().json.file_id }}"
+            },
+            {
+              "id": "final_pdf_id",
+              "name": "final_pdf_id",
+              "type": "string",
+              "value": "={{ $('Build Log Update Payload').first().json.final_pdf_id }}"
+            },
+            {
+              "id": "pdf_url",
+              "name": "pdf_url",
+              "type": "string",
+              "value": "={{ $('Build Log Update Payload').first().json.pdf_url }}"
+            },
+            {
+              "id": "pdf_name",
+              "name": "pdf_name",
+              "type": "string",
+              "value": "={{ $('Build Log Update Payload').first().json.pdf_name }}"
+            },
+            {
+              "id": "total_pages",
+              "name": "total_pages",
+              "type": "number",
+              "value": "={{ $('Build Log Update Payload').first().json.total_pages }}"
+            },
+            {
+              "id": "size_bytes",
+              "name": "size_bytes",
+              "type": "number",
+              "value": "={{ $('Build Log Update Payload').first().json.size_bytes }}"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $('Build Log Update Payload').first().json.message }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "96029bbd-8f9a-4bba-9896-548c533eff88",
+      "name": "Return Finalize Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2912,
+        912
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": "={{ false }}"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "type": "string",
+              "value": "FAILED"
+            },
+            {
+              "id": "report_status",
+              "name": "report_status",
+              "type": "string",
+              "value": "FAILED"
+            },
+            {
+              "id": "converter",
+              "name": "converter",
+              "type": "string",
+              "value": "pdf-lib"
+            },
+            {
+              "id": "file_id",
+              "name": "file_id",
+              "type": "string",
+              "value": "={{ String($('When Executed by Another Workflow').first().json.file_id || '') }}"
+            },
+            {
+              "id": "final_pdf_id",
+              "name": "final_pdf_id",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "pdf_url",
+              "name": "pdf_url",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "pdf_name",
+              "name": "pdf_name",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "total_pages",
+              "name": "total_pages",
+              "type": "number",
+              "value": "={{ 0 }}"
+            },
+            {
+              "id": "size_bytes",
+              "name": "size_bytes",
+              "type": "number",
+              "value": "={{ 0 }}"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "={{ String($json.error?.message || $json.message || 'Gagal finalisasi PDF laporan PLN.') }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5b412f67-4a77-4444-aca2-f16e330af5a4",
+      "name": "Has Source PDF to Clean?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3808,
+        192
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "has-src-pdf",
+              "leftValue": "={{ Boolean($('Merge PDFs with pdf-lib').first().json.source_file_id) }}",
+              "operator": {
+                "operation": "equals",
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b3ac65a6-c5d5-4cf2-a713-d253e6d95d29",
+      "name": "Check Uploaded Source PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4032,
+        128
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "method": "GET",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 30000
+        },
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($('Merge PDFs with pdf-lib').first().json.source_file_id) + '?fields=id,name,parents,trashed&supportsAllDrives=true' }}"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "3a788f04-d2c4-4f1a-a615-d58e7ddec4f6",
+      "name": "In Upload Folder?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4256,
+        128
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "in-upload-folder",
+              "leftValue": "={{ Boolean(Array.isArray($json.parents) && $json.parents.includes('1tjWcSOHpfyx5PLkRZuDU-k9j2yl6CLgxSmPRmHyLwyAm8CXfQ86kS7p4F1_wIrB0aQwVzIEE') && $json.trashed !== true) }}",
+              "operator": {
+                "operation": "equals",
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b0292b97-0b9b-43f3-9083-f6061b29408c",
+      "name": "Trash Uploaded Source PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4480,
+        64
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "contentType": "json",
+        "jsonBody": "={{ JSON.stringify({ trashed: true }) }}",
+        "method": "PATCH",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($('Merge PDFs with pdf-lib').first().json.source_file_id) + '?supportsAllDrives=true' }}"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0d10d318-79b0-4328-8285-dac7a12109af",
+      "name": "Trash Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4704,
+        64
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "trash-ok",
+              "leftValue": "={{ Boolean($json.trashed === true) }}",
+              "operator": {
+                "operation": "equals",
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ec6def56-7c90-435f-85bb-5c411b21358e",
+      "name": "Unlink Source PDF From Upload Folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4704,
+        288
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "contentType": "json",
+        "jsonBody": "={}",
+        "method": "PATCH",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($('Merge PDFs with pdf-lib').first().json.source_file_id) + '?removeParents=1tjWcSOHpfyx5PLkRZuDU-k9j2yl6CLgxSmPRmHyLwyAm8CXfQ86kS7p4F1_wIrB0aQwVzIEE&supportsAllDrives=true' }}"
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Read Report Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Report Metadata": {
+      "main": [
+        [
+          {
+            "node": "Build BatchGet Ranges",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Finalize Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build BatchGet Ranges": {
+      "main": [
+        [
+          {
+            "node": "Read Report Tabs & Control",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Finalize Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Report Tabs & Control": {
+      "main": [
+        [
+          {
+            "node": "Read Master OCR Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Finalize Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Master OCR Fallback": {
+      "main": [
+        [
+          {
+            "node": "Build PDF Export Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build PDF Export Plan": {
+      "main": [
+        [
+          {
+            "node": "Already Finalized?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Finalize Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Finalized?": {
+      "main": [
+        [
+          {
+            "node": "Return Already Finalized",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Sheet Export?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Sheet Export?": {
+      "main": [
+        [
+          {
+            "node": "Export Sheet PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download Original Invoice PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export Sheet PDF": {
+      "main": [
+        [
+          {
+            "node": "Merge PDFs Stream",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Finalize Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Original Invoice PDF": {
+      "main": [
+        [
+          {
+            "node": "Merge PDFs Stream",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Return Finalize Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge PDFs Stream": {
+      "main": [
+        [
+          {
+            "node": "Merge PDFs with pdf-lib",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge PDFs with pdf-lib": {
+      "main": [
+        [
+          {
+            "node": "Upload Final Merged PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Finalize Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Final Merged PDF": {
+      "main": [
+        [
+          {
+            "node": "Need All-PDFs Copy?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Update CONTROL Sheet Completed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Finalize Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Need All-PDFs Copy?": {
+      "main": [
+        [
+          {
+            "node": "Copy PDF to All PDFs Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update CONTROL Sheet Completed": {
+      "main": [
+        [
+          {
+            "node": "Read PLN_REPORT_LOG",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Finalize Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PLN_REPORT_LOG": {
+      "main": [
+        [
+          {
+            "node": "Build Log Update Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Log Update Payload": {
+      "main": [
+        [
+          {
+            "node": "Found Log Row?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Found Log Row?": {
+      "main": [
+        [
+          {
+            "node": "Update PLN_REPORT_LOG",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Has Source PDF to Clean?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update PLN_REPORT_LOG": {
+      "main": [
+        [
+          {
+            "node": "Has Source PDF to Clean?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Source PDF to Clean?": {
+      "main": [
+        [
+          {
+            "node": "Check Uploaded Source PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Finalize Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Uploaded Source PDF": {
+      "main": [
+        [
+          {
+            "node": "In Upload Folder?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "In Upload Folder?": {
+      "main": [
+        [
+          {
+            "node": "Trash Uploaded Source PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Finalize Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trash Uploaded Source PDF": {
+      "main": [
+        [
+          {
+            "node": "Trash Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trash Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Return Finalize Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unlink Source PDF From Upload Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unlink Source PDF From Upload Folder": {
+      "main": [
+        [
+          {
+            "node": "Return Finalize Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta"
+  },
+  "nodeGroups": []
+}

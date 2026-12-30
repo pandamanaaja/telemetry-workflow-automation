@@ -1,0 +1,571 @@
+{
+  "name": "Gauge Reading Auto-Fix Engine (Site B)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "50f9da62-11f7-469c-8a48-1ae6eac8a6e2",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        80
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "spreadsheet_id",
+              "type": "string"
+            },
+            {
+              "name": "tanggal",
+              "type": "string"
+            },
+            {
+              "name": "jam_laporan",
+              "type": "string"
+            },
+            {
+              "name": "run_4stage",
+              "type": "boolean"
+            },
+            {
+              "name": "patches",
+              "type": "array"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0ce4b009-47f0-459c-9cb7-62abff01f8da",
+      "name": "Read PA Sheets Metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        80
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ ($json.spreadsheet_id || 'YOUR_DRIVE_92_ID').trim() }}?fields=sheets.properties(sheetId,title,gridProperties.rowCount)",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "91301e96-1261-4a95-b2f9-6c2679e6b3e6",
+      "name": "Read Full OCR_TX_A & OCR_TX_B",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        80
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ ($('When Executed by Another Workflow').first().json.spreadsheet_id || 'YOUR_DRIVE_92_ID').trim() }}/values:batchGet?ranges=OCR_TX_A!A1:AF&ranges=OCR_TX_B!A1:AF&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "782dc226-c939-4174-8734-7d11166b7be9",
+      "name": "Run 4-Stage Auto-Fix & Build Sheet Writes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const SHEET_TX_A = 'OCR_TX_A';\nconst SHEET_TX_B = 'OCR_TX_B';\nconst WARNA_DOUBLE = '#f8d7da';\nconst WARNA_FIXED = '#d9ead3';\nconst WARNA_TXSWAP = '#fce5cd';\nconst WARNA_MISSING = '#cfe2f3';\nconst VALID_PAS = ['PA-01', 'PA-02', 'PA-03', 'PA-04', 'PA-05', 'PA-06', 'PA-07', 'PA-08', 'PA-09', 'PA-10'];\nconst PA_NUM_FIELDS = [\n  'db_value', 'op_w', 'rp_w', 'temp_c', 'dg_v', 'dpa1_a', 'dpa2_a',\n  'fpa1_a', 'fpa2_a', 'fpa3_a', 'fpa4_a', 'fpa5_a', 'fpa6_a', 'fpa7_a', 'fpa8_a'\n];\nconst COLOR_MAP = {\n  '#f8d7da': { red: 248 / 255, green: 215 / 255, blue: 218 / 255 },\n  '#d9ead3': { red: 217 / 255, green: 234 / 255, blue: 211 / 255 },\n  '#fce5cd': { red: 252 / 255, green: 229 / 255, blue: 205 / 255 },\n  '#cfe2f3': { red: 207 / 255, green: 226 / 255, blue: 243 / 255 }\n};\n\nfunction pad2(n) {\n  return String(Math.floor(n)).padStart(2, '0');\n}\n\nfunction nowWibString() {\n  const d = new Date(Date.now() + 7 * 3600000);\n  return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()) +\n    ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + ':' + pad2(d.getUTCSeconds());\n}\n\nfunction colIndexToLetter(idx0) {\n  let n = idx0 + 1;\n  let out = '';\n  while (n > 0) {\n    const rem = (n - 1) % 26;\n    out = String.fromCharCode(65 + rem) + out;\n    n = Math.floor((n - rem - 1) / 26);\n  }\n  return out;\n}\n\nfunction padMatrix(rows, numCols) {\n  return (rows || []).map((r) => {\n    const copy = new Array(numCols);\n    for (let c = 0; c < numCols; c++) {\n      copy[c] = (r && r[c] !== undefined && r[c] !== null) ? r[c] : '';\n    }\n    return copy;\n  });\n}\n\nfunction emptyBgMatrix(numRows, numCols) {\n  const m = new Array(numRows);\n  for (let r = 0; r < numRows; r++) {\n    m[r] = new Array(numCols).fill(null);\n  }\n  return m;\n}\n\nfunction isEmptyOrUnreadable(value) {\n  if (value === null || value === undefined || value === '') return true;\n  const s = String(value).trim().toLowerCase();\n  return ['#n/a', '#value!', '#ref!', '#name?', '#num!', '#null!', '#error!', 'tidak terbaca', 'unreadable', 'null', 'undefined', '-'].indexOf(s) !== -1;\n}\n\nfunction parseNumStrict(val) {\n  if (val === null || val === undefined || val === '') return null;\n  if (typeof val === 'number') return Number.isNaN(val) ? null : val;\n  let s = String(val).trim();\n  if (!s || isEmptyOrUnreadable(s)) return null;\n  if (s.indexOf(',') !== -1 && s.indexOf('.') === -1) s = s.replace(',', '.');\n  const n = Number(s);\n  return Number.isNaN(n) ? null : n;\n}\n\nfunction isValidPAMeasurement(fieldName, val, txLabel) {\n  if (fieldName === 'db_value') return val >= 48.5 && val <= 50.5;\n  if (fieldName === 'op_w') return txLabel === 'TX A' ? (val >= 940 && val <= 1070) : (val >= 820 && val <= 950);\n  if (fieldName === 'rp_w') return val >= 0 && val <= 50;\n  if (fieldName === 'temp_c') return val >= 25 && val <= 55;\n  if (fieldName === 'dg_v') return val >= 37.0 && val <= 41.0;\n  if (fieldName === 'dpa1_a') return val >= 0.3 && val <= 1.2;\n  if (fieldName === 'dpa2_a') return val >= 3.5 && val <= 6.0;\n  if (fieldName.indexOf('fpa') === 0) return val >= 7.5 && val <= 12.0;\n  return true;\n}\n\nfunction formatAngkaPA(fieldName, val) {\n  const num = Number(val);\n  if (fieldName === 'op_w' || fieldName === 'rp_w' || fieldName === 'temp_c') return Math.round(num);\n  if (fieldName === 'db_value') return Math.round(num * 100) / 100;\n  return Math.round(num * 10) / 10;\n}\n\nfunction getPaColumnMap(headerRow) {\n  const h = (headerRow || []).map((x) => String(x || '').trim().toLowerCase());\n  const names = [\n    'submitted_at', 'response_id', 'batch_id', 'form_title', 'image_index', 'image_name',\n    'drive_file_id', 'drive_url', 'monitor_status', 'db_value', 'pa_id', 'op_w', 'rp_w',\n    'temp_c', 'dg_v', 'dpa1_a', 'dpa2_a', 'fpa1_a', 'fpa2_a', 'fpa3_a', 'fpa4_a',\n    'fpa5_a', 'fpa6_a', 'fpa7_a', 'fpa8_a', 'raw_text', 'parse_status', 'tx',\n    'jam_laporan', 'jam_submit', 'unique_id'\n  ];\n  const out = {};\n  for (let i = 0; i < names.length; i++) out[names[i]] = h.indexOf(names[i]);\n  return out;\n}\n\nfunction serialToDateUTC(serial) {\n  return new Date(Math.round((serial - 25569) * 86400000));\n}\n\nfunction parseTanggal(val) {\n  if (val === null || val === undefined || val === '') return null;\n  if (typeof val === 'number' && val >= 25569 && val < 100000) return serialToDateUTC(val);\n  if (val instanceof Date) return val;\n  if (typeof val === 'string') {\n    const str = val.trim();\n    if (!str) return null;\n    const datePart = str.split(' ')[0].split('T')[0];\n    const sep = datePart.indexOf('/') !== -1 ? '/' : (datePart.indexOf('-') !== -1 ? '-' : null);\n    if (sep) {\n      const dParts = datePart.split(sep);\n      if (dParts.length === 3) {\n        const p1 = parseInt(dParts[0], 10);\n        const p2 = parseInt(dParts[1], 10);\n        const p3 = parseInt(dParts[2], 10);\n        if (p1 > 1000) return new Date(Date.UTC(p1, p2 - 1, p3));\n        return new Date(Date.UTC(p3 < 100 ? 2000 + p3 : p3, p2 - 1, p1));\n      }\n    }\n    const parsed = new Date(str);\n    if (!Number.isNaN(parsed.getTime())) return parsed;\n  }\n  return null;\n}\n\nfunction formatTanggalSaja(val) {\n  if (val === null || val === undefined || val === '') return '';\n  if (typeof val === 'number' && val >= 25569 && val < 100000) {\n    const d = serialToDateUTC(val);\n    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());\n  }\n  if (val instanceof Date) {\n    return val.getUTCFullYear() + '-' + pad2(val.getUTCMonth() + 1) + '-' + pad2(val.getUTCDate());\n  }\n  const str = String(val).trim();\n  const mIso = str.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);\n  if (mIso) return mIso[1] + '-' + pad2(parseInt(mIso[2], 10)) + '-' + pad2(parseInt(mIso[3], 10));\n  const d = parseTanggal(str);\n  if (d && !Number.isNaN(d.getTime())) {\n    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());\n  }\n  return str.split(' ')[0];\n}\n\nfunction formatNilaiJam(val) {\n  if (val === null || val === undefined || val === '') return '';\n  if (typeof val === 'number' && !Number.isNaN(val)) {\n    const frac = val >= 1 ? (val - Math.floor(val)) : val;\n    const totalSec = Math.round(frac * 86400) % 86400;\n    const hh = Math.floor(totalSec / 3600);\n    const mm = Math.floor((totalSec % 3600) / 60);\n    const ss = totalSec % 60;\n    return pad2(hh) + ':' + pad2(mm) + ':' + pad2(ss);\n  }\n  if (val instanceof Date) {\n    return pad2(val.getUTCHours()) + ':' + pad2(val.getUTCMinutes()) + ':' + pad2(val.getUTCSeconds());\n  }\n  const str = String(val).trim();\n  const m = str.match(/^(\\d{1,2})[:.](\\d{1,2})(?:[:.](\\d{1,2}))?$/);\n  if (m) return pad2(parseInt(m[1], 10)) + ':' + pad2(parseInt(m[2], 10)) + ':' + pad2(parseInt(m[3] || '0', 10));\n  return str.toUpperCase();\n}\n\nfunction cariIndexHeader(headers, kataKunciArr) {\n  for (let i = 0; i < headers.length; i++) {\n    const h = String(headers[i] ?? '').toLowerCase().trim();\n    for (let k = 0; k < kataKunciArr.length; k++) {\n      if (h === kataKunciArr[k]) return i;\n    }\n  }\n  return -1;\n}\n\nfunction cariKolomDuplikat(headers) {\n  const cS = cariIndexHeader(headers, ['submitted_at', 'submitted at', 'submitted', 'timestamp']);\n  const cP = cariIndexHeader(headers, ['pa_id', 'pa id', 'paid', 'pa']);\n  const cJ = cariIndexHeader(headers, ['jam_laporan', 'jam laporan', 'jamlaporan']);\n  const cSt = cariIndexHeader(headers, ['parse_status', 'parse status', 'status_parse']);\n  if (cS === -1 || cP === -1 || cJ === -1) return null;\n  return { submitted: cS, paId: cP, jam: cJ, status: cSt };\n}\n\nfunction buatKunciDuplikat(row, kolom) {\n  const rawPa = row[kolom.paId];\n  const dStr = formatTanggalSaja(row[kolom.submitted]);\n  const pStr = (rawPa === null || rawPa === undefined) ? '' : String(rawPa).trim().toUpperCase();\n  const jStr = formatNilaiJam(row[kolom.jam]);\n  return (!dStr && !pStr && !jStr) ? null : dStr + ' | ' + pStr + ' | ' + jStr;\n}\n\nfunction pilihBarisTerbaik(idxs, data, colStatus) {\n  if (colStatus !== -1) {\n    for (let i = 0; i < idxs.length; i++) {\n      if (String(data[idxs[i]][colStatus] ?? '').trim().toLowerCase() === 'ok') return idxs[i];\n    }\n  }\n  return idxs[0];\n}\n\nfunction deteksiDuplikatRows(data, kolom) {\n  const grup = {};\n  const urutanKunci = [];\n  for (let i = 1; i < data.length; i++) {\n    const key = buatKunciDuplikat(data[i], kolom);\n    if (key === null) continue;\n    if (!grup[key]) { grup[key] = []; urutanKunci.push(key); }\n    grup[key].push(i);\n  }\n  const buang = {};\n  const barisBuang = [];\n  for (let g = 0; g < urutanKunci.length; g++) {\n    const idxs = grup[urutanKunci[g]];\n    if (idxs.length < 2) continue;\n    const simpan = pilihBarisTerbaik(idxs, data, kolom.status);\n    for (let x = 0; x < idxs.length; x++) {\n      if (idxs[x] !== simpan) {\n        buang[idxs[x]] = true;\n        barisBuang.push(idxs[x] + 1);\n      }\n    }\n  }\n  barisBuang.sort((a, b) => a - b);\n  return { buang, barisBuang };\n}\n\nfunction dedupeInMemory(values, bgs) {\n  if (!values || values.length <= 1) return { values, bgs, deleted: 0 };\n  const kolom = cariKolomDuplikat(values[0]);\n  if (!kolom) return { values, bgs, deleted: 0 };\n  const det = deteksiDuplikatRows(values, kolom);\n  const deleted = det.barisBuang.length;\n  if (deleted === 0) return { values, bgs, deleted: 0 };\n  const newValues = [values[0]];\n  const newBgs = [bgs[0]];\n  for (let r = 1; r < values.length; r++) {\n    if (!det.buang[r]) {\n      newValues.push(values[r]);\n      newBgs.push(bgs[r]);\n    }\n  }\n  return { values: newValues, bgs: newBgs, deleted };\n}\n\nfunction buatKunciSlotPA(row, colMap) {\n  const dStr = formatTanggalSaja(row[colMap.submitted_at]);\n  const jStr = formatNilaiJam(row[colMap.jam_laporan]);\n  const pa = String(row[colMap.pa_id] ?? '').trim().toUpperCase();\n  if (!dStr || !jStr || !pa) return null;\n  return dStr + ' | ' + jStr + ' | ' + pa;\n}\n\nfunction warnaiKolomNumerik(bgs, rowIdx, colMap, fields, color) {\n  for (let i = 0; i < fields.length; i++) {\n    const ci = colMap[fields[i]];\n    if (ci !== -1) bgs[rowIdx][ci] = color;\n  }\n}\n\nfunction imputasiBarisSalahTX(values, bgs, colMap, badRowIndices, numFields, txLabel) {\n  if (badRowIndices.length === 0) return 0;\n  const badSet = {};\n  for (let i = 0; i < badRowIndices.length; i++) badSet[badRowIndices[i]] = true;\n\n  const byPa = {};\n  for (let r = 1; r < values.length; r++) {\n    const pa = String(values[r][colMap.pa_id] ?? '').trim().toUpperCase();\n    if (!pa) continue;\n    if (!byPa[pa]) byPa[pa] = [];\n    const op = parseNumStrict(values[r][colMap.op_w]);\n    const validOp = txLabel === 'TX A' ? (op !== null && op >= 940 && op <= 1070) : (op !== null && op >= 820 && op <= 950);\n    byPa[pa].push({ row: r, isGood: (!badSet[r] && validOp) });\n  }\n\n  let fixed = 0;\n  for (const paKey of Object.keys(byPa)) {\n    const list = byPa[paKey];\n    for (let idx = 0; idx < list.length; idx++) {\n      const rTarget = list[idx].row;\n      if (!badSet[rTarget]) continue;\n      let prevRow = -1, nextRow = -1;\n      for (let p = idx - 1; p >= 0; p--) { if (list[p].isGood) { prevRow = list[p].row; break; } }\n      for (let n = idx + 1; n < list.length; n++) { if (list[n].isGood) { nextRow = list[n].row; break; } }\n\n      for (let f = 0; f < numFields.length; f++) {\n        const fn = numFields[f], ci = colMap[fn];\n        if (ci === -1) continue;\n        const vPrev = prevRow !== -1 ? parseNumStrict(values[prevRow][ci]) : null;\n        const vNext = nextRow !== -1 ? parseNumStrict(values[nextRow][ci]) : null;\n        const pred = (vPrev !== null && vNext !== null) ? (vPrev + vNext) / 2 : (vPrev !== null ? vPrev : vNext);\n        if (pred !== null) {\n          values[rTarget][ci] = formatAngkaPA(fn, pred);\n          bgs[rTarget][ci] = WARNA_TXSWAP;\n        }\n      }\n      if (colMap.parse_status !== -1) values[rTarget][colMap.parse_status] = 'fixed_wrong_tx';\n      fixed++;\n    }\n  }\n  return fixed;\n}\n\nfunction jalankanEngineTukarTX(valA, valB, bgA, bgB, imputeOneWay) {\n  if (valA.length <= 1 || valB.length <= 1) return { twoWaySwapped: 0, oneWayFixed: 0 };\n  const mapA = getPaColumnMap(valA[0]);\n  const mapB = getPaColumnMap(valB[0]);\n  if (mapA.op_w === -1 || mapB.op_w === -1) return { twoWaySwapped: 0, oneWayFixed: 0 };\n\n  const swapFields = [\n    'image_name', 'drive_file_id', 'drive_url', 'monitor_status', 'db_value',\n    'op_w', 'rp_w', 'temp_c', 'dg_v', 'dpa1_a', 'dpa2_a',\n    'fpa1_a', 'fpa2_a', 'fpa3_a', 'fpa4_a', 'fpa5_a', 'fpa6_a', 'fpa7_a', 'fpa8_a',\n    'raw_text', 'parse_status'\n  ];\n\n  const idxA = {};\n  for (let i = 1; i < valA.length; i++) {\n    const kA = buatKunciSlotPA(valA[i], mapA);\n    if (kA && idxA[kA] === undefined) idxA[kA] = i;\n  }\n  const idxB = {};\n  for (let j = 1; j < valB.length; j++) {\n    const kB = buatKunciSlotPA(valB[j], mapB);\n    if (kB && idxB[kB] === undefined) idxB[kB] = j;\n  }\n\n  let twoWaySwapped = 0;\n  const oneWayRowsA = [], oneWayRowsB = [];\n  const allKeys = {};\n  for (const ka of Object.keys(idxA)) allKeys[ka] = true;\n  for (const kb of Object.keys(idxB)) allKeys[kb] = true;\n\n  for (const key of Object.keys(allKeys)) {\n    const rA = idxA[key], rB = idxB[key];\n    const opA = rA !== undefined ? parseNumStrict(valA[rA][mapA.op_w]) : null;\n    const opB = rB !== undefined ? parseNumStrict(valB[rB][mapB.op_w]) : null;\n    const aLooksLikeB = opA !== null && opA < 940;\n    const bLooksLikeA = opB !== null && opB > 950;\n\n    if (aLooksLikeB && bLooksLikeA && rA !== undefined && rB !== undefined) {\n      for (let f = 0; f < swapFields.length; f++) {\n        const fn = swapFields[f];\n        const cA = mapA[fn], cB = mapB[fn];\n        if (cA !== -1 && cB !== -1) {\n          const tmp = valA[rA][cA];\n          valA[rA][cA] = valB[rB][cB];\n          valB[rB][cB] = tmp;\n        }\n      }\n      warnaiKolomNumerik(bgA, rA, mapA, PA_NUM_FIELDS, WARNA_TXSWAP);\n      warnaiKolomNumerik(bgB, rB, mapB, PA_NUM_FIELDS, WARNA_TXSWAP);\n      twoWaySwapped++;\n    } else if (aLooksLikeB && rA !== undefined) {\n      oneWayRowsA.push(rA);\n    } else if (bLooksLikeA && rB !== undefined) {\n      oneWayRowsB.push(rB);\n    }\n  }\n\n  let oneWayFixed = 0;\n  if (imputeOneWay) {\n    oneWayFixed += imputasiBarisSalahTX(valA, bgA, mapA, oneWayRowsA, PA_NUM_FIELDS, 'TX A');\n    oneWayFixed += imputasiBarisSalahTX(valB, bgB, mapB, oneWayRowsB, PA_NUM_FIELDS, 'TX B');\n  }\n  return { twoWaySwapped, oneWayFixed };\n}\n\nfunction jalankanEnginePerbaikanOCR(values, bgs, txLabel) {\n  const numRows = values.length;\n  if (numRows <= 1) return { shiftFixed: 0, swapD2F4Fixed: 0, cellFixed: 0 };\n  const m = getPaColumnMap(values[0]);\n  if (m.pa_id === -1 || m.op_w === -1) return { shiftFixed: 0, swapD2F4Fixed: 0, cellFixed: 0 };\n\n  const fpaKeys = ['fpa1_a', 'fpa2_a', 'fpa3_a', 'fpa4_a', 'fpa5_a', 'fpa6_a', 'fpa7_a', 'fpa8_a'];\n  let shiftFixed = 0, swapD2F4Fixed = 0, cellFixed = 0;\n\n  for (let r = 1; r < numRows; r++) {\n    const d1 = m.dpa1_a !== -1 ? parseNumStrict(values[r][m.dpa1_a]) : null;\n    let d2 = m.dpa2_a !== -1 ? parseNumStrict(values[r][m.dpa2_a]) : null;\n    const f1 = m.fpa1_a !== -1 ? parseNumStrict(values[r][m.fpa1_a]) : null;\n    let f4 = m.fpa4_a !== -1 ? parseNumStrict(values[r][m.fpa4_a]) : null;\n\n    if (d1 !== null && d1 >= 30 && d1 <= 45 && d2 !== null && d2 >= 0.2 && d2 <= 1.5 && f1 !== null && f1 >= 3.5 && f1 <= 6.5) {\n      if (m.dg_v !== -1) values[r][m.dg_v] = d1;\n      values[r][m.dpa1_a] = d2;\n      values[r][m.dpa2_a] = f1;\n      for (let k = 0; k < 7; k++) {\n        const cCur = m[fpaKeys[k]], cNxt = m[fpaKeys[k + 1]];\n        if (cCur !== -1 && cNxt !== -1) {\n          values[r][cCur] = values[r][cNxt];\n          bgs[r][cCur] = WARNA_FIXED;\n        }\n      }\n      if (m.fpa8_a !== -1) values[r][m.fpa8_a] = '';\n      if (m.dg_v !== -1) bgs[r][m.dg_v] = WARNA_FIXED;\n      bgs[r][m.dpa1_a] = WARNA_FIXED;\n      bgs[r][m.dpa2_a] = WARNA_FIXED;\n      shiftFixed++;\n      d2 = parseNumStrict(values[r][m.dpa2_a]);\n      f4 = m.fpa4_a !== -1 ? parseNumStrict(values[r][m.fpa4_a]) : null;\n    }\n\n    if (d2 !== null && f4 !== null && d2 > 6.5 && d2 <= 12.5 && f4 >= 3.5 && f4 <= 6.5) {\n      values[r][m.dpa2_a] = f4;\n      values[r][m.fpa4_a] = d2;\n      bgs[r][m.dpa2_a] = WARNA_FIXED;\n      bgs[r][m.fpa4_a] = WARNA_FIXED;\n      swapD2F4Fixed++;\n    }\n\n    for (let fi = 0; fi < fpaKeys.length; fi++) {\n      const ci = m[fpaKeys[fi]];\n      if (ci === -1) continue;\n      const fv = parseNumStrict(values[r][ci]);\n      if (fv === null) continue;\n      if (fv >= 75 && fv <= 120) {\n        values[r][ci] = Math.round((fv / 10) * 10) / 10;\n        bgs[r][ci] = WARNA_FIXED;\n        cellFixed++;\n      } else if (fv >= 17.5 && fv <= 21.5) {\n        values[r][ci] = Math.round((fv - 10) * 10) / 10;\n        bgs[r][ci] = WARNA_FIXED;\n        cellFixed++;\n      }\n    }\n  }\n\n  const paHistoryMap = {};\n  for (let r2 = 1; r2 < numRows; r2++) {\n    const paName = String(values[r2][m.pa_id] ?? '').trim().toUpperCase();\n    if (!paName) continue;\n    if (!paHistoryMap[paName]) paHistoryMap[paName] = {};\n    for (let f = 0; f < PA_NUM_FIELDS.length; f++) {\n      const fn = PA_NUM_FIELDS[f], colIdx = m[fn];\n      if (colIdx === -1) continue;\n      if (!paHistoryMap[paName][fn]) paHistoryMap[paName][fn] = [];\n      const rawVal = values[r2][colIdx];\n      const numVal = parseNumStrict(rawVal);\n      const valid = !isEmptyOrUnreadable(rawVal) && numVal !== null && isValidPAMeasurement(fn, numVal, txLabel);\n      paHistoryMap[paName][fn].push({ rowIndex: r2, value: numVal, isValid: valid });\n    }\n  }\n\n  for (const paKey of Object.keys(paHistoryMap)) {\n    for (let f2 = 0; f2 < PA_NUM_FIELDS.length; f2++) {\n      const fieldName = PA_NUM_FIELDS[f2], colIdx2 = m[fieldName];\n      if (colIdx2 === -1) continue;\n      const records = paHistoryMap[paKey][fieldName];\n      if (!records) continue;\n      for (let i = 0; i < records.length; i++) {\n        if (!records[i].isValid) {\n          const targetRow = records[i].rowIndex;\n          const prevVals = [];\n          for (let p = i - 1; p >= 0; p--) {\n            if (records[p].isValid) { prevVals.push(records[p].value); if (prevVals.length >= 3) break; }\n          }\n          let nextVal = null;\n          for (let n = i + 1; n < records.length; n++) {\n            if (records[n].isValid) { nextVal = records[n].value; break; }\n          }\n          let pred = null;\n          if (prevVals.length > 0 && nextVal !== null) pred = (prevVals[0] + nextVal) / 2;\n          else if (prevVals.length > 0) {\n            let sum = 0;\n            for (let k2 = 0; k2 < prevVals.length; k2++) sum += prevVals[k2];\n            pred = sum / prevVals.length;\n          } else if (nextVal !== null) pred = nextVal;\n\n          if (pred !== null) {\n            const formatted = formatAngkaPA(fieldName, pred);\n            values[targetRow][colIdx2] = formatted;\n            bgs[targetRow][colIdx2] = WARNA_FIXED;\n            records[i].value = formatted;\n            records[i].isValid = true;\n            cellFixed++;\n          }\n        }\n      }\n    }\n  }\n\n  return { shiftFixed, swapD2F4Fixed, cellFixed };\n}\n\nfunction jalankanEngineLengkapiSlot(values, bgs, txLabel) {\n  const m = getPaColumnMap(values[0]);\n  if (m.submitted_at === -1 || m.pa_id === -1 || m.jam_laporan === -1) {\n    return { insertedCount: 0, slotsFixed: [], newValues: values, newBgs: bgs };\n  }\n\n  const numCols = values[0].length;\n  const slotMap = {}, paRows = {};\n  for (let r = 1; r < values.length; r++) {\n    const dStr = formatTanggalSaja(values[r][m.submitted_at]);\n    const jStr = formatNilaiJam(values[r][m.jam_laporan]);\n    const pa = String(values[r][m.pa_id] ?? '').trim().toUpperCase();\n    if (!dStr || !jStr || !pa) continue;\n\n    const skey = dStr + '|' + jStr;\n    if (!slotMap[skey]) {\n      slotMap[skey] = { pas: {}, lastRow: r, templateRow: values[r], dateStr: dStr, jamStr: values[r][m.jam_laporan] };\n    }\n    slotMap[skey].pas[pa] = true;\n    slotMap[skey].lastRow = r;\n    if (!paRows[pa]) paRows[pa] = [];\n    paRows[pa].push(r);\n  }\n\n  const insertsAfterRow = {};\n  let insertedCount = 0;\n  const slotsFixed = [];\n\n  for (const sk of Object.keys(slotMap)) {\n    const slot = slotMap[sk];\n    const missing = VALID_PAS.filter((p) => !slot.pas[p]);\n    if (missing.length === 0) continue;\n\n    slotsFixed.push(slot.dateStr + ' ' + slot.jamStr + ' [' + missing.join(',') + ']');\n    if (!insertsAfterRow[slot.lastRow]) insertsAfterRow[slot.lastRow] = [];\n\n    for (let mi = 0; mi < missing.length; mi++) {\n      const missPa = missing[mi];\n      const newRow = new Array(numCols).fill('');\n      newRow[m.submitted_at] = slot.templateRow[m.submitted_at];\n      if (m.response_id !== -1) newRow[m.response_id] = slot.templateRow[m.response_id];\n      if (m.batch_id !== -1) newRow[m.batch_id] = slot.templateRow[m.batch_id];\n      if (m.form_title !== -1) newRow[m.form_title] = slot.templateRow[m.form_title];\n      if (m.monitor_status !== -1) newRow[m.monitor_status] = 'MON';\n      newRow[m.pa_id] = missPa;\n      if (m.tx !== -1) newRow[m.tx] = txLabel;\n      newRow[m.jam_laporan] = slot.templateRow[m.jam_laporan];\n      if (m.jam_submit !== -1) newRow[m.jam_submit] = slot.templateRow[m.jam_submit];\n      if (m.parse_status !== -1) newRow[m.parse_status] = 'imputed_missing_pa';\n      if (m.raw_text !== -1) newRow[m.raw_text] = '{\"imputed\":\"missing_pa_slot\"}';\n      if (m.unique_id !== -1) newRow[m.unique_id] = 'IMPUTED_' + slot.dateStr + '_' + slot.jamStr + '_' + txLabel + '_' + missPa;\n\n      const rowsOfPa = paRows[missPa] || [];\n      let prevR = -1, nextR = -1;\n      for (let q = 0; q < rowsOfPa.length; q++) {\n        if (rowsOfPa[q] < slot.lastRow) prevR = rowsOfPa[q];\n        else if (rowsOfPa[q] > slot.lastRow && nextR === -1) { nextR = rowsOfPa[q]; break; }\n      }\n\n      for (let f = 0; f < PA_NUM_FIELDS.length; f++) {\n        const fn = PA_NUM_FIELDS[f], ci = m[fn];\n        if (ci === -1) continue;\n        let vp = prevR !== -1 ? parseNumStrict(values[prevR][ci]) : null;\n        let vn = nextR !== -1 ? parseNumStrict(values[nextR][ci]) : null;\n        if (vp !== null && !isValidPAMeasurement(fn, vp, txLabel)) vp = null;\n        if (vn !== null && !isValidPAMeasurement(fn, vn, txLabel)) vn = null;\n        const pred = (vp !== null && vn !== null) ? (vp + vn) / 2 : (vp !== null ? vp : vn);\n        if (pred !== null) newRow[ci] = formatAngkaPA(fn, pred);\n      }\n\n      insertsAfterRow[slot.lastRow].push(newRow);\n      insertedCount++;\n    }\n  }\n\n  if (insertedCount === 0) return { insertedCount: 0, slotsFixed: [], newValues: values, newBgs: bgs };\n\n  const newValues = [values[0]], newBgs = [bgs[0]];\n  for (let r2 = 1; r2 < values.length; r2++) {\n    newValues.push(values[r2]);\n    newBgs.push(bgs[r2]);\n    if (insertsAfterRow[r2]) {\n      for (let k = 0; k < insertsAfterRow[r2].length; k++) {\n        newValues.push(insertsAfterRow[r2][k]);\n        newBgs.push(new Array(numCols).fill(WARNA_MISSING));\n      }\n    }\n  }\n  return { insertedCount, slotsFixed, newValues, newBgs };\n}\n\nfunction terapkanAiPatchesInMemory(valA, bgA, valB, bgB, aiPatches, targetDate, targetJam, nowStr, slotLabel, logRows) {\n  if (!Array.isArray(aiPatches) || aiPatches.length === 0) {\n    return { applied: 0, dirtyA: false, dirtyB: false };\n  }\n  let applied = 0, dirtyA = false, dirtyB = false;\n  const mapA = valA.length > 0 ? getPaColumnMap(valA[0]) : null;\n  const mapB = valB.length > 0 ? getPaColumnMap(valB[0]) : null;\n  const normDate = targetDate ? formatTanggalSaja(targetDate) : '';\n  const normJam = targetJam ? formatNilaiJam(targetJam) : '';\n\n  for (let i = 0; i < aiPatches.length; i++) {\n    const pt = aiPatches[i] || {};\n    const isB = String(pt.sheet || '').toUpperCase().indexOf('B') !== -1;\n    const vals = isB ? valB : valA;\n    const bgs = isB ? bgB : bgA;\n    const m = isB ? mapB : mapA;\n    const shName = isB ? SHEET_TX_B : SHEET_TX_A;\n    if (!m || vals.length <= 1) continue;\n\n    const fieldKey = String(pt.field || '').trim().toLowerCase();\n    const colIdx = m[fieldKey];\n    if (colIdx === undefined || colIdx === -1) continue;\n\n    let targetIdx = -1;\n    const ptPa = String(pt.pa_id || '').trim().toUpperCase();\n    if (normDate && normJam && ptPa) {\n      for (let r = vals.length - 1; r >= 1; r--) {\n        if (String(vals[r][m.pa_id] ?? '').trim().toUpperCase() === ptPa &&\n            formatTanggalSaja(vals[r][m.submitted_at]) === normDate &&\n            formatNilaiJam(vals[r][m.jam_laporan]) === normJam) {\n          targetIdx = r;\n          break;\n        }\n      }\n    }\n    if (targetIdx === -1) {\n      const rowNum = Number(pt.row);\n      if (rowNum >= 2 && rowNum <= vals.length) targetIdx = rowNum - 1;\n    }\n    if (targetIdx === -1) continue;\n\n    const oldVal = vals[targetIdx][colIdx];\n    vals[targetIdx][colIdx] = pt.new_val;\n    bgs[targetIdx][colIdx] = WARNA_FIXED;\n    logRows.push([nowStr, slotLabel, shName, targetIdx + 1, ptPa, fieldKey, oldVal, pt.new_val, 'AI_PATCH', pt.reason || 'Koreksi AI Agent PA']);\n    applied++;\n    if (isB) dirtyB = true; else dirtyA = true;\n  }\n  return { applied, dirtyA, dirtyB };\n}\n\nfunction buildBgRepeatRequests(sheetId, bgs, oldRowCount, numCols, rowLayoutChanged) {\n  const reqs = [];\n  for (let r = 1; r < bgs.length; r++) {\n    const row = bgs[r];\n    let c = 0;\n    while (c < numCols) {\n      const colorHex = row[c];\n      if (!colorHex || !COLOR_MAP[colorHex]) { c++; continue; }\n      let endC = c + 1;\n      while (endC < numCols && row[endC] === colorHex) endC++;\n      reqs.push({\n        repeatCell: {\n          range: { sheetId, startRowIndex: r, endRowIndex: r + 1, startColumnIndex: c, endColumnIndex: endC },\n          cell: { userEnteredFormat: { backgroundColor: COLOR_MAP[colorHex] } },\n          fields: 'userEnteredFormat.backgroundColor'\n        }\n      });\n      c = endC;\n    }\n  }\n  if (rowLayoutChanged && oldRowCount > bgs.length) {\n    reqs.push({\n      repeatCell: {\n        range: { sheetId, startRowIndex: bgs.length, endRowIndex: oldRowCount, startColumnIndex: 0, endColumnIndex: numCols },\n        cell: { userEnteredFormat: {} },\n        fields: 'userEnteredFormat.backgroundColor'\n      }\n    });\n  }\n  return reqs;\n}\n\nfunction runPaAutoFixPipeline(params) {\n  const rawA = params.rawA || [];\n  const rawB = params.rawB || [];\n  const metaA = params.metaA || { sheetId: 1951791341, rowCount: 5000 };\n  const metaB = params.metaB || { sheetId: 1315310192, rowCount: 5000 };\n  const run4Stage = params.run4Stage !== false;\n  const aiPatches = Array.isArray(params.aiPatches) ? params.aiPatches : [];\n  const targetDate = String(params.targetDate || '');\n  const targetJam = String(params.targetJam || '');\n  const nowStr = params.nowStr || nowWibString();\n  const slotLabel = (targetDate + ' ' + targetJam).trim();\n\n  const numColsA = rawA.length > 0 ? rawA[0].length : 0;\n  const numColsB = rawB.length > 0 ? rawB[0].length : 0;\n  const origA = numColsA > 0 ? padMatrix(rawA, numColsA) : [];\n  const origB = numColsB > 0 ? padMatrix(rawB, numColsB) : [];\n  let valA = origA.map((r) => r.slice());\n  let valB = origB.map((r) => r.slice());\n  let bgA = numColsA > 0 ? emptyBgMatrix(valA.length, numColsA) : [];\n  let bgB = numColsB > 0 ? emptyBgMatrix(valB.length, numColsB) : [];\n\n  const oldRowsA = valA.length;\n  const oldRowsB = valB.length;\n  let dirtyA = false, dirtyB = false;\n  let rowLayoutChangedA = false, rowLayoutChangedB = false;\n\n  let r1Total = 0;\n  let r2 = { twoWaySwapped: 0, oneWayFixed: 0 };\n  let r3 = { shiftFixed: 0, swapD2F4Fixed: 0, cellFixed: 0 };\n  let r4Total = 0;\n  const logRows = [];\n\n  if (run4Stage) {\n    const dA = dedupeInMemory(valA, bgA);\n    const dB = dedupeInMemory(valB, bgB);\n    valA = dA.values; bgA = dA.bgs;\n    valB = dB.values; bgB = dB.bgs;\n    r1Total = dA.deleted + dB.deleted;\n    if (dA.deleted > 0) { dirtyA = true; rowLayoutChangedA = true; }\n    if (dB.deleted > 0) { dirtyB = true; rowLayoutChangedB = true; }\n\n    r2 = jalankanEngineTukarTX(valA, valB, bgA, bgB, true);\n    if (r2.twoWaySwapped > 0 || r2.oneWayFixed > 0) { dirtyA = true; dirtyB = true; }\n\n    const r3A = jalankanEnginePerbaikanOCR(valA, bgA, 'TX A');\n    const r3B = jalankanEnginePerbaikanOCR(valB, bgB, 'TX B');\n    r3.shiftFixed = r3A.shiftFixed + r3B.shiftFixed;\n    r3.swapD2F4Fixed = r3A.swapD2F4Fixed + r3B.swapD2F4Fixed;\n    r3.cellFixed = r3A.cellFixed + r3B.cellFixed;\n    if (r3A.shiftFixed > 0 || r3A.swapD2F4Fixed > 0 || r3A.cellFixed > 0) dirtyA = true;\n    if (r3B.shiftFixed > 0 || r3B.swapD2F4Fixed > 0 || r3B.cellFixed > 0) dirtyB = true;\n\n    const r4A = jalankanEngineLengkapiSlot(valA, bgA, 'TX A');\n    const r4B = jalankanEngineLengkapiSlot(valB, bgB, 'TX B');\n    if (r4A.insertedCount > 0) { valA = r4A.newValues; bgA = r4A.newBgs; dirtyA = true; rowLayoutChangedA = true; }\n    if (r4B.insertedCount > 0) { valB = r4B.newValues; bgB = r4B.newBgs; dirtyB = true; rowLayoutChangedB = true; }\n    r4Total = r4A.insertedCount + r4B.insertedCount;\n  }\n\n  const patchRes = terapkanAiPatchesInMemory(valA, bgA, valB, bgB, aiPatches, targetDate, targetJam, nowStr, slotLabel, logRows);\n  if (patchRes.dirtyA) dirtyA = true;\n  if (patchRes.dirtyB) dirtyB = true;\n\n  const totalAuto = r1Total + r2.twoWaySwapped + r2.oneWayFixed + r3.shiftFixed + r3.swapD2F4Fixed + r3.cellFixed + r4Total;\n  if (totalAuto > 0) {\n    logRows.push([\n      nowStr, slotLabel, 'OCR_TX_A & B', '-', 'ALL', '4-STAGE', '-', totalAuto, 'AUTO_FIX_4STAGE',\n      'Double:' + r1Total + ' | Swap2:' + r2.twoWaySwapped + ' | Swap1:' + r2.oneWayFixed +\n      ' | Shift:' + r3.shiftFixed + ' | D2F4:' + r3.swapD2F4Fixed + ' | Cell:' + r3.cellFixed + ' | MissingPA:' + r4Total\n    ]);\n  }\n\n  const valueData = [];\n  const clearRanges = [];\n  const formatRequests = [];\n\n  function queueSheet(sheetName, meta, dirty, rowLayoutChanged, orig, vals, bgs, oldRows, numCols) {\n    if (!dirty || vals.length === 0 || numCols === 0) return;\n    const lastCol = colIndexToLetter(numCols - 1);\n    if (rowLayoutChanged) {\n      if (vals.length > Number(meta.rowCount || 0)) {\n        formatRequests.push({\n          appendDimension: {\n            sheetId: Number(meta.sheetId),\n            dimension: 'ROWS',\n            length: vals.length - Number(meta.rowCount || 0)\n          }\n        });\n      }\n      valueData.push({\n        range: \"'\" + sheetName + \"'!A1:\" + lastCol + vals.length,\n        values: vals\n      });\n      if (oldRows > vals.length) {\n        clearRanges.push(\"'\" + sheetName + \"'!A\" + (vals.length + 1) + ':' + lastCol + oldRows);\n      }\n    } else {\n      for (let r = 1; r < vals.length; r++) {\n        let c = 0;\n        while (c < numCols) {\n          const same = String(vals[r][c] ?? '') === String(orig[r][c] ?? '') && typeof vals[r][c] === typeof orig[r][c];\n          if (same) { c++; continue; }\n          let endC = c + 1;\n          while (endC < numCols) {\n            const sameNext = String(vals[r][endC] ?? '') === String(orig[r][endC] ?? '') && typeof vals[r][endC] === typeof orig[r][endC];\n            if (sameNext) break;\n            endC++;\n          }\n          const startL = colIndexToLetter(c);\n          const endL = colIndexToLetter(endC - 1);\n          const rng = c === endC - 1\n            ? \"'\" + sheetName + \"'!\" + startL + (r + 1)\n            : \"'\" + sheetName + \"'!\" + startL + (r + 1) + ':' + endL + (r + 1);\n          valueData.push({ range: rng, values: [vals[r].slice(c, endC)] });\n          c = endC;\n        }\n      }\n    }\n    const bgReqs = buildBgRepeatRequests(Number(meta.sheetId), bgs, oldRows, numCols, rowLayoutChanged);\n    for (let i = 0; i < bgReqs.length; i++) formatRequests.push(bgReqs[i]);\n  }\n\n  queueSheet(SHEET_TX_A, metaA, dirtyA, rowLayoutChangedA, origA, valA, bgA, oldRowsA, numColsA);\n  queueSheet(SHEET_TX_B, metaB, dirtyB, rowLayoutChangedB, origB, valB, bgB, oldRowsB, numColsB);\n\n  return {\n    hasValuesWrite: valueData.length > 0,\n    valuesBatchBody: { valueInputOption: 'USER_ENTERED', data: valueData },\n    hasClearWrite: clearRanges.length > 0,\n    clearBatchBody: { ranges: clearRanges },\n    hasFormatWrite: formatRequests.length > 0,\n    formatBatchBody: { requests: formatRequests },\n    hasAuditLog: logRows.length > 0,\n    auditLogBody: { values: logRows },\n    result: {\n      status: 'ok',\n      slot: slotLabel,\n      double_deleted: r1Total,\n      tx_swapped_2way: r2.twoWaySwapped,\n      tx_fixed_1way: r2.oneWayFixed,\n      col_shift_fixed: r3.shiftFixed,\n      d2_f4_swapped: r3.swapD2F4Fixed,\n      ocr_cells_fixed: r3.cellFixed,\n      missing_pa_inserted: r4Total,\n      ai_patches_applied: patchRes.applied\n    },\n    _debug: { valA, valB, bgA, bgB, logRows }\n  };\n}\n\nconst trig = $('When Executed by Another Workflow').first().json || {};\nconst spreadsheetId = String(trig.spreadsheet_id || 'YOUR_DRIVE_92_ID').trim();\nconst metaRes = $('Read PA Sheets Metadata').first().json || {};\nconst sheetList = Array.isArray(metaRes.sheets) ? metaRes.sheets : [];\nconst findMeta = (title, fallbackId) => {\n  const s = sheetList.find((x) => String(x.properties?.title || '').trim() === title);\n  return {\n    sheetId: Number(s?.properties?.sheetId ?? fallbackId),\n    rowCount: Number(s?.properties?.gridProperties?.rowCount ?? 5000)\n  };\n};\n\nconst apiRes = $input.first().json || {};\nconst vr = Array.isArray(apiRes.valueRanges) ? apiRes.valueRanges : [];\nconst out = runPaAutoFixPipeline({\n  rawA: Array.isArray(vr[0]?.values) ? vr[0].values : [],\n  rawB: Array.isArray(vr[1]?.values) ? vr[1].values : [],\n  metaA: findMeta(SHEET_TX_A, 1951791341),\n  metaB: findMeta(SHEET_TX_B, 1315310192),\n  run4Stage: trig.run_4stage !== false,\n  aiPatches: Array.isArray(trig.patches) ? trig.patches : [],\n  targetDate: trig.tanggal || '',\n  targetJam: trig.jam_laporan || ''\n});\n\ndelete out._debug;\nreturn [{ json: { spreadsheetId, ...out } }];"
+      }
+    },
+    {
+      "id": "89ff3443-729c-4d3d-a0ee-cdbe66da382b",
+      "name": "Need Values Write?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.hasValuesWrite) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "561d6d24-dcf4-4152-b337-7963006e0ca0",
+      "name": "Write PA Sheet Values",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.spreadsheetId }}/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.valuesBatchBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "a7681a2e-0513-4788-9882-17828e98d94a",
+      "name": "Need Tail Clear?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1344,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.hasClearWrite) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "9ec78414-61a3-4dd9-a4bc-a26c3ade2175",
+      "name": "Clear Extra PA Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.spreadsheetId }}/values:batchClear",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.clearBatchBody) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "ba344fbe-085f-43cb-b78b-ff223c9dab61",
+      "name": "Need Format Highlight?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1792,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.hasFormatWrite) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "73125d8c-b60b-4a8d-859d-37cc6922f954",
+      "name": "Apply PA Cell Highlights",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.spreadsheetId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.formatBatchBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "642df39f-ca94-44d7-b110-548b5e9e7574",
+      "name": "Need Audit Log?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2240,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.hasAuditLog) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "d5d32ccd-e680-444d-b7b1-4898b7f2fbb0",
+      "name": "Append AUDIT_LOG_PA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.spreadsheetId }}/values/AUDIT_LOG_PA!A1:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.auditLogBody) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "2b05dc8d-3b64-4b9d-a428-29cc5c8369d6",
+      "name": "Return PA Auto-Fix Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2688,
+        80
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "type": "string",
+              "value": "={{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.result.status }}"
+            },
+            {
+              "id": "slot",
+              "name": "slot",
+              "type": "string",
+              "value": "={{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.result.slot }}"
+            },
+            {
+              "id": "double_deleted",
+              "name": "double_deleted",
+              "type": "number",
+              "value": "={{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.result.double_deleted }}"
+            },
+            {
+              "id": "tx_swapped_2way",
+              "name": "tx_swapped_2way",
+              "type": "number",
+              "value": "={{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.result.tx_swapped_2way }}"
+            },
+            {
+              "id": "tx_fixed_1way",
+              "name": "tx_fixed_1way",
+              "type": "number",
+              "value": "={{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.result.tx_fixed_1way }}"
+            },
+            {
+              "id": "col_shift_fixed",
+              "name": "col_shift_fixed",
+              "type": "number",
+              "value": "={{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.result.col_shift_fixed }}"
+            },
+            {
+              "id": "d2_f4_swapped",
+              "name": "d2_f4_swapped",
+              "type": "number",
+              "value": "={{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.result.d2_f4_swapped }}"
+            },
+            {
+              "id": "ocr_cells_fixed",
+              "name": "ocr_cells_fixed",
+              "type": "number",
+              "value": "={{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.result.ocr_cells_fixed }}"
+            },
+            {
+              "id": "missing_pa_inserted",
+              "name": "missing_pa_inserted",
+              "type": "number",
+              "value": "={{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.result.missing_pa_inserted }}"
+            },
+            {
+              "id": "ai_patches_applied",
+              "name": "ai_patches_applied",
+              "type": "number",
+              "value": "={{ $('Run 4-Stage Auto-Fix & Build Sheet Writes').first().json.result.ai_patches_applied }}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Read PA Sheets Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PA Sheets Metadata": {
+      "main": [
+        [
+          {
+            "node": "Read Full OCR_TX_A & OCR_TX_B",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Full OCR_TX_A & OCR_TX_B": {
+      "main": [
+        [
+          {
+            "node": "Run 4-Stage Auto-Fix & Build Sheet Writes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run 4-Stage Auto-Fix & Build Sheet Writes": {
+      "main": [
+        [
+          {
+            "node": "Need Values Write?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Need Values Write?": {
+      "main": [
+        [
+          {
+            "node": "Write PA Sheet Values",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Need Tail Clear?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write PA Sheet Values": {
+      "main": [
+        [
+          {
+            "node": "Need Tail Clear?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Need Tail Clear?": {
+      "main": [
+        [
+          {
+            "node": "Clear Extra PA Rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Need Format Highlight?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear Extra PA Rows": {
+      "main": [
+        [
+          {
+            "node": "Need Format Highlight?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Need Format Highlight?": {
+      "main": [
+        [
+          {
+            "node": "Apply PA Cell Highlights",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Need Audit Log?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply PA Cell Highlights": {
+      "main": [
+        [
+          {
+            "node": "Need Audit Log?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Need Audit Log?": {
+      "main": [
+        [
+          {
+            "node": "Append AUDIT_LOG_PA",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return PA Auto-Fix Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append AUDIT_LOG_PA": {
+      "main": [
+        [
+          {
+            "node": "Return PA Auto-Fix Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta"
+  },
+  "nodeGroups": []
+}

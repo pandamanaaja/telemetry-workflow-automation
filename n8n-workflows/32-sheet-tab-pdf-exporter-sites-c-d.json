@@ -1,0 +1,394 @@
+{
+  "name": "Sheet Tab PDF Exporter (Sites C-D)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "53dfcd56-ad75-4130-beb6-1301cac5fb7e",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "spreadsheetId",
+              "type": "string"
+            },
+            {
+              "name": "reportSheetName",
+              "type": "string"
+            },
+            {
+              "name": "sheetGid",
+              "type": "number"
+            },
+            {
+              "name": "reportStartRow",
+              "type": "number"
+            },
+            {
+              "name": "folderId",
+              "type": "string"
+            },
+            {
+              "name": "fileName",
+              "type": "string"
+            },
+            {
+              "name": "siteLabel",
+              "type": "string"
+            },
+            {
+              "name": "rowNumber",
+              "type": "number"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d365b6ba-ff6c-4606-8031-76c1d19c0452",
+      "name": "Read Report Tab Values",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $('When Executed by Another Workflow').first().json.spreadsheetId + '/values/' + encodeURIComponent(\"'\" + $('When Executed by Another Workflow').first().json.reportSheetName + \"'!A1:Z\") + '?valueRenderOption=FORMATTED_VALUE' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "1ed0f401-1878-4dc1-8702-69d380f966df",
+      "name": "Export Sheet Tab as PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        672,
+        128
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Compute Export Range').item.json.exportUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "f07edebc-4867-4058-bbbc-e9131bc0b2f7",
+      "name": "Upload PDF to Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        896,
+        48
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "inputDataFieldName": "data",
+        "name": "={{ $('Compute Export Range').item.json.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Compute Export Range').item.json.folderId }}"
+        },
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "21462919-63cc-47ab-825b-c35176b902bc",
+      "name": "Return Export Success",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": "={{ true }}"
+            },
+            {
+              "id": "siteLabel",
+              "name": "siteLabel",
+              "type": "string",
+              "value": "={{ $('Compute Export Range').item.json.siteLabel }}"
+            },
+            {
+              "id": "rowNumber",
+              "name": "rowNumber",
+              "type": "number",
+              "value": "={{ $('Compute Export Range').item.json.rowNumber }}"
+            },
+            {
+              "id": "reportSheetName",
+              "name": "reportSheetName",
+              "type": "string",
+              "value": "={{ $('Compute Export Range').item.json.reportSheetName }}"
+            },
+            {
+              "id": "lastDataRow",
+              "name": "lastDataRow",
+              "type": "number",
+              "value": "={{ $('Compute Export Range').item.json.lastDataRow }}"
+            },
+            {
+              "id": "lastCol",
+              "name": "lastCol",
+              "type": "number",
+              "value": "={{ $('Compute Export Range').item.json.lastCol }}"
+            },
+            {
+              "id": "fileName",
+              "name": "fileName",
+              "type": "string",
+              "value": "={{ $('Compute Export Range').item.json.fileName }}"
+            },
+            {
+              "id": "pdfFileId",
+              "name": "pdfFileId",
+              "type": "string",
+              "value": "={{ $json.id || '' }}"
+            },
+            {
+              "id": "pdfUrl",
+              "name": "pdfUrl",
+              "type": "string",
+              "value": "={{ $json.webViewLink || ($json.id ? 'https://drive.google.com/file/d/' + $json.id + '/view' : '') }}"
+            },
+            {
+              "id": "errorMessage",
+              "name": "errorMessage",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fad623c2-0857-41df-a241-93c2331212a8",
+      "name": "Return Export Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1120,
+        240
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": "={{ false }}"
+            },
+            {
+              "id": "siteLabel",
+              "name": "siteLabel",
+              "type": "string",
+              "value": "={{ $('When Executed by Another Workflow').first().json.siteLabel }}"
+            },
+            {
+              "id": "rowNumber",
+              "name": "rowNumber",
+              "type": "number",
+              "value": "={{ $('When Executed by Another Workflow').first().json.rowNumber }}"
+            },
+            {
+              "id": "reportSheetName",
+              "name": "reportSheetName",
+              "type": "string",
+              "value": "={{ $('When Executed by Another Workflow').first().json.reportSheetName }}"
+            },
+            {
+              "id": "lastDataRow",
+              "name": "lastDataRow",
+              "type": "number",
+              "value": "={{ 0 }}"
+            },
+            {
+              "id": "lastCol",
+              "name": "lastCol",
+              "type": "number",
+              "value": "={{ 0 }}"
+            },
+            {
+              "id": "fileName",
+              "name": "fileName",
+              "type": "string",
+              "value": "={{ $('When Executed by Another Workflow').first().json.fileName }}"
+            },
+            {
+              "id": "pdfFileId",
+              "name": "pdfFileId",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "pdfUrl",
+              "name": "pdfUrl",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "errorMessage",
+              "name": "errorMessage",
+              "type": "string",
+              "value": "={{ $json.error?.message || $json.message || 'Gagal export/upload PDF tab laporan.' }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c6085000-cbe6-42bd-ba6a-adac4af1c9ce",
+      "name": "Compute Export Range",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        128
+      ],
+      "parameters": {
+        "jsCode": "const inp = $('When Executed by Another Workflow').first().json;\nconst sheetJson = $('Read Report Tab Values').first().json || {};\nconst rows = Array.isArray(sheetJson.values) ? sheetJson.values : [];\n\nconst rangeMatch = String(sheetJson.range || '').match(/![A-Z]+(\\d+):/i);\nconst rangeStartRow = rangeMatch ? Number(rangeMatch[1]) : 1;\nconst reportStartRow = Number(inp.reportStartRow || 3);\n\nlet lastDataRow = reportStartRow;\nfor (let idx = rows.length - 1; idx >= 0; idx--) {\n  const actualRow = rangeStartRow + idx;\n  if (actualRow < reportStartRow) break;\n  const cell = rows[idx]?.[0];\n  if (cell !== undefined && cell !== null && String(cell).trim() !== '') {\n    lastDataRow = actualRow;\n    break;\n  }\n}\n\nconst topLimit = Math.min(rows.length, 6);\nlet maxCol = 0;\nfor (let r = 0; r < topLimit; r++) {\n  const row = Array.isArray(rows[r]) ? rows[r] : [];\n  for (let c = row.length - 1; c >= 0; c--) {\n    const cell = row[c];\n    if (cell !== undefined && cell !== null && String(cell).trim() !== '') {\n      if (c + 1 > maxCol) maxCol = c + 1;\n      break;\n    }\n  }\n}\nconst lastCol = Math.max(4, maxCol);\n\nconst exportUrl =\n  'https://docs.google.com/spreadsheets/d/' + inp.spreadsheetId + '/export'\n  + '?format=pdf'\n  + '&gid=' + inp.sheetGid\n  + '&r1=0&c1=0&r2=' + lastDataRow + '&c2=' + lastCol\n  + '&size=A4&portrait=true&fitw=true'\n  + '&sheetnames=false&printtitle=false&pagenumbers=false'\n  + '&gridlines=false&fzr=false'\n  + '&top_margin=0.30&bottom_margin=0.30&left_margin=0.30&right_margin=0.30';\n\nreturn [{\n  json: {\n    lastDataRow,\n    lastCol,\n    exportUrl,\n    fileName: inp.fileName,\n    folderId: inp.folderId,\n    siteLabel: inp.siteLabel,\n    rowNumber: inp.rowNumber,\n    reportSheetName: inp.reportSheetName,\n  },\n}];",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
+      },
+      "notes": "Code node dipakai karena di ekspresi Set n8n, Object.prototype.values() membayangi properti JSON .values dari Sheets API v4."
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Read Report Tab Values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Report Tab Values": {
+      "main": [
+        [
+          {
+            "node": "Compute Export Range",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Export Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export Sheet Tab as PDF": {
+      "main": [
+        [
+          {
+            "node": "Upload PDF to Drive",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Export Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload PDF to Drive": {
+      "main": [
+        [
+          {
+            "node": "Return Export Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Export Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Export Range": {
+      "main": [
+        [
+          {
+            "node": "Export Sheet Tab as PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_WORKFLOW_20_ID",
+    "timezone": "Asia/Jakarta"
+  },
+  "nodeGroups": []
+}
